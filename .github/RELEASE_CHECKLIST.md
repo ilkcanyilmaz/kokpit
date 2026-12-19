@@ -18,8 +18,9 @@ until the maintainer authorizes publication.
 - [x] On macOS 27.2.1 with Xcode 27.3, verify clean-profile privacy defaults
   and account-specific WebKit cleanup with fictional cookies. Terminal output
   storage, Claude turn snapshots, live limit polling and phone access start off.
-- [ ] Walk through the privacy controls in the app with fictional data.
-  Confirm the settings are easy to find and the account cleanup choice is clear.
+- [x] Walk through the privacy controls in a separate app copy. Verify the
+  recording toggles, the default-off live polling, account sharing and phone
+  access settings, and the cleanup-and-remove option for a fictional account.
 
 ## Publication
 
