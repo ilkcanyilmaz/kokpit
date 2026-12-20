@@ -1,0 +1,54 @@
+name: PR description
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  check:
+    name: Description follows the template
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      # The body is read from the event file, never interpolated into the script.
+      - name: Check required sections
+        run: |
+          python3 - "$GITHUB_EVENT_PATH" <<'PY'
+          import json, re, sys
+
+          body = json.load(open(sys.argv[1]))["pull_request"].get("body") or ""
+          body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
+
+          required = ["Summary", "Type of change", "Affected area", "What changed",
+                      "How it was tested", "Risks and compatibility"]
+          sections, current = {}, None
+          for line in body.splitlines():
+              heading = re.match(r"^##\s+(.+?)\s*$", line)
+              if heading:
+                  current = heading.group(1)
+                  sections[current] = []
+              elif current:
+                  sections[current].append(line)
+
+          def text(name):
+              return "\n".join(sections.get(name, [])).strip()
+
+          errors = [f'Missing section "## {name}".' for name in required if name not in sections]
+          if "Summary" in sections and len(text("Summary")) < 20:
+              errors.append("Summary is empty or too short. Describe what the PR does and why.")
+          if "What changed" in sections and not re.search(r"^-\s*\S", text("What changed"), re.M):
+              errors.append('List at least one change under "What changed".')
+          for name in ["Type of change", "Affected area"]:
+              if name in sections and not re.search(r"^- \[[xX]\]", text(name), re.M):
+                  errors.append(f'Tick at least one box under "{name}".')
+          if "Risks and compatibility" in sections and not text("Risks and compatibility"):
+              errors.append('Fill in "Risks and compatibility", or write "None".')
+
+          if errors:
+              print("The PR description does not follow .github/pull_request_template.md:")
+              for error in errors:
+                  print(f"::error::{error}")
+              sys.exit(1)
+          print("The PR description follows the template.")
+          PY
