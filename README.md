@@ -5,19 +5,20 @@
 <h1 align="center">Kokpit</h1>
 
 <p align="center">
-  <strong>Run Claude Code, review the diff and preview your app in one Mac window.</strong>
+  <strong>Run Claude Code, review the diff and preview your app in one Mac window.<br>Answer Claude from your iPhone when you step away.</strong>
 </p>
 
 <p align="center">
   <a href="#macos-quick-start">Build from source</a> ·
   <a href="#watch-the-workflow">12-second tour</a> ·
+  <a href="#on-your-iphone">iPhone companion</a> ·
   <a href="README.tr.md">Türkçe</a> ·
   <a href="docs/releases/v0.1.0.md">Release notes</a>
 </p>
 
 [![Kokpit on macOS showing a Claude Code session and a local hiking app preview alongside the project sidebar](docs/media/browser.png)](docs/media/browser.png)
 
-**macOS 26+** · **Native SwiftUI app** · **Turkish interface** · **MIT**
+**macOS 26+** · **iOS 26+ companion (experimental)** · **Native SwiftUI** · **Turkish interface** · **MIT**
 
 Kokpit keeps terminals and Claude Code sessions together by project. Your dev server
 can stay visible while you ask Claude for a change, inspect the lines it touched
@@ -46,6 +47,25 @@ sample project shown here.* [View stills](#inside-the-workspace)
 - **Keep accounts distinct.** Choose a default Claude account per project or a different account for a tab. Colored indicators identify the account in use.
 - **Preview a change.** Open the browser with **⌘B**. Select an element to send its context to Claude, or take back control of the page.
 - **Pick up where you left off.** Reopen project tabs and resume Claude conversations. Shell tabs start new processes. Optional saved output is read-only.
+
+## On your iPhone
+
+The **experimental** iPhone companion connects to Kokpit on your Mac over your
+private Tailscale network. Claude keeps working on the Mac. The phone shows
+what it is doing and lets you answer when it asks.
+
+| [![Sessions grouped by project with their status](docs/media/iphone-sessions.png)](docs/media/iphone-sessions.png) | [![A Claude conversation with tool calls and test results](docs/media/iphone-chat.png)](docs/media/iphone-chat.png) | [![Claude asks for permission to run a build command](docs/media/iphone-question.png)](docs/media/iphone-question.png) | [![A live terminal with test output](docs/media/iphone-terminal.png)](docs/media/iphone-terminal.png) |
+| --- | --- | --- | --- |
+| **Sessions**<br>See which tab is working, waiting or done. | **Conversation**<br>Follow Claude's replies and tool calls live. | **Questions**<br>Approve a command or pick an answer. | **Terminal**<br>Watch output and send keys. |
+
+- **Stay in the loop.** Filter tabs by *waiting*, *working* or *done*. Open a tab to follow the conversation as it streams.
+- **Answer without walking back.** Permission requests and multiple-choice questions appear as cards. Your choice goes straight to the Mac.
+- **Send the next prompt.** Type a prompt or use the one Claude suggests. Switch the model or effort for the next turn.
+- **Use the terminal.** Shell tabs stream live. Arrow, Esc, Tab and Ctrl-C keys sit above the keyboard. The Mac tab can shrink to fit the phone.
+- **Check your limits.** Usage for each Claude account, read on the Mac.
+
+*Screenshots use the Debug-only demo mode with fictional projects and accounts.
+See [iPhone setup](#iphone-setup).*
 
 ## macOS quick start
 
@@ -105,10 +125,62 @@ phone access start off on a fresh install. Projects using the same account share
 browser data. Importing a cookie can give a Claude session access to a signed-in
 site. Review [data storage and deletion](PRIVACY.md) before importing anything.
 
-The **experimental iPhone companion** can send terminal commands to your Mac.
-It needs a separate build, Tailscale on the Mac with its CLI, and access to the
-same tailnet on the phone. Update both apps together for TLS compatibility.
-The Mac build does not require the iPhone framework.
+The iPhone companion can send terminal commands to your Mac. It stays off until
+you turn on phone access.
+
+## iPhone setup
+
+The companion is **experimental**. Pairing and reconnecting after a Mac restart
+were tested on an iPhone 16 Pro. Network loss and Mac sleep are not fully tested.
+There is no App Store or TestFlight build yet, so you build it yourself.
+
+**You need**
+
+- The Mac app from the [quick start](#macos-quick-start), running on the same Mac.
+- Xcode with the iOS 26 SDK, [Go](https://go.dev/dl) 1.27.4 or newer, and an
+  iPhone with iOS 26 or later. A free Apple ID is enough to install on your
+  own phone, but the app then expires after 7 days and needs reinstalling.
+- [Tailscale](https://tailscale.com) on the Mac, including its command-line tool.
+  The phone joins the same tailnet with the Tailscale app, or with the
+  Tailscale built into Kokpit.
+
+**Build and install**
+
+1. Build the embedded Tailscale framework once. It is compiled from a pinned
+   [libtailscale](https://github.com/tailscale/libtailscale) revision and is not
+   stored in the repository.
+
+   ```sh
+   ./Scripts/build-tailscalekit.sh
+   ./setup.sh
+   open Kokpit.xcodeproj
+   ```
+
+2. Select the **KokpitMobile** scheme and your iPhone. In the target's
+   **Signing & Capabilities**, choose your team. If Xcode reports that the
+   bundle identifier is taken, change it to your own, for example
+   `com.yourname.kokpit`. Running `./setup.sh` again resets these choices.
+3. Run with **⌘R**. Trust the developer profile on the phone under
+   **Settings → General → VPN & Device Management** if iOS asks.
+
+**Pair**
+
+1. On the Mac, open **Kokpit → Ayarlar → Telefon** and turn on
+   **Telefondan erişime izin ver**. Kokpit listens only on the Mac's Tailscale
+   address.
+2. Choose **Eşleştirme kodunu göster**. On the phone, tap **QR kodunu tara**
+   and scan the code. Without a camera, copy the pairing link on the Mac and
+   paste it under **Bağlantıyla eşleştir**.
+3. The phone stores the key in its Keychain and reconnects on its own.
+   If you lose the phone, choose **Eşleştirmeyi sıfırla…** on the Mac.
+
+Anyone who has the code and can reach your tailnet can control the Mac. Do not
+share it. Update the Mac and iPhone apps together, because the connection
+requires matching versions.
+
+To try the interface without a Mac, run the Debug build in a simulator with the
+`-demo` launch argument (**Product → Scheme → Edit Scheme → Arguments**).
+It shows fictional projects and sends nothing anywhere.
 
 ## Community
 

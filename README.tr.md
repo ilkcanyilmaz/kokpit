@@ -5,19 +5,20 @@
 <h1 align="center">Kokpit</h1>
 
 <p align="center">
-  <strong>Claude Code ile kod yaz, Git farkını incele ve uygulamayı aynı pencerede dene.</strong>
+  <strong>Claude Code ile kod yaz, Git farkını incele ve uygulamayı aynı pencerede dene.<br>Masadan kalktığında Claude’a iPhone’dan yanıt ver.</strong>
 </p>
 
 <p align="center">
   <a href="#macos-kurulumu">Kurulum</a> ·
   <a href="#patika">12 saniyelik tanıtım</a> ·
+  <a href="#iphoneda">iPhone uygulaması</a> ·
   <a href="README.md">English</a> ·
   <a href="docs/releases/v0.1.0.md#turkce">Sürüm notları</a>
 </p>
 
 [![Kokpit’te Claude Code oturumu ve yanında Patika uygulamasının yerel önizlemesi](docs/media/browser.png)](docs/media/browser.png)
 
-**macOS 26+** · **SwiftUI** · **Türkçe arayüz** · **MIT**
+**macOS 26+** · **iOS 26+ (deneysel)** · **SwiftUI** · **Türkçe arayüz** · **MIT**
 
 Kokpit, terminal ve Claude Code sekmelerini proje bazında düzenler. Bir sekmede
 geliştirme sunucusu çalışırken diğerinde Claude’a bir görev verebilirsin.
@@ -44,6 +45,27 @@ web sayfası bu örnek projeye ait.*
 - **Hesapları ayır.** Projeye varsayılan bir Claude hesabı ata. Aynı projede farklı bir hesapla sekme açıp hesapları renklerinden ayırt edebilirsin.
 - **Önizlemeyi paylaş.** **⌘B** ile tarayıcıyı aç. Bir sayfa öğesini seçip Claude’a gönder. İstediğin anda tarayıcının kontrolünü geri al.
 - **Kaldığın yere dön.** Proje sekmelerini yeniden açıp Claude konuşmalarını sürdürebilirsin. Kabuk sekmeleri yeni bir süreç başlatır. İsteğe bağlı kayıt, eski çıktıyı salt okunur olarak gösterir.
+
+<a id="iphoneda"></a>
+
+## iPhone’da
+
+**Deneysel** iPhone uygulaması, Mac’teki Kokpit’e kendi Tailscale ağın
+üzerinden bağlanır. Claude Mac’te çalışmaya devam eder. Telefon ne yaptığını
+gösterir ve bir şey sorduğunda yanıt vermeni sağlar.
+
+| [![Projelere göre gruplanmış sekmeler ve durumları](docs/media/iphone-sessions.png)](docs/media/iphone-sessions.png) | [![Araç çağrıları ve test sonucuyla bir Claude konuşması](docs/media/iphone-chat.png)](docs/media/iphone-chat.png) | [![Claude derleme komutu için izin istiyor](docs/media/iphone-question.png)](docs/media/iphone-question.png) | [![Test çıktısı akan canlı terminal](docs/media/iphone-terminal.png)](docs/media/iphone-terminal.png) |
+| --- | --- | --- | --- |
+| **Sekmeler**<br>Hangi sekme çalışıyor, bekliyor, bitti. | **Konuşma**<br>Yanıtları ve araç çağrılarını canlı izle. | **Sorular**<br>Bir komutu onayla ya da seçenek seç. | **Terminal**<br>Çıktıyı izle, tuş gönder. |
+
+- **Gelişmeleri kaçırma.** Sekmeleri *bekleyen*, *çalışan* ya da *biten* diye süz. Bir sekmeyi açıp konuşmayı canlı izle.
+- **Masaya dönmeden yanıtla.** İzin istekleri ve çoktan seçmeli sorular kart olarak gelir. Seçimin doğrudan Mac’e gider.
+- **Sonraki istemi gönder.** İstemini yaz ya da Claude’un önerdiğini gönder. Sonraki tur için modeli veya eforu değiştir.
+- **Terminali kullan.** Kabuk sekmeleri canlı akar. Ok, Esc, Tab ve Ctrl-C tuşları klavyenin üstündedir. Mac’teki sekme telefona sığacak şekilde daralabilir.
+- **Limitlerine bak.** Her Claude hesabının kullanımı, Mac’te ölçüldüğü haliyle.
+
+*Görseller, yalnızca Debug derlemesindeki demo kipinde kurgu proje ve
+hesaplarla alındı. Bkz. [iPhone kurulumu](#iphone-kurulumu).*
 
 ## macOS kurulumu
 
@@ -98,10 +120,63 @@ sorgusu ve telefondan erişim kapalıdır. Aynı hesabı kullanan projeler taray
 verilerini paylaşır. Çerez aktarımı, Claude’a oturum açtığın sitelerde işlem
 yapma yetkisi verebilir. [Verilerin nerede saklandığını ve nasıl silindiğini incele.](PRIVACY.md)
 
-**Deneysel iPhone uygulaması** Mac’te komut çalıştırabilir. Ayrı derleme,
-Mac’te Tailscale ve komut satırı aracı, telefonda da aynı ağa erişim gerekir.
-TLS uyumluluğu için iki uygulamayı birlikte güncelle. Mac sürümü için iPhone
-bileşenlerini kurman gerekmez.
+iPhone uygulaması Mac’te komut çalıştırabilir. Telefondan erişimi açana kadar
+kapalı kalır.
+
+<a id="iphone-kurulumu"></a>
+
+## iPhone kurulumu
+
+Uygulama **deneysel**. Eşleştirme ve Mac yeniden başladıktan sonra yeniden
+bağlanma iPhone 16 Pro’da denendi. Ağ kopması ve Mac’in uyuması henüz tam
+denenmedi. App Store veya TestFlight sürümü yok; uygulamayı kendin derlersin.
+
+**Gerekenler**
+
+- [macOS kurulumundaki](#macos-kurulumu) Mac uygulaması, aynı Mac’te çalışır halde.
+- iOS 26 SDK’lı Xcode, [Go](https://go.dev/dl) 1.27.4 veya üzeri ve iOS 26
+  ya da üzerini çalıştıran bir iPhone. Kendi telefonuna kurmak için ücretsiz
+  Apple ID yeterli, ama uygulama 7 gün sonra açılmaz ve yeniden kurman gerekir.
+- Mac’te komut satırı aracıyla birlikte [Tailscale](https://tailscale.com).
+  Telefon aynı ağa Tailscale uygulamasıyla ya da Kokpit’in içindeki
+  Tailscale ile katılır.
+
+**Derle ve kur**
+
+1. Gömülü Tailscale çatısını bir kez derle. Sabitlenmiş bir
+   [libtailscale](https://github.com/tailscale/libtailscale) sürümünden üretilir
+   ve depoya girmez.
+
+   ```sh
+   ./Scripts/build-tailscalekit.sh
+   ./setup.sh
+   open Kokpit.xcodeproj
+   ```
+
+2. **KokpitMobile** şemasını ve iPhone’unu seç. Hedefin **Signing &
+   Capabilities** bölümünde ekibini seç. Xcode paket kimliğinin alındığını
+   söylerse kendine ait bir kimlik yaz, örneğin `com.adin.kokpit`.
+   `./setup.sh` yeniden çalışınca bu seçimler sıfırlanır.
+3. **⌘R** ile çalıştır. iOS isterse telefonda **Ayarlar → Genel → VPN ve
+   Aygıt Yönetimi** altından geliştirici profiline güven.
+
+**Eşleştir**
+
+1. Mac’te **Kokpit → Ayarlar → Telefon** bölümünü açıp **Telefondan erişime
+   izin ver** seçeneğini aç. Kokpit yalnızca Mac’in Tailscale adresini dinler.
+2. **Eşleştirme kodunu göster**’i seç. Telefonda **QR kodunu tara**’ya dokunup
+   kodu tara. Kamera yoksa Mac’te eşleştirme bağlantısını kopyalayıp telefonda
+   **Bağlantıyla eşleştir** bölümüne yapıştır.
+3. Telefon anahtarı Anahtar Zinciri’nde saklar ve kendiliğinden yeniden
+   bağlanır. Telefonu kaybedersen Mac’te **Eşleştirmeyi sıfırla…** seç.
+
+Kodu gören ve Tailscale ağına erişebilen biri Mac’ini yönetebilir; kodu
+paylaşma. Bağlantı iki tarafta aynı sürümü istediği için Mac ve iPhone
+uygulamalarını birlikte güncelle.
+
+Arayüzü Mac olmadan denemek için Debug derlemesini simülatörde `-demo`
+başlatma parametresiyle çalıştır (**Product → Scheme → Edit Scheme →
+Arguments**). Kurgu projeler gösterir ve hiçbir yere bir şey göndermez.
 
 ## Katkı ve güvenlik
 
