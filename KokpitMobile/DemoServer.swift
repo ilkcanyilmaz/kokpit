@@ -1,9 +1,9 @@
-#if DEBUG
 import Foundation
 
-/// Ekran görüntüleri için Mac'siz demo: uygulama `-demo` ile açılınca bağlantı kurulmaz, Mac'in iletileri bu
-/// kurgusal sunucudan gelir. Projeler, hesaplar ve çıktılar README'deki Mac demosuyla (Patika) aynı hikâyeyi anlatır.
-/// Yalnızca Debug derlemesinde vardır; anahtar zincirine ve ağa dokunmaz.
+/// Mac'siz demo: eşleştirme ekranındaki "Demoyu dene" düğmesiyle ya da `-demo` başlatma argümanıyla (ekran
+/// görüntüleri) açılır. Bağlantı kurulmaz, Mac'in iletileri bu kurgusal sunucudan gelir. Projeler, hesaplar ve
+/// çıktılar README'deki Mac demosuyla (Patika) aynı hikâyeyi anlatır. Anahtar zincirine ve ağa dokunmaz; Mac'i
+/// olmayan biri (App Store incelemesi gibi) uygulamayı böyle görebilir.
 @MainActor
 final class DemoServer {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
@@ -184,4 +184,3 @@ final class DemoServer {
         }
     }
 }
-#endif

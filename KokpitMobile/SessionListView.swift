@@ -95,9 +95,13 @@ struct SessionListView: View {
                         .disabled(power.keepAwake == true || power.isChanging)
                     }
                 }
-                Button("Yeniden bağlan", image: .kpRefresh) { client.connect() }
-                Button("Tailscale", image: .kpNetwork) { showsTailnet = true }
-                Button("Eşleştirmeyi kaldır…", systemImage: "iphone.slash", role: .destructive) { confirmsUnpair = true }
+                if client.isDemo {
+                    Button("Demodan çık", systemImage: "xmark.circle") { client.unpair() }
+                } else {
+                    Button("Yeniden bağlan", image: .kpRefresh) { client.connect() }
+                    Button("Tailscale", image: .kpNetwork) { showsTailnet = true }
+                    Button("Eşleştirmeyi kaldır…", systemImage: "iphone.slash", role: .destructive) { confirmsUnpair = true }
+                }
             } label: {
                 Image(systemName: "ellipsis")
             }
@@ -106,6 +110,7 @@ struct SessionListView: View {
     }
 
     private var connectionStatus: String {
+        if client.isDemo { return "Demo · Mac'e bağlı değil" }
         guard client.phase == .connected else { return "Bağlı değil" }
         return client.snapshot.power?.keepAwake == true ? "Bağlı · Hep uyanık" : "Bağlı"
     }

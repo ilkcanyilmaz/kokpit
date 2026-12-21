@@ -39,10 +39,10 @@ final class RemoteClient {
     @ObservationIgnored private var fits: [UUID: (cols: Int, rows: Int)] = [:]
     @ObservationIgnored private var feeds: [UUID: ChatFeed] = [:]
     @ObservationIgnored private var transcriptWaiters: [UUID: [CheckedContinuation<ServerTranscript?, Never>]] = [:]
-    #if DEBUG
-    /// Ekran görüntüleri için Mac'siz demo (`-demo`); açıkken ağa bağlanılmaz.
+    /// Mac'siz demo; açıkken ağa bağlanılmaz ve anahtar zincirine yazılmaz.
     @ObservationIgnored private var demo: DemoServer?
-    #endif
+    /// Demo açık mı. `pairing` ile birlikte değiştiği için görünümler yeniden çizilir.
+    var isDemo: Bool { demo != nil }
 
     init() {
         tailnet.onRunning = { [weak self] in self?.tailnetCameUp() }
@@ -61,20 +61,24 @@ final class RemoteClient {
     }
 
     func restore() {
-        #if DEBUG
         if DemoServer.isRequested {
-            guard demo == nil, pairing == nil else { return }
-            let demo = DemoServer()
-            self.demo = demo
-            pairing = DemoServer.pairing
-            demo.greeting.forEach(handle)
+            startDemo()
             return
         }
-        #endif
         tailnet.startIfEnabled()
         guard pairing == nil, let saved = PairingStore.load() else { return }
         pairing = saved
         connect()
+    }
+
+    /// Eşleşmemiş telefonda demoyu açar: kurgusal bir Mac bağlıymış gibi davranır.
+    func startDemo() {
+        guard demo == nil, pairing == nil else { return }
+        let demo = DemoServer()
+        self.demo = demo
+        notice = nil
+        pairing = DemoServer.pairing
+        demo.greeting.forEach(handle)
     }
 
     func pair(_ pairing: RemotePairing) -> Bool {
@@ -85,7 +89,6 @@ final class RemoteClient {
     }
 
     func unpair() {
-        #if DEBUG
         if demo != nil {
             demo = nil
             heartbeat?.cancel()
@@ -94,7 +97,6 @@ final class RemoteClient {
             phase = .idle
             return
         }
-        #endif
         guard PairingStore.clear() else {
             notice = "Eşleştirme Anahtar Zinciri’nden silinemedi. Tekrar dene veya Mac’te eşleştirmeyi sıfırla."
             return
@@ -158,9 +160,7 @@ final class RemoteClient {
     }
 
     func connect() {
-        #if DEBUG
         if demo != nil { return }
-        #endif
         guard let pairing else { return }
         heartbeat?.cancel()
         retry?.cancel()
@@ -301,7 +301,6 @@ final class RemoteClient {
     /// Bağlantı kurulmadan ileti gönderilmez: Mac ilk iletinin eşleştirme anahtarı olmasını bekler, başkasını reddeder.
     @discardableResult
     func send(_ message: ClientMessage) -> Bool {
-        #if DEBUG
         if let demo {
             guard phase == .connected else { return false }
             // Mac'in yanıtı gibi sonradan gelir: görünüm aboneliğini kurmadan çıktı işlenmesin.
@@ -309,7 +308,6 @@ final class RemoteClient {
             DispatchQueue.main.async { [weak self] in replies.forEach { self?.handle($0) } }
             return true
         }
-        #endif
         guard phase == .connected, let socket, let data = RemoteCoding.encode(message) else { return false }
         socket.send(data)
         return true

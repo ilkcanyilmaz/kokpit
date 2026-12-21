@@ -74,6 +74,13 @@ struct PairingView: View {
                     if let failure {
                         Label(failure, systemImage: "exclamationmark.triangle").foregroundStyle(Surface.waiting)
                     }
+                    Divider()
+                    VStack(alignment: .leading, spacing: 6) {
+                        Button("Mac’in yok mu? Demoyu dene") { focused = false; client.startDemo() }
+                            .fontWeight(.semibold).frame(minHeight: 44)
+                        Text("Kurgusal projelerle uygulamayı dolaşırsın; hiçbir Mac’e bağlanılmaz.")
+                            .font(.footnote).foregroundStyle(Surface.muted)
+                    }
                 }
                 .frame(maxWidth: 500, alignment: .leading).padding(24).frame(maxWidth: .infinity)
             }
