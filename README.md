@@ -64,7 +64,7 @@ what it is doing and lets you answer when it asks.
 - **Use the terminal.** Shell tabs stream live. Arrow, Esc, Tab and Ctrl-C keys sit above the keyboard. The Mac tab can shrink to fit the phone.
 - **Check your limits.** Usage for each Claude account, read on the Mac.
 
-*Screenshots use the Debug-only demo mode with fictional projects and accounts.
+*Screenshots use the built-in demo mode with fictional projects and accounts.
 See [iPhone setup](#iphone-setup).*
 
 ## macOS quick start
@@ -132,7 +132,9 @@ you turn on phone access.
 
 The companion is **experimental**. Pairing and reconnecting after a Mac restart
 were tested on an iPhone 16 Pro. Network loss and Mac sleep are not fully tested.
-There is no App Store or TestFlight build yet, so you build it yourself.
+Install the beta from [TestFlight](https://testflight.apple.com/join/57TTeSfM),
+or build it yourself as described below. The TestFlight build is named
+**Kokpit Remote**.
 
 **You need**
 
@@ -178,9 +180,10 @@ Anyone who has the code and can reach your tailnet can control the Mac. Do not
 share it. Update the Mac and iPhone apps together, because the connection
 requires matching versions.
 
-To try the interface without a Mac, run the Debug build in a simulator with the
-`-demo` launch argument (**Product → Scheme → Edit Scheme → Arguments**).
-It shows fictional projects and sends nothing anywhere.
+To try the interface without a Mac, tap **Mac’in yok mu? Demoyu dene** on the
+first screen. In a simulator you can also pass the `-demo` launch argument
+(**Product → Scheme → Edit Scheme → Arguments**). The demo shows fictional
+projects and sends nothing anywhere.
 
 ## Community
 
