@@ -273,6 +273,8 @@ final class RemoteClient {
             finishTranscript(session, text.map { ServerTranscript(text: $0, truncated: truncated) })
         case .chat(let session, let items, let reset, let truncated, let available):
             feeds[session]?.apply(items, reset: reset, truncated: truncated, available: available)
+        case .sleeping:
+            notice = "Mac uykuya geçiyor. Mac uyandığında bağlantı kendiliğinden yeniden kurulur."
         }
     }
 

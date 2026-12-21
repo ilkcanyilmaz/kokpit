@@ -3,6 +3,7 @@ import SwiftUI
 struct SessionListView: View {
     let client: RemoteClient
     @State private var confirmsUnpair = false
+    @State private var confirmsSleep = false
     @State private var showsTailnet = false
     @State private var showsUsage = false
     @State private var query = ""
@@ -45,6 +46,12 @@ struct SessionListView: View {
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { showsTailnet = false } } }
                 }
             }
+            .confirmationDialog("Mac uyutulsun mu?", isPresented: $confirmsSleep, titleVisibility: .visible) {
+                Button("Uyut", role: .destructive) { client.send(.sleepNow) }
+                Button("Vazgeç", role: .cancel) {}
+            } message: {
+                Text("Mac uyurken telefondan bağlanamazsın ve Claude oturumları duraklar. Mac'i uyandırınca bağlantı kendiliğinden kurulur.")
+            }
             .confirmationDialog("Eşleştirme kaldırılsın mı?", isPresented: $confirmsUnpair, titleVisibility: .visible) {
                 Button("Kaldır", role: .destructive) { client.unpair() }
                 Button("Vazgeç", role: .cancel) {}
@@ -61,7 +68,7 @@ struct SessionListView: View {
                 Glyph("cockpit", 25).foregroundStyle(Surface.accent)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(client.snapshot.macName.isEmpty ? "Kokpit" : client.snapshot.macName).font(.headline)
-                    Text(client.phase == .connected ? "Bağlı" : "Bağlı değil")
+                    Text(connectionStatus)
                         .font(.caption).foregroundStyle(client.phase == .connected ? Surface.done : Surface.waiting)
                 }.lineLimit(1)
             }.accessibilityElement(children: .combine)
@@ -74,14 +81,33 @@ struct SessionListView: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
+                if let power = client.snapshot.power, client.phase == .connected {
+                    Section("Mac") {
+                        Toggle(isOn: Binding { power.keepAwake == true } set: { client.send(.setKeepAwake(on: $0)) }) {
+                            Label("Hep uyanık", systemImage: "cup.and.saucer")
+                            Text(power.isChanging ? "Değiştiriliyor…" : power.keepAwake == nil ? "Durum okunamadı" : "Mac boşta da kapak kapalıyken de uyumaz")
+                        }
+                        .disabled(power.keepAwake == nil || power.isChanging)
+                        Button { confirmsSleep = true } label: {
+                            Label("Mac'i uyut…", systemImage: "moon.zzz")
+                            if power.keepAwake == true { Text("Önce Hep uyanık'ı kapat") }
+                        }
+                        .disabled(power.keepAwake == true || power.isChanging)
+                    }
+                }
                 Button("Yeniden bağlan", image: .kpRefresh) { client.connect() }
                 Button("Tailscale", image: .kpNetwork) { showsTailnet = true }
                 Button("Eşleştirmeyi kaldır…", systemImage: "iphone.slash", role: .destructive) { confirmsUnpair = true }
             } label: {
                 Image(systemName: "ellipsis")
             }
-            .accessibilityLabel("Bağlantı seçenekleri")
+            .accessibilityLabel("Mac ve bağlantı seçenekleri")
         }
+    }
+
+    private var connectionStatus: String {
+        guard client.phase == .connected else { return "Bağlı değil" }
+        return client.snapshot.power?.keepAwake == true ? "Bağlı · Hep uyanık" : "Bağlı"
     }
 
     @ViewBuilder

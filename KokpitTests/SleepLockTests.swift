@@ -95,6 +95,137 @@ struct SleepLockTests {
         #expect(lock.isOn == true)
     }
 
+    /// Telefondan gelen istekte Mac'te parola penceresi açılmaz: başında kimse yokken beklemesin.
+    @Test func telefondanIstenirseParolaSorulmaz() async throws {
+        try mark("nosudo")
+        let lock = SleepLock(tools: tools)
+        await lock.refresh()
+        let failure = await lock.set(true, allowsPrompt: false)
+        #expect(failure?.contains("parolasız izin") == true)
+        #expect(lock.isOn == false)
+        #expect(!lock.isChanging)
+        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "prompted").path))
+    }
+
+    @Test func uykuIletileriGidipGelir() throws {
+        for message in [ClientMessage.setKeepAwake(on: true), .setKeepAwake(on: false), .sleepNow] {
+            let data = try #require(RemoteCoding.encode(message))
+            #expect(RemoteCoding.decode(ClientMessage.self, from: data) == message)
+        }
+        let snapshot = RemoteSnapshot(macName: "Mac", power: RemotePower(keepAwake: true, isChanging: true))
+        for message in [ServerMessage.sleeping, .snapshot(snapshot), .snapshot(RemoteSnapshot(macName: "Mac", power: RemotePower(keepAwake: nil)))] {
+            let data = try #require(RemoteCoding.encode(message))
+            #expect(RemoteCoding.decode(ServerMessage.self, from: data) == message)
+        }
+        // Uyku denetimi olmayan eski Mac'in durumu da çözülür; telefon denetimleri göstermez.
+        let old = try #require(RemoteCoding.decode(RemoteSnapshot.self, from: Data(#"{"macName":"Mac","projects":[],"accounts":[],"models":[],"efforts":[]}"#.utf8)))
+        #expect(old.power == nil)
+    }
+
+    @MainActor private final class Phone {
+        let socket: RemoteSocket
+        var messages: [ServerMessage] = []
+        var isClosed = false
+
+        init(port: UInt16, token: String) {
+            socket = RemoteSocket(host: "127.0.0.1", port: port, token: token)
+            socket.onMessage = { [unowned self] data in
+                if let message = RemoteCoding.decode(ServerMessage.self, from: data) { messages.append(message) }
+            }
+            socket.onClose = { [unowned self] _ in isClosed = true }
+            socket.start()
+        }
+
+        func send(_ message: ClientMessage) throws { socket.send(try #require(RemoteCoding.encode(message))) }
+
+        func wait(_ seconds: Double = 5, for match: (ServerMessage) -> Bool) async -> ServerMessage? {
+            let deadline = Date().addingTimeInterval(seconds)
+            while Date() < deadline {
+                if let index = messages.firstIndex(where: match) { return messages.remove(at: index) }
+                try? await Task.sleep(for: .milliseconds(25))
+            }
+            return nil
+        }
+    }
+
+    private func power(_ message: ServerMessage) -> RemotePower? {
+        if case .snapshot(let snapshot) = message { snapshot.power } else { nil }
+    }
+
+    /// Eşleşmemiş bağlantı ayarı değiştiremez ve Mac'i uyutamaz. Eşleşmiş telefon ayarı görür ve değiştirir; Mac'i
+    /// uyutma isteğinde yanıt telefona ulaştıktan sonra uyunur.
+    @Test func telefonUykuAyariniDegistirirVeMaciYanittanSonraUyutur() async throws {
+        let store = WorkspaceStore(fileURL: folder.appending(path: "workspace.json"))
+        let lock = SleepLock(tools: tools)
+        await lock.refresh()
+        let token = RemoteToken.generate()
+        @MainActor final class Sleeps { var count = 0; var sawReply = false; var phone: Phone? }
+        let sleeps = Sleeps()
+        let server = RemoteServer(store: store, usage: UsageMonitor(), token: token, sleepLock: lock) {
+            sleeps.count += 1
+            sleeps.sawReply = sleeps.phone?.messages.contains(.sleeping) == true
+        }
+        let port = UInt16.random(in: 49200...60000)
+        try server.listen(host: "127.0.0.1", port: port)
+        server.observe()
+        defer { server.stop() }
+        try await Task.sleep(for: .milliseconds(300))
+
+        // Anahtarı göstermeden gönderilen komutlar uygulanmaz.
+        let intruder = Phone(port: port, token: token)
+        try await Task.sleep(for: .milliseconds(300))
+        try intruder.send(.setKeepAwake(on: true))
+        try intruder.send(.sleepNow)
+        for _ in 0..<60 where !intruder.isClosed { try await Task.sleep(for: .milliseconds(50)) }
+        try await Task.sleep(for: RemoteServer.sleepDelay + .milliseconds(500))
+        #expect(intruder.isClosed)
+        #expect(sleeps.count == 0)
+        await lock.refresh()
+        #expect(lock.isOn == false)
+
+        let paired = Phone(port: port, token: token)
+        sleeps.phone = paired
+        try await Task.sleep(for: .milliseconds(300))
+        try paired.send(.hello(token: token, device: "iPhone", version: RemoteProtocol.version))
+        let first = await paired.wait { power($0) != nil }
+        #expect(first.flatMap(power) == RemotePower(keepAwake: false))
+
+        // Telefondan açılır; Mac'teki yeni durum telefona yansır.
+        try paired.send(.setKeepAwake(on: true))
+        #expect(await paired.wait { power($0)?.keepAwake == true && power($0)?.isChanging == false } != nil)
+        #expect(lock.isOn == true)
+
+        // Hep uyanık açıkken uyutma reddedilir.
+        try paired.send(.sleepNow)
+        #expect(await paired.wait { if case .notice(let text) = $0 { text.contains("Hep uyanık") } else { false } } != nil)
+        try await Task.sleep(for: RemoteServer.sleepDelay + .milliseconds(300))
+        #expect(sleeps.count == 0)
+
+        // Mac'te (ya da kısayolla) değişen ayar telefona da yansır.
+        await lock.set(false)
+        #expect(await paired.wait { power($0)?.keepAwake == false && power($0)?.isChanging == false } != nil)
+
+        // Parolasız izin yoksa telefona neden bildirilir, Mac'te parola penceresi açılmaz.
+        try mark("nosudo")
+        try paired.send(.setKeepAwake(on: true))
+        #expect(await paired.wait { if case .notice(let text) = $0 { text.contains("parolasız izin") } else { false } } != nil)
+        #expect(lock.isOn == false)
+        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "prompted").path))
+
+        // Uyutma: önce yanıt telefona ulaşır, sonra Mac bir kez uyutulur.
+        try paired.send(.sleepNow)
+        try paired.send(.sleepNow)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while sleeps.count == 0 && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(25)) }
+        #expect(sleeps.count == 1)
+        #expect(sleeps.sawReply)
+
+        // Telefondan erişim tercihi bu komutlarla değişmez; varsayılanı kapalı kalır.
+        #expect(store.preferences.remoteAccess == false)
+        paired.socket.close()
+        intruder.socket.close()
+    }
+
     @Test func pmsetCalismazsaDurumBilinmez() async {
         let lock = SleepLock(tools: SleepLock.Tools(pmset: folder.appending(path: "yok").path))
         await lock.refresh()

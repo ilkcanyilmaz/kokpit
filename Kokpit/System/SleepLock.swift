@@ -53,15 +53,19 @@ final class SleepLock {
         isOn = output.flatMap { Self.parse($0.output) }
     }
 
-    /// Ayarı `on` yapar. İptal ya da hata olursa ayar olduğu gibi kalır ve `failure` dolar.
-    func set(_ on: Bool) async {
-        guard !isChanging else { return }
+    /// Ayarı `on` yapar. İptal ya da hata olursa ayar olduğu gibi kalır ve `failure` dolar; aynı metin döner.
+    /// `allowsPrompt` yanlışsa (telefondan gelen istek) yalnızca parolasız izin denenir: Mac'in başında kimse
+    /// yokken ekranda parola penceresi açılıp beklemesin.
+    @discardableResult
+    func set(_ on: Bool, allowsPrompt: Bool = true) async -> String? {
+        guard !isChanging else { return "Ayar şu an değiştiriliyor; biraz sonra yeniden dene." }
         isChanging = true
         failure = nil
         let tools = tools
         let value = on ? "1" : "0"
         let outcome = await Task.detached { () -> String? in
             if let direct = Self.run(tools.sudo, ["-n", tools.pmset, "-a", "disablesleep", value]), direct.status == 0 { return nil }
+            guard allowsPrompt else { return "Mac'te bu ayar için parolasız izin tanımlı değil. Ayarı Mac'ten değiştir; macOS parolanı sorar." }
             let script = "do shell script \"\(tools.pmset) -a disablesleep \(value)\" with prompt \"Kokpit, Mac'in uyku ayarını değiştirmek istiyor.\" with administrator privileges"
             guard let prompted = Self.run(tools.osascript, ["-e", script]) else { return "Yönetici yetkisi istenemedi." }
             if prompted.status == 0 { return nil }
@@ -75,6 +79,12 @@ final class SleepLock {
         } else if isOn != on {
             failure = "Komut çalıştı ama ayar değişmedi görünüyor."
         }
+        return failure
+    }
+
+    /// Mac'i hemen uyutur (`pmset sleepnow`; yönetici yetkisi istemez). "Hep uyanık" açıkken sistem uyumaz.
+    nonisolated static func sleepNow(pmset: String = Tools().pmset) {
+        Task.detached { _ = run(pmset, ["sleepnow"]) }
     }
 
     /// `pmset -g` çıktısındaki "SleepDisabled 0/1" satırı.

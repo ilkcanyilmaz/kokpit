@@ -20,6 +20,7 @@ final class DemoServer {
         let hour: TimeInterval = 3600
         snapshot = RemoteSnapshot(
             macName: "Stüdyo MacBook",
+            power: RemotePower(keepAwake: true),
             projects: [
                 RemoteProject(id: patika, name: "Patika", path: "~/Projects/Patika", accountID: studio, selectedSessionID: routeCard, sessions: [
                     session(routeCard, claude: true, "Rota kartı", .waiting, account: studio, model: "sonnet",
@@ -89,6 +90,12 @@ final class DemoServer {
         case .transcript(let session):
             let text = chat(session).filter { $0.role == .user || $0.role == .assistant }.map(\.text).joined(separator: "\n\n")
             return [.transcript(session: session, text: text.isEmpty ? nil : text, truncated: false)]
+        case .setKeepAwake(let on):
+            // Uyku ayarı demoda da değişir: denetimler ekran görüntüsünde gerçekteki gibi davransın.
+            snapshot.power = RemotePower(keepAwake: on)
+            return [.snapshot(snapshot)]
+        case .sleepNow:
+            return [.notice(text: "Bu bir demo: Mac uyutulmadı.")]
         case .prompt, .input, .answer, .setModel, .setEffort, .newSession, .closeSession:
             return [.notice(text: "Bu bir demo: komutlar bir Mac'e gönderilmiyor.")]
         default:

@@ -87,9 +87,18 @@ struct RemoteProject: Codable, Equatable, Sendable, Identifiable {
     var sessions: [RemoteSession] = []
 }
 
+/// Mac'in uyku durumu: "Hep uyanık" ayarı (uyku kilidi) ve değiştirilmekte olup olmadığı.
+struct RemotePower: Codable, Equatable, Sendable {
+    /// `true`: Mac hiç uyumaz. `nil`: Mac ayarı okuyamadı.
+    var keepAwake: Bool?
+    var isChanging = false
+}
+
 /// Telefonun gösterdiği her şey: projeler, sekmeler ve durumları, hesaplar ve limitleri.
 struct RemoteSnapshot: Codable, Equatable, Sendable {
     var macName = ""
+    /// Uyku ayarı. `nil`: Mac bu özelliği sunmuyor (eski sürüm); telefon denetimleri göstermez.
+    var power: RemotePower?
     var projects: [RemoteProject] = []
     var accounts: [RemoteAccount] = []
     var selectedProjectID: UUID?
@@ -141,6 +150,10 @@ enum ClientMessage: Codable, Equatable, Sendable {
     case transcript(session: UUID)
     /// Claude sekmesindeki konuşmayı canlı izlemeye başlar ya da bırakır; yanıtlar `ServerMessage.chat`.
     case follow(session: UUID, on: Bool)
+    /// "Hep uyanık" ayarını açar ya da kapatır. Mac yalnızca parolasız izinle değiştirir; parola penceresi açmaz.
+    case setKeepAwake(on: Bool)
+    /// Mac'i hemen uyutur. Mac önce `ServerMessage.sleeping` gönderir, sonra uyur.
+    case sleepNow
 }
 
 enum ServerMessage: Codable, Equatable, Sendable {
@@ -155,6 +168,8 @@ enum ServerMessage: Codable, Equatable, Sendable {
     /// Konuşmanın parçaları. `reset` doğruysa baştan kurulur, değilse sona eklenir. `truncated`: konuşmanın başı
     /// sığmadı. `available` yanlışsa kayıt henüz yok (yeni sekme).
     case chat(session: UUID, items: [ChatItem], reset: Bool, truncated: Bool, available: Bool)
+    /// Mac uykuya geçmek üzere; bağlantı birazdan kopar.
+    case sleeping
 }
 
 enum RemoteCoding {

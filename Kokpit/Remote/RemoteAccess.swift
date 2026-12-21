@@ -106,6 +106,7 @@ enum RemoteQR {
 final class RemoteAccess {
     private let store: WorkspaceStore
     private let usage: UsageMonitor
+    private let sleepLock: SleepLock?
     private let tokenURL: URL
     private let tapBase: String
     private var server: RemoteServer?
@@ -120,11 +121,12 @@ final class RemoteAccess {
     var clientCount: Int { server?.clientCount ?? 0 }
     var port: UInt16 = RemoteProtocol.defaultPort
 
-    init(store: WorkspaceStore, usage: UsageMonitor, workspace: URL, temporary: URL,
+    init(store: WorkspaceStore, usage: UsageMonitor, workspace: URL, temporary: URL, sleepLock: SleepLock? = nil,
          addressProvider: @escaping @Sendable () async -> String? = { await RemoteNetwork.tailscaleAddress() }) {
         self.addressProvider = addressProvider
         self.store = store
         self.usage = usage
+        self.sleepLock = sleepLock
         tokenURL = RemoteToken.fileURL(workspace: workspace)
         tapBase = temporary.appending(path: "tap").path(percentEncoded: false)
         if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-remoteport"), ProcessInfo.processInfo.arguments.indices.contains(index + 1),
@@ -176,7 +178,7 @@ final class RemoteAccess {
             failure = "Tailscale doğrulanamadı. Mac’te Tailscale ve komut satırı aracını kontrol et."
             return
         }
-        let server = RemoteServer(store: store, usage: usage, token: token)
+        let server = RemoteServer(store: store, usage: usage, token: token, sleepLock: sleepLock)
         do { try server.listen(host: address, port: port) } catch {
             failure = error.localizedDescription
             return

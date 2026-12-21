@@ -35,6 +35,14 @@ final class RemoteServer {
     @ObservationIgnored private let store: WorkspaceStore
     @ObservationIgnored private let usage: UsageMonitor
     @ObservationIgnored private let token: String
+    /// "Hep uyanık" ayarı; `nil` ise telefona uyku denetimi sunulmaz.
+    @ObservationIgnored private let sleepLock: SleepLock?
+    /// Mac'i uyutan işlem; testlerde sahtesi verilir.
+    @ObservationIgnored private let sleeper: @MainActor () -> Void
+    /// Uyku isteği alındı, yanıt telefona gidiyor; ikinci istek yok sayılır.
+    @ObservationIgnored private var isGoingToSleep = false
+    /// Yanıt gönderildikten sonra uyumadan önce beklenen süre: ileti ağda yolda kalmasın.
+    static let sleepDelay = Duration.seconds(1)
     @ObservationIgnored private var listeners: [String: NWListener] = [:]
     @ObservationIgnored private var clients: [ObjectIdentifier: Client] = [:]
     /// Bağlantısı yeni kopan telefonlar: çoğu birkaç saniyede geri döner, terminal o arada Mac boyutuna açılıp kapanmasın.
@@ -57,10 +65,13 @@ final class RemoteServer {
     @ObservationIgnored private let log = Logger(subsystem: "app.kokpit", category: "remote")
     private(set) var clientCount = 0
 
-    init(store: WorkspaceStore, usage: UsageMonitor, token: String) {
+    init(store: WorkspaceStore, usage: UsageMonitor, token: String, sleepLock: SleepLock? = nil,
+         sleeper: @escaping @MainActor () -> Void = { SleepLock.sleepNow() }) {
         self.store = store
         self.usage = usage
         self.token = token
+        self.sleepLock = sleepLock
+        self.sleeper = sleeper
     }
 
     func listen(host: String, port: UInt16) throws {
@@ -324,6 +335,46 @@ final class RemoteServer {
             client.follows[session] = Follow()
             refreshFollow(session, of: client)
             startFollowLoop()
+        case .setKeepAwake(let on):
+            guard let sleepLock else {
+                send(.notice(text: "Bu Mac uyku ayarını telefondan değiştirmeye izin vermiyor."), to: client)
+                return
+            }
+            Task { [weak self, weak client] in
+                // Telefondan istenince Mac'te parola penceresi açılmaz; parolasız izin yoksa telefona bildirilir.
+                guard let failure = await sleepLock.set(on, allowsPrompt: false), let self, let client,
+                      !self.isStopped, self.clients[ObjectIdentifier(client)] === client else { return }
+                self.send(.notice(text: failure), to: client)
+            }
+        case .sleepNow:
+            goToSleep(for: client)
+        }
+    }
+
+    // MARK: Uyku
+
+    /// Önce bütün telefonlara Mac'in uyuyacağı bildirilir; gönderim bitip kısa bir süre geçince Mac uyutulur.
+    /// Hemen uyunsaydı yanıt ağa çıkmadan bağlantı donar, telefon ne olduğunu bilemezdi.
+    private func goToSleep(for client: Client) {
+        if sleepLock?.isOn == true {
+            send(.notice(text: "Hep uyanık açıkken Mac uyumaz. Önce bu ayarı kapat."), to: client)
+            return
+        }
+        guard !isGoingToSleep else { return }
+        isGoingToSleep = true
+        let phones = clients.values.filter(\.isAuthenticated)
+        for phone in phones { send(.sleeping, to: phone) }
+        Task { [weak self] in
+            let deadline = ContinuousClock.now + .seconds(3)
+            while phones.contains(where: { $0.socket.pendingBytes > 0 }), ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            try? await Task.sleep(for: Self.sleepDelay)
+            guard let self else { return }
+            self.isGoingToSleep = false
+            guard !self.isStopped else { return }
+            self.log.info("Telefonun isteğiyle Mac uyutuluyor")
+            self.sleeper()
         }
     }
 
@@ -475,7 +526,8 @@ final class RemoteServer {
                 return remote
             })
         }
-        return RemoteSnapshot(macName: macName, projects: projects, accounts: accounts,
+        return RemoteSnapshot(macName: macName, power: sleepLock.map { RemotePower(keepAwake: $0.isOn, isChanging: $0.isChanging) },
+                              projects: projects, accounts: accounts,
                               selectedProjectID: store.selectedProject?.id, models: ClaudeOption.models, efforts: ClaudeOption.efforts)
     }
 

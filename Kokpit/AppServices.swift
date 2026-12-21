@@ -24,7 +24,7 @@ final class AppServices {
         sleep.start()
         let turns = turns
         let directory = RuntimeDirectory.make(beside: WorkspaceStore.defaultFileURL)
-        remote = RemoteAccess(store: store, usage: usage, workspace: WorkspaceStore.defaultFileURL, temporary: directory)
+        remote = RemoteAccess(store: store, usage: usage, workspace: WorkspaceStore.defaultFileURL, temporary: directory, sleepLock: sleep)
         let remote = remote
         do {
             let bridge = try HookBridge(directory: directory)
