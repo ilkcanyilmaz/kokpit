@@ -180,6 +180,27 @@ Anyone who has the code and can reach your tailnet can control the Mac. Do not
 share it. Update the Mac and iPhone apps together, because the connection
 requires matching versions.
 
+**Keep-awake and sleep from the phone**
+
+The phone menu shows the Mac's **Hep uyanık** setting and has **Mac'i uyut…**.
+Sleep works without extra setup, but only while Hep uyanık is off. Changing
+Hep uyanık needs administrator rights. On the Mac, Kokpit asks for your
+password. The phone cannot do that, so it shows a notice instead, unless you
+allow exactly these two commands without a password:
+
+```sh
+sudo visudo -f /etc/sudoers.d/kokpit-keep-awake
+```
+
+Add this line, with your macOS short user name (`id -un`) in place of
+`yourname`:
+
+```text
+yourname ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1
+```
+
+To undo it, run `sudo rm /etc/sudoers.d/kokpit-keep-awake`.
+
 To try the interface without a Mac, tap **Mac’in yok mu? Demoyu dene** on the
 first screen. In a simulator you can also pass the `-demo` launch argument
 (**Product → Scheme → Edit Scheme → Arguments**). The demo shows fictional
