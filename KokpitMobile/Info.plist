@@ -31,6 +31,8 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>Mac'teki Kokpit'in gösterdiği eşleştirme kodunu taramak için.</string>
 	<key>NSLocalNetworkUsageDescription</key>
