@@ -3937,7 +3937,7 @@ struct RemoteAccessTests {
         let sessionID = try #require(store.addSession(.shell))
         let token = RemoteToken.generate()
         let server = RemoteServer(store: store, usage: UsageMonitor(), token: token)
-        let port = UInt16.random(in: 49200...60000)
+        let port = try freeLoopbackPort()
         try server.listen(host: "127.0.0.1", port: port)
         server.observe()
         defer { server.stop() }

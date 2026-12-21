@@ -268,7 +268,10 @@ struct StoreRegressionTests {
 
 @Suite("Telefondaki terminal", .serialized)
 struct RemoteTerminalRegressionTests {
-    @MainActor private final class Inbox { var messages: [ServerMessage] = [] }
+    @MainActor private final class Inbox {
+        var messages: [ServerMessage] = []
+        var isClosed = false
+    }
 
     @MainActor @Test func telefonBoyutuHerGuncellemedeAyniHucreSayisiniVerir() throws {
         let cell = CGSize(width: 7.83, height: 16.4)
@@ -295,21 +298,42 @@ struct RemoteTerminalRegressionTests {
         #expect(box.lock.withLock { String(decoding: box.data, as: UTF8.self) } == "acd")
     }
 
+    /// Telefon bağlanır ve sunucunun karşılaması gelene dek beklenir. Bağlantı kurulamazsa `nil`.
     @MainActor
-    private func connect(_ port: UInt16, token: String) async throws -> RemoteSocket {
+    private func connect(_ port: UInt16, token: String) async throws -> RemoteSocket? {
         let socket = RemoteSocket(host: "127.0.0.1", port: port, token: token)
         let inbox = Inbox()
+        let hello = try #require(RemoteCoding.encode(ClientMessage.hello(token: token, device: "iPhone", version: RemoteProtocol.version)))
         socket.onMessage = { data in if let message = RemoteCoding.decode(ServerMessage.self, from: data) { inbox.messages.append(message) } }
+        socket.onClose = { _ in inbox.isClosed = true }
+        socket.onReady = { [weak socket] in socket?.send(hello) }
         socket.start()
-        try await Task.sleep(for: .milliseconds(300))
-        socket.send(try #require(RemoteCoding.encode(ClientMessage.hello(token: token, device: "iPhone", version: RemoteProtocol.version))))
-        for _ in 0..<40 where inbox.messages.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+        let welcomed = { inbox.messages.contains { if case .welcome = $0 { true } else { false } } }
+        _ = try await eventually { welcomed() || inbox.isClosed }
+        guard welcomed() else {
+            socket.close()
+            return nil
+        }
         return socket
     }
 
+    /// Sunucuyu boş bir yerel portta açar ve ilk telefonu bağlar. Port tam o arada başka bir bağlantıya geçtiyse
+    /// dinleyici sessizce düşer; o zaman başka bir port denenir.
     @MainActor
-    private func eventually(_ condition: () -> Bool) async throws -> Bool {
-        for _ in 0..<60 {
+    private func serve(_ server: RemoteServer, token: String) async throws -> (port: UInt16, phone: RemoteSocket) {
+        for _ in 0..<5 {
+            let port = try freeLoopbackPort()
+            try server.listen(host: "127.0.0.1", port: port)
+            if let phone = try await connect(port, token: token) { return (port, phone) }
+        }
+        throw POSIXError(.EADDRINUSE)
+    }
+
+    @MainActor
+    private func eventually(within limit: Duration = .seconds(10), _ condition: () -> Bool) async throws -> Bool {
+        let clock = ContinuousClock()
+        let deadline = clock.now + limit
+        while clock.now < deadline {
             if condition() { return true }
             try await Task.sleep(for: .milliseconds(50))
         }
@@ -323,51 +347,62 @@ struct RemoteTerminalRegressionTests {
         let session = try #require(store.addSession(.shell))
         let token = RemoteToken.generate()
         let server = RemoteServer(store: store, usage: UsageMonitor(), token: token)
-        let port = UInt16.random(in: 49200...60000)
-        try server.listen(host: "127.0.0.1", port: port)
         defer { server.stop() }
-        try await Task.sleep(for: .milliseconds(300))
 
-        let old = try await connect(port, token: token)
+        let (port, old) = try await serve(server, token: token)
         old.send(try #require(RemoteCoding.encode(ClientMessage.subscribe(session: session))))
         old.send(try #require(RemoteCoding.encode(ClientMessage.fit(session: session, cols: 54, rows: 40))))
         #expect(try await eventually { store.remoteFits[session]?.cols == 54 })
 
-        let new = try await connect(port, token: token)
+        let new = try #require(try await connect(port, token: token))
         new.send(try #require(RemoteCoding.encode(ClientMessage.subscribe(session: session))))
         new.send(try #require(RemoteCoding.encode(ClientMessage.fit(session: session, cols: 54, rows: 22))))
         #expect(try await eventually { store.remoteFits[session]?.rows == 22 })
+        #expect(server.clientCount == 2)
 
+        // Sunucu eski bağlantının kopuşunu gördükten sonra da yeni bağlantının boyutu durur.
         old.close()
+        #expect(try await eventually { server.clientCount == 1 })
         try await Task.sleep(for: .milliseconds(600))
         #expect(store.remoteFits[session]?.rows == 22)
 
         // Tek bağlantı kopunca da boyut hemen bırakılmaz: telefon birazdan geri gelecektir.
         new.close()
+        #expect(try await eventually { server.clientCount == 0 })
         try await Task.sleep(for: .milliseconds(600))
         #expect(store.remoteFits[session]?.rows == 22)
-        #expect(try await connected(after: RemoteServer.departureGrace, store: store, session: session) == nil)
-    }
-
-    @MainActor
-    private func connected(after delay: Duration, store: WorkspaceStore, session: UUID) async throws -> TerminalFit? {
-        try await Task.sleep(for: delay + .seconds(1))
-        return store.remoteFits[session]
+        // Dönmezse bekleme süresinin sonunda Mac boyutuna açılır.
+        #expect(try await eventually(within: RemoteServer.departureGrace + .seconds(10)) { store.remoteFits[session] == nil })
     }
 
     @MainActor @Test func yoklamaCanliBaglantidaYanitAlir() async throws {
         let store = WorkspaceStore(fileURL: FileManager.default.temporaryDirectory.appending(path: "kokpit-test-\(UUID().uuidString)/workspace.json"))
         let token = RemoteToken.generate()
         let server = RemoteServer(store: store, usage: UsageMonitor(), token: token)
-        let port = UInt16.random(in: 49200...60000)
-        try server.listen(host: "127.0.0.1", port: port)
-        try await Task.sleep(for: .milliseconds(300))
-        let phone = try await connect(port, token: token)
+        let (_, phone) = try await serve(server, token: token)
         #expect(await phone.ping(timeout: .seconds(2)))
         server.stop()
         try await Task.sleep(for: .milliseconds(300))
         #expect(await !phone.ping(timeout: .seconds(1)))
     }
+}
+
+/// Şu an boş olan bir yerel port. Rastgele seçilen port macOS'un giden bağlantılara verdiği geçici port aralığına
+/// düşüp kullanımda çıkabiliyordu; dinleyici de hata fırlatmadan "Address already in use" ile kapanıyordu.
+func freeLoopbackPort() throws -> UInt16 {
+    let descriptor = socket(AF_INET, SOCK_STREAM, 0)
+    guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    defer { close(descriptor) }
+    var address = sockaddr_in()
+    address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+    address.sin_family = sa_family_t(AF_INET)
+    address.sin_addr.s_addr = inet_addr("127.0.0.1")
+    var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+    let bound = withUnsafeMutablePointer(to: &address) { pointer in
+        pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(descriptor, $0, length) == 0 && getsockname(descriptor, $0, &length) == 0 }
+    }
+    guard bound else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EADDRINUSE) }
+    return UInt16(bigEndian: address.sin_port)
 }
 
 @MainActor
