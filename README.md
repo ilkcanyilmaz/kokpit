@@ -136,6 +136,12 @@ Install the beta from [TestFlight](https://testflight.apple.com/join/57TTeSfM),
 or build it yourself as described below. The TestFlight build is named
 **Kokpit Remote**.
 
+The phone app does not work on its own: it controls Kokpit running on your Mac.
+Before installing it, set up the Mac app from the [quick start](#macos-quick-start)
+on a Mac with macOS 26 or later. The Mac app is built from source; there is no
+download. Without a Mac, tap **Mac’in yok mu? Demoyu dene** on the pairing screen
+to try the app with sample sessions.
+
 **You need**
 
 - The Mac app from the [quick start](#macos-quick-start), running on the same Mac.

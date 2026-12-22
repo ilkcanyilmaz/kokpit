@@ -129,7 +129,16 @@ kapalı kalır.
 
 Uygulama **deneysel**. Eşleştirme ve Mac yeniden başladıktan sonra yeniden
 bağlanma iPhone 16 Pro’da denendi. Ağ kopması ve Mac’in uyuması henüz tam
-denenmedi. App Store veya TestFlight sürümü yok; uygulamayı kendin derlersin.
+denenmedi. Beta sürümünü [TestFlight](https://testflight.apple.com/join/57TTeSfM)
+üzerinden kurabilir ya da aşağıda anlatıldığı gibi kendin derleyebilirsin.
+TestFlight’taki adı **Kokpit Remote**.
+
+Telefon uygulaması tek başına çalışmaz: Mac’te çalışan Kokpit’i yönetir.
+Kurmadan önce macOS 26 veya üzerini çalıştıran bir Mac’e
+[macOS kurulumundaki](#macos-kurulumu) Mac uygulamasını kur. Mac uygulaması
+kaynak koddan derlenir; indirilebilir sürümü yok. Mac’in yoksa eşleştirme
+ekranındaki **Mac’in yok mu? Demoyu dene** düğmesiyle uygulamayı örnek
+oturumlarla deneyebilirsin.
 
 **Gerekenler**
 
