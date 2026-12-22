@@ -139,6 +139,7 @@ final class RemoteAccess {
     private let tapBase: String
     private var server: RemoteServer?
     private var desk: PairingDesk?
+    private var beacon: PairingBeacon?
     private let approver: PairingDesk.Approver
     private var tap: TerminalTap?
     private var watcher: Task<Void, Never>?
@@ -246,16 +247,21 @@ final class RemoteAccess {
         guard store.preferences.remoteAccess, store.preferences.pairingRequests, let token, let address = tailscale, server != nil else {
             desk?.stop()
             desk = nil
+            beacon?.stop()
+            beacon = nil
             return
         }
         if desk?.isListening == true { return }
         desk?.stop()
+        beacon?.stop()
+        beacon = nil
         let desk = PairingDesk(grant: PairingRequest.Grant(host: address, port: port, token: token), approver: approver)
         do { try desk.listen(host: address, port: PairingRequest.port(for: port)) } catch {
             self.desk = nil
             return
         }
         self.desk = desk
+        beacon = PairingBeacon(name: Host.current().localizedName ?? "Mac", host: address, port: PairingRequest.port(for: port))
     }
 
     /// Sekme kapandı: yakalanan çıktısı silinir.
@@ -280,6 +286,8 @@ final class RemoteAccess {
         }
         desk?.stop()
         desk = nil
+        beacon?.stop()
+        beacon = nil
         server?.stop()
         server = nil
         addresses = []

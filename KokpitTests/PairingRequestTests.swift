@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Network
 import Testing
 @testable import Kokpit
 
@@ -164,6 +165,28 @@ struct PairingRequestTests {
         for _ in 0..<60 where !closed { try await Task.sleep(for: .milliseconds(30)) }
         #expect(closed)
         #expect(questions.asked.count == 2)
+    }
+
+    /// Duyuru, telefonun okuyacağı Tailscale adresini taşır; Tailscale dışı adres duyurulmaz.
+    @Test func macYerelAgdaDuyurulur() async throws {
+        #expect(PairingBeacon(name: "x", host: "192.168.1.5", port: 47616) == nil)
+        let name = "kokpit-test-\(UUID().uuidString.prefix(8))"
+        let beacon = try #require(PairingBeacon(name: name, host: "100.64.0.42", port: 47616))
+        defer { beacon.stop() }
+        @MainActor final class Found { var host: String? }
+        let found = Found()
+        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: PairingBeacon.serviceType, domain: nil), using: .tcp)
+        browser.browseResultsChangedHandler = { results, _ in
+            MainActor.assumeIsolated {
+                for result in results {
+                    if case .service(name, _, _, _) = result.endpoint, case .bonjour(let record) = result.metadata { found.host = record["h"] }
+                }
+            }
+        }
+        browser.start(queue: .main)
+        defer { browser.cancel() }
+        for _ in 0..<100 where found.host == nil { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(found.host == "100.64.0.42")
     }
 
     @Test func tercihKapaliykenIstekDinlenmez() {

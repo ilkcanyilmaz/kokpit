@@ -10,6 +10,8 @@ import UIKit
 final class MacFleet {
     /// Uygulamanın içindeki Tailscale; bütün Mac'lere giden bağlantılar onu paylaşır.
     let tailnet = Tailnet()
+    /// Aynı Wi-Fi'de kendini duyuran Mac'ler; eşleştirme ekranı açıkken aranır.
+    let localMacs = LocalMacBrowser()
     private(set) var clients: [RemoteClient] = []
     /// Ekranda gösterilen Mac'in adresi; uygulama yeniden açılınca hatırlanır.
     var selectedHost: String? = UserDefaults.standard.string(forKey: MacFleet.selectedKey) {
@@ -63,14 +65,14 @@ final class MacFleet {
         clients.contains { $0.pairing == pairing }
     }
 
-    /// Ağda görülen ama henüz eşleşmemiş Mac'ler: gömülü Tailscale'in listesi ve bağlı Mac'lerin bildirdikleri.
+    /// Ağda görülen ama henüz eşleşmemiş Mac'ler: gömülü Tailscale'in listesi, aynı Wi-Fi'dekiler ve bağlı Mac'lerin bildirdikleri.
     var nearbyMacs: [RemotePeer] {
         let paired = Set(clients.compactMap { $0.pairing?.host })
         var seen = Set<String>()
-        return (tailnet.peers + clients.flatMap(\.nearby)).filter { !paired.contains($0.host) && seen.insert($0.host).inserted }
+        return (tailnet.peers + clients.flatMap(\.nearby) + localMacs.macs).filter { !paired.contains($0.host) && seen.insert($0.host).inserted }
     }
 
-    /// Mac'ten QR kodsuz eşleştirme ister; Mac'te onaylanırsa Mac eklenir. `host` Tailscale adresi ya da adıdır.
+    /// Mac'ten QR kodsuz eşleştirme ister; Mac'te onaylanırsa Mac eklenir. `host` Mac'in Tailscale adresidir.
     func requestPairing(host: String, onAsking: @escaping @MainActor () -> Void) async -> PairingRequester.Outcome {
         clients.forEach { $0.refreshNearby() }
         var proxy: ProxyConfiguration?

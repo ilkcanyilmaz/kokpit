@@ -56,7 +56,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         NSCameraUsageDescription: Mac'teki Kokpit'in gösterdiği eşleştirme kodunu taramak için.
-        NSLocalNetworkUsageDescription: Mac'teki Kokpit'e bağlanmak için.
+        NSLocalNetworkUsageDescription: Aynı Wi-Fi'deki Mac'leri bulmak ve Mac'teki Kokpit'e bağlanmak için.
+        NSBonjourServices: [_kokpit._tcp]
         # Yalnızca standart şifreleme (TLS, Tailscale'in WireGuard'ı); ihracat beyanında muaf.
         ITSAppUsesNonExemptEncryption: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]

@@ -63,7 +63,7 @@ struct RemoteSettingsView: View {
                 } header: {
                     Text("Eşleştirme")
                 } footer: {
-                    Text("Kodu gören ve Tailscale ağına erişebilen biri Mac’i yönetebilir. Kodu paylaşma. Panoya kopyalarsan diğer uygulamalar da okuyabilir.\n\nKodsuz eşleştirme açıkken Tailscale ağındaki bir telefon bu Mac’i listeden seçip bağlanmak isteyebilir. Her istek burada sorulur ve sen izin verirsen eşleşir.")
+                    Text("Kodu gören ve Tailscale ağına erişebilen biri Mac’i yönetebilir. Kodu paylaşma. Panoya kopyalarsan diğer uygulamalar da okuyabilir.\n\nKodsuz eşleştirme açıkken Tailscale ağındaki bir telefon bu Mac’i listeden seçip bağlanmak isteyebilir. Her istek burada sorulur ve sen izin verirsen eşleşir. Bu Mac, aynı Wi-Fi’deki telefonlar bulabilsin diye adını ve Tailscale adresini yerel ağda da duyurur.")
                 }
             }
             Section {

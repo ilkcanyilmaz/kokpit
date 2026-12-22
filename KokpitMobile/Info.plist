@@ -35,10 +35,14 @@
 	<false/>
 	<key>KokpitAppGroup</key>
 	<string>$(KOKPIT_APP_GROUP)</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_kokpit._tcp</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Mac'teki Kokpit'in gösterdiği eşleştirme kodunu taramak için.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Mac'teki Kokpit'e bağlanmak için.</string>
+	<string>Aynı Wi-Fi'deki Mac'leri bulmak ve Mac'teki Kokpit'e bağlanmak için.</string>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>INSendMessageIntent</string>

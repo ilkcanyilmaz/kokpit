@@ -13,7 +13,6 @@ struct PairingView: View {
     /// Eşleştirme istenen Mac (adres ya da ad) ve Mac'te onay beklenip beklenmediği.
     @State private var requesting: String?
     @State private var isAsking = false
-    @State private var macName = ""
     @State private var requestFailure: String?
     @FocusState private var focused: Bool
     @State private var scanAvailable = DataScannerViewController.isSupported && DataScannerViewController.isAvailable
@@ -100,6 +99,8 @@ struct PairingView: View {
             .toolbar {
                 if isAdding { ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } } }
             }
+            .onAppear { fleet.localMacs.start() }
+            .onDisappear { fleet.localMacs.stop() }
             .onChange(of: phase) {
                 if phase == .active { scanAvailable = DataScannerViewController.isSupported && DataScannerViewController.isAvailable }
             }
@@ -128,7 +129,7 @@ struct PairingView: View {
             if macs.isEmpty {
                 Text(fleet.tailnet.isRunning || !fleet.clients.isEmpty
                      ? "Ağda eşleşmemiş Mac bulunamadı."
-                     : "Uygulamadaki Tailscale açıkken ya da bir Mac eşleştikten sonra ağdaki Mac’ler burada listelenir.")
+                     : "Aynı Wi-Fi’deki Mac’ler burada listelenir. Uygulamadaki Tailscale açıksa ya da bir Mac eşleştiyse ağdaki bütün Mac’ler görünür. Mac’te Kokpit › Ayarlar › Telefon’da kodsuz eşleştirme açık olmalı.")
                     .font(.footnote).foregroundStyle(Surface.muted)
             }
             ForEach(macs, id: \.host) { mac in
@@ -147,17 +148,6 @@ struct PairingView: View {
                 }
                 .buttonStyle(.plain).disabled(requesting != nil)
             }
-            HStack {
-                TextField("Mac’in Tailscale adı", text: $macName)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .submitLabel(.go).onSubmit { request(macName) }
-                if let requesting, !macs.contains(where: { $0.host == requesting }) { progress } else {
-                    Button("Bağlan") { request(macName) }
-                        .fontWeight(.semibold)
-                        .disabled(macName.trimmingCharacters(in: .whitespaces).isEmpty || requesting != nil)
-                }
-            }
-            .padding(.horizontal, 14).frame(minHeight: 48).card()
             if requesting != nil {
                 Text(isAsking ? "Mac’te çıkan pencerede **İzin Ver**’e bas." : "Mac’e bağlanılıyor…")
                     .font(.footnote).foregroundStyle(Surface.muted)
@@ -175,9 +165,8 @@ struct PairingView: View {
         }
     }
 
-    private func request(_ target: String) {
-        let host = target.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard requesting == nil, !host.isEmpty, !host.contains("/"), !host.contains(" ") else { return }
+    private func request(_ host: String) {
+        guard requesting == nil, RemotePairing.isTailnetIPv4(host) else { return }
         focused = false
         requestFailure = nil
         requesting = host
@@ -188,7 +177,6 @@ struct PairingView: View {
             isAsking = false
             switch outcome {
             case .approved:
-                macName = ""
                 if isAdding { dismiss() }
             case .declined(let reason), .unreachable(let reason):
                 requestFailure = reason
