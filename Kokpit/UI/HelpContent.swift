@@ -225,6 +225,19 @@ enum HelpContent {
                     "Mac’te **Eşleştirme kodunu göster** düğmesine bas. Telefonda **Kodu tara** ile kodu okut. Kod 60 saniye sonra gizlenir.",
                     "Kod bir paroladır. Erişimi kapatmak kodu korur. Kod başkasına geçtiyse **Eşleştirmeyi sıfırla** ile eski kodu iptal et ve bağlı telefonların erişimini kes.",
                 ]),
+                .init(title: "Kodsuz eşleştirme", items: [
+                    "**Ayarlar › Telefon › Telefon kodsuz eşleştirme isteyebilsin** açıkken telefon bu Mac'i **Ağdaki Mac’ler** listesinde görür ve dokununca eşleşmek ister. Varsayılan olarak kapalıdır.",
+                    "Her istek Mac'te sorulur: pencerede isteyen cihazın Tailscale'deki adı yazar. **İzin Ver** dersen telefon eşleşir; isteği sen göndermediysen **Reddet**. Aynı anda tek istek beklenir.",
+                    "Telefon listeyi üç yerden doldurur: aynı Wi-Fi'deki Mac'ler, Kokpit'in içindeki Tailscale açıksa ağdaki bütün Mac'ler ve eşleşmiş bir Mac'in bildirdiği diğer Mac'ler.",
+                ]),
+                .init(title: "Birden çok Mac", items: [
+                    "Telefon birden çok Mac'le eşleşebilir. Üstteki Mac adına dokununca Mac'ler listelenir; oradan geçiş yapılır ya da **Mac ekle…** ile yenisi eklenir. Hepsi aynı anda bağlı kalır.",
+                ]),
+                .init(title: "Görsel paylaşmak", items: [
+                    "Telefonda bir ekran görüntüsünü ya da fotoğrafı **Paylaş › Kokpit** ile bir Mac'teki sekmeye gönder. Görsel Mac'e kaydedilir ve yolu sekmenin istem satırına yazılır; istem gönderilmez, sekme Mac'te öne gelir.",
+                    "Açık Claude sekmeleri paylaşım menüsünün üst satırında öneri olarak da çıkar; birini seçince görsel sormadan o sekmeye gider. iOS bu satırı kullanıma göre sıralar.",
+                    "Mac'e o an ulaşılamazsa görsel telefonda sıraya alınır ve Kokpit uygulaması açılıp Mac'e bağlanınca gönderilir.",
+                ]),
                 .init(title: "Telefonda", items: [
                     "Açılışta projeler, sekmeler, durumları ve limitler listelenir. İzin bekleyen sekmede **İzin ver** ve **Reddet** düğmeleri çıkar.",
                     "Sekmeye girince Mac'teki terminalin aynısı görünür. Alttaki tuş satırı (Esc, Tab, oklar, PgUp, PgDn, Enter, Ctrl+C) ve yazı kutusu sekmeye yazar; oklar ve sayfa tuşları basılı tutunca yinelenir.",
@@ -481,7 +494,7 @@ enum HelpContent {
                     "Chrome için macOS, Anahtar Zinciri izni sorar. Safari için Kokpit'e Tam Disk Erişimi vermen gerekir.",
                 ]),
                 .init(title: "Telefon", items: [
-                    "Telefondan erişimi aç ya da kapat, eşleştirme kodunu göster.",
+                    "Telefondan erişimi aç ya da kapat, eşleştirme kodunu göster, kodsuz eşleştirme isteklerine izin ver.",
                 ]),
             ]),
         HelpTopic(
@@ -520,6 +533,8 @@ enum HelpContent {
                 ]),
                 .init(title: "Ağa çıkanlar", items: [
                     "Telefondan erişim açıksa: telefonun ile bu Mac arasındaki bağlantı. Telefon bağlıyken Mac boşta uykuya geçmez.",
+                    "Kodsuz eşleştirme açıksa bu Mac, adını ve Tailscale adresini bağlı olduğu yerel ağda (Bonjour) duyurur; aynı ağdaki herkes görebilir. Eşleşmek yine Mac'teki onaya bağlıdır. Ayar kapanınca duyuru da durur.",
+                    "Telefondan paylaşılan görseller bu Mac'in geçici klasörüne (`kokpit-birakilan`) kaydedilir.",
                     "Canlı limit sorgusu açıksa Kokpit hesap limitlerini ağ üzerinden sorgular. Çalıştırdığın araçlar ve tarayıcıdaki sayfalar da ağa erişebilir.",
                 ]),
                 .init(title: "macOS izinleri", items: [

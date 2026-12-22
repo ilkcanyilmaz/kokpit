@@ -88,4 +88,3 @@ final class PairingRequester {
 
     private static let unreachable = "Mac’e ulaşılamadı. Mac açık mı ve Kokpit › Ayarlar › Telefon’da “Telefon kodsuz eşleştirme isteyebilsin” açık mı?"
 }
-

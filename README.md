@@ -63,6 +63,8 @@ what it is doing and lets you answer when it asks.
 - **Send the next prompt.** Type a prompt or use the one Claude suggests. Switch the model or effort for the next turn.
 - **Use the terminal.** Shell tabs stream live. Arrow, Esc, Tab and Ctrl-C keys sit above the keyboard. The Mac tab can shrink to fit the phone.
 - **Check your limits.** Usage for each Claude account, read on the Mac.
+- **Share a screenshot.** Use **Share → Kokpit** to drop an image into a tab's prompt on the Mac. Open Claude tabs appear as suggestions in the share sheet.
+- **Pair several Macs.** Switch between them from the title. Macs on the same Wi-Fi or tailnet can be paired without the QR code, after you allow it on the Mac.
 
 *Screenshots use the built-in demo mode with fictional projects and accounts.
 See [iPhone setup](#iphone-setup).*
@@ -183,6 +185,12 @@ to try the app with sample sessions.
    paste it under **Bağlantıyla eşleştir**.
 3. The phone stores the key in its Keychain and reconnects on its own.
    If you lose the phone, choose **Eşleştirmeyi sıfırla…** on the Mac.
+
+To pair without the code, also turn on **Telefon kodsuz eşleştirme isteyebilsin**
+on the Mac. The phone then lists the Mac under **Ağdaki Mac’ler**: on the same
+Wi-Fi, through the Tailscale built into Kokpit, or through a Mac it is already
+paired with. Tap it and choose **İzin Ver** in the window that opens on the Mac.
+Add more Macs from the Mac name at the top of the session list.
 
 Anyone who has the code and can reach your tailnet can control the Mac. Do not
 share it. Update the Mac and iPhone apps together, because the connection
