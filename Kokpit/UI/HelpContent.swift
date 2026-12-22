@@ -434,7 +434,7 @@ enum HelpContent {
                     "**Açık oturumlar:** bütün projelerdeki sekmeler, durumlarıyla. Seçince o sekmeye gidersin.",
                     "**Geçmiş konuşmalar:** seçili projedeki eski Claude konuşmaları. Seçince konuşma yeni bir sekmede sürdürülür.",
                     "**Komutlar:** yeni sekme, yeni görev, panelleri aç, hesap değiştir, proje ekle, ayarlar, Kokpit'i yeniden başlat.",
-                    "**Kokpit'i yeniden başlat** uygulamayı kapatıp açar; yeni kurulan sürüme geçmek için de kullanılır. Sekmeler yeniden açılır, Claude konuşmaları kaldığı yerden sürer; terminallerde çalışan komutlar ise kapanır.",
+                    "**Kokpit'i yeniden başlat** (⇧⌘P) uygulamayı kapatıp açar; yeni kurulan sürüme geçmek için de kullanılır. Sekmeler yeniden açılır, Claude konuşmaları kaldığı yerden sürer; terminallerde çalışan komutlar ise kapanır.",
                     "**Kayıtlı istemler:** seçilen istem etkin sekmeye yazılır.",
                 ]),
                 .init(title: "Konuşmaların içinde arama", items: [
@@ -498,6 +498,7 @@ enum HelpContent {
                 .init(keys: "⌘+", action: "Yazıyı büyüt"),
                 .init(keys: "⌘−", action: "Yazıyı küçült"),
                 .init(keys: "⌘,", action: "Ayarlar"),
+                .init(keys: "⇧⌘P", action: "Kokpit'i yeniden başlat"),
                 .init(keys: "⌘?", action: "Bu yardım penceresi"),
                 .init(keys: "⌘-tık", action: "Terminalde bağlantıyı ya da dosya yolunu aç"),
             ]),

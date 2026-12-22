@@ -81,7 +81,9 @@ struct KokpitApp: App {
                 }
             }
             CommandGroup(before: .appTermination) {
+                // VS Code'daki "Reload Window" ile aynı kısayol.
                 Button("Kokpit'i Yeniden Başlat") { Relaunch.request() }
+                    .keyboardShortcut("p", modifiers: [.command, .shift])
             }
             CommandGroup(replacing: .help) { HelpMenuButton() }
             CommandGroup(replacing: .newItem) {

@@ -278,7 +278,7 @@ struct PaletteView: View {
         items.append(PaletteItem(id: "c-project", group: .commands, title: "Proje ekle…", hint: "⌘O", action: .addProject))
         items.append(PaletteItem(id: "c-settings", group: .commands, title: "Ayarlar…", subtitle: "Hesaplar ve kayıtlı istemler", hint: "⌘,", action: .settings))
         items.append(PaletteItem(id: "c-relaunch", group: .commands, title: "Kokpit'i yeniden başlat",
-                                 subtitle: "Sekmeler yeniden açılır, Claude konuşmaları kaldığı yerden sürer", action: .relaunch))
+                                 subtitle: "Sekmeler yeniden açılır, Claude konuşmaları kaldığı yerden sürer", hint: "⇧⌘P", action: .relaunch))
         return items
     }
 
