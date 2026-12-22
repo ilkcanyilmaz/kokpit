@@ -85,7 +85,24 @@ enum ShareBox {
         try? FileManager.default.removeItem(at: outbox.appending(path: item.id.uuidString))
     }
 
+    /// Eşleştirmesi kaldırılan Mac'in bekleyen paylaşımlarını siler; artık gönderilemezler.
+    static func removePending(host: String, in folder: URL? = container) {
+        for item in pending(in: folder) where item.host == host { remove(item, in: folder) }
+    }
+
     // MARK: Paylaşım önerileri
+
+    /// iOS'a bildirilmiş öneriler, Mac adresine göre. Saklanır ki uygulama kapalıyken kapanan sekmelerin önerileri
+    /// sonraki açılışta silinebilsin.
+    static func saveDonated(_ donated: [String: Set<String>], in folder: URL? = container) {
+        guard let file = folder?.appending(path: "donated.json"), let data = try? JSONEncoder().encode(donated) else { return }
+        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    static func loadDonated(in folder: URL? = container) -> [String: Set<String>] {
+        guard let file = folder?.appending(path: "donated.json"), let data = try? Data(contentsOf: file) else { return [:] }
+        return (try? JSONDecoder().decode([String: Set<String>].self, from: data)) ?? [:]
+    }
 
     /// Paylaşım menüsünde önerilen sekmenin kimliği: hangi Mac'in hangi sekmesi.
     static func conversationID(host: String, session: UUID) -> String { "\(host)|\(session.uuidString)" }

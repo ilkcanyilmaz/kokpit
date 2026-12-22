@@ -4,7 +4,8 @@ import Network
 import OSLog
 
 /// Telefondan gelen eşleştirme isteklerini dinler (`PairingRequest`). Her istek Mac'teki kişiye sorulur; onaylanırsa
-/// eşleştirme anahtarı şifrelenerek telefona gönderilir. Aynı anda tek istek beklenir, diğerleri reddedilir.
+/// eşleştirme anahtarı şifrelenerek telefona gönderilir. Aynı anda tek istek beklenir, diğerleri reddedilir. Onaylanmayan
+/// istekten sonra aynı adres bir süre yeniden soramaz; ağdaki bir cihaz pencereyi art arda açtıramaz.
 @MainActor
 final class PairingDesk {
     /// Onay sorusu: telefonun adı (Tailscale'e göre, yoksa telefonun söylediği) verilir; yanıt `true` ise onaylandı.
@@ -13,15 +14,23 @@ final class PairingDesk {
 
     private final class Request {
         let socket: RemoteSocket
+        let address: String
         var isAsking = false
         var isDone = false
+        var isApproved = false
         var withdraw: (() -> Void)?
-        init(socket: RemoteSocket) { self.socket = socket }
+        init(socket: RemoteSocket, address: String) {
+            self.socket = socket
+            self.address = address
+        }
     }
 
     private let grant: PairingRequest.Grant
     private let approver: Approver
     private let deviceName: @Sendable (String) async -> String?
+    private let cooldown: Duration
+    /// Onaylanmayan isteklerin adresleri ve yeniden sorabilecekleri an.
+    private var blocked: [String: ContinuousClock.Instant] = [:]
     private var listener: NWListener?
     private var current: Request?
     /// Meşgulken reddedilen bağlantılar; yanıt gidene kadar tutulur.
@@ -30,10 +39,12 @@ final class PairingDesk {
     private let log = Logger(subsystem: "app.kokpit", category: "pairing")
 
     init(grant: PairingRequest.Grant, approver: @escaping Approver = PairingDesk.ask,
-         deviceName: @escaping @Sendable (String) async -> String? = { await RemoteNetwork.deviceName(at: $0) }) {
+         deviceName: @escaping @Sendable (String) async -> String? = { await RemoteNetwork.deviceName(at: $0) },
+         cooldown: Duration = .seconds(60)) {
         self.grant = grant
         self.approver = approver
         self.deviceName = deviceName
+        self.cooldown = cooldown
     }
 
     func listen(host: String, port: UInt16) throws {
@@ -79,23 +90,16 @@ final class PairingDesk {
 
     private func accept(_ connection: NWConnection, from address: String) {
         let socket = RemoteSocket(connection: connection, requiresKey: false)
-        guard current == nil else {
-            // Bir istek zaten bekliyor: yenisi kısa bir yanıtla kapatılır. Yanıt gidene kadar bağlantı tutulur.
-            let key = ObjectIdentifier(socket)
-            refused[key] = socket
-            socket.onReady = { [weak socket] in
-                guard let socket else { return }
-                Self.send(.declined(reason: "Mac başka bir eşleştirme isteğini bekliyor. Biraz sonra tekrar dene."), on: socket)
-            }
-            socket.onClose = { [weak self] _ in self?.refused[key] = nil }
-            socket.start()
-            Task { [weak self] in
-                try? await Task.sleep(for: .seconds(2))
-                self?.refused.removeValue(forKey: key)?.close()
-            }
+        blocked = blocked.filter { $0.value > .now }
+        guard blocked[address] == nil else {
+            refuse(socket, reason: "Bu telefonun isteği az önce onaylanmadı. Bir dakika sonra tekrar dene.")
             return
         }
-        let request = Request(socket: socket)
+        guard current == nil else {
+            refuse(socket, reason: "Mac başka bir eşleştirme isteğini bekliyor. Biraz sonra tekrar dene.")
+            return
+        }
+        let request = Request(socket: socket, address: address)
         current = request
         socket.onMessage = { [weak self, weak request] data in
             guard let self, let request else { return }
@@ -117,6 +121,22 @@ final class PairingDesk {
             guard let self, let request else { return }
             if !request.isDone { Self.send(.declined(reason: "Mac’te zamanında onaylanmadı."), on: request.socket) }
             self.finish(request)
+        }
+    }
+
+    /// İsteği sormadan, kısa bir yanıtla kapatır. Yanıt gidene kadar bağlantı tutulur.
+    private func refuse(_ socket: RemoteSocket, reason: String) {
+        let key = ObjectIdentifier(socket)
+        refused[key] = socket
+        socket.onReady = { [weak socket] in
+            guard let socket else { return }
+            Self.send(.declined(reason: reason), on: socket)
+        }
+        socket.onClose = { [weak self] _ in self?.refused[key] = nil }
+        socket.start()
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            self?.refused.removeValue(forKey: key)?.close()
         }
     }
 
@@ -143,6 +163,7 @@ final class PairingDesk {
             request.withdraw = self.approver(label) { [weak self, weak request] approved in
                 guard let self, let request, self.current === request, !request.isDone else { return }
                 request.withdraw = nil
+                request.isApproved = approved
                 if approved, let sealed = PairingRequest.seal(self.grant, with: secret) {
                     Self.send(.approved(sealed: sealed), on: request.socket)
                     self.log.info("Eşleştirme isteği onaylandı")
@@ -158,6 +179,8 @@ final class PairingDesk {
     private func finish(_ request: Request, after delay: Duration? = nil) {
         guard !request.isDone else { return }
         request.isDone = true
+        // Soru gösterildi ama onaylanmadı (reddedildi, süresi doldu ya da telefon vazgeçti).
+        if request.isAsking, !request.isApproved { blocked[request.address] = .now + cooldown }
         request.withdraw?()
         request.withdraw = nil
         if current === request { current = nil }
@@ -182,14 +205,25 @@ final class PairingDesk {
 
     // MARK: Onay penceresi
 
-    /// Onayı Kokpit'in penceresinde sorar ve Kokpit'i öne getirir.
-    static func ask(device: String, answer: @escaping @MainActor (Bool) -> Void) -> (() -> Void) {
+    /// Pencere, kullanıcı terminale yazarken kendiliğinden açılır. Yazılmakta olan Enter ya da boşluk izin vermesin diye
+    /// "İzin Ver" hiçbir tuşa bağlı değildir ve odak "Reddet"te başlar; Esc reddeder.
+    static func alert(device: String) -> NSAlert {
         let alert = NSAlert()
         alert.messageText = "“\(device)” bu Mac’e bağlanmak istiyor"
         alert.informativeText = "İzin verirsen bu telefon Mac’teki sekmeleri görebilir ve terminalde komut çalıştırabilir. İsteği sen göndermediysen reddet."
-        alert.addButton(withTitle: "İzin Ver")
-        alert.addButton(withTitle: "Reddet")
-        alert.buttons.last?.keyEquivalent = "\u{1b}"
+        let allow = alert.addButton(withTitle: "İzin Ver")
+        let decline = alert.addButton(withTitle: "Reddet")
+        alert.layout()
+        allow.keyEquivalent = ""
+        decline.keyEquivalent = "\u{1b}"
+        alert.window.defaultButtonCell = nil
+        alert.window.initialFirstResponder = decline
+        return alert
+    }
+
+    /// Onayı Kokpit'in penceresinde sorar ve Kokpit'i öne getirir.
+    static func ask(device: String, answer: @escaping @MainActor (Bool) -> Void) -> (() -> Void) {
+        let alert = alert(device: device)
         NSApp.activate()
         NSApp.requestUserAttention(.criticalRequest)
         let window = NSApp.keyWindow ?? NSApp.mainWindow ?? NSApp.windows.first { $0.isVisible && $0.canBecomeMain }

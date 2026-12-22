@@ -193,8 +193,8 @@ paired with. Tap it and choose **İzin Ver** in the window that opens on the Mac
 Add more Macs from the Mac name at the top of the session list.
 
 Anyone who has the code and can reach your tailnet can control the Mac. Do not
-share it. Update the Mac and iPhone apps together, because the connection
-requires matching versions.
+share it. Update the Mac app before the iPhone app: a newer Mac accepts an
+older iPhone app, but not the other way around.
 
 **Keep-awake and sleep from the phone**
 

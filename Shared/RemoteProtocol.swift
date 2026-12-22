@@ -4,6 +4,9 @@ import Foundation
 /// Bu dosya iki uygulamada da derlenir; yalnızca Foundation kullanır.
 enum RemoteProtocol {
     static let version = 2
+    /// Mac'in kabul ettiği telefon sürümleri. 2, 1'e yalnızca yeni iletiler ekler (`attach`, `listMacs`); 1 konuşan telefon
+    /// bunları göndermez ve olduğu gibi çalışır. Var olan bir iletiyi bozan değişiklikte alt sınır yükseltilir.
+    static let acceptedVersions = 1...version
     static let defaultPort: UInt16 = 47615
     /// Sekme başına saklanan son çıktı; sonradan bağlanan telefon ekranı bununla kurar.
     static let replayLimit = 384 * 1024

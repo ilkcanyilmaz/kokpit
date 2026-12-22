@@ -151,6 +151,7 @@ struct SessionListView: View {
     @ViewBuilder
     private var rows: some View {
         connectionSection
+        rejectedSection
         if !client.snapshot.projects.isEmpty {
             filters.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
             ForEach(projects) { project in
@@ -192,6 +193,36 @@ struct SessionListView: View {
         } else if client.phase == .connected {
             ContentUnavailableView("Proje yok", image: "kp-folder", description: Text("Mac’te Kokpit’e bir proje ekle."))
                 .listRowBackground(Color.clear)
+        }
+    }
+
+    /// Mac'in ekleyemediği görseller: hedef sekme burada seçilir ya da görsel silinir.
+    @ViewBuilder
+    private var rejectedSection: some View {
+        let items = fleet.rejected.filter { $0.host == client.pairing?.host }
+        if !items.isEmpty {
+            Section {
+                ForEach(items) { item in
+                    Menu {
+                        ForEach(client.snapshot.projects) { project in
+                            Section(project.name) {
+                                ForEach(project.sessions.filter(\.isRunning)) { session in
+                                    Button(session.title) { fleet.resend(item, to: session.id) }
+                                }
+                            }
+                        }
+                        Button("Görseli sil", systemImage: "trash", role: .destructive) { fleet.discard(item) }
+                    } label: {
+                        Label(item.name, systemImage: "photo.badge.exclamationmark").lineLimit(1)
+                    }
+                    .disabled(client.phase != .connected)
+                }
+            } header: {
+                Text("Eklenemeyen görseller").textCase(nil)
+            } footer: {
+                Text("Gönderdiğin sekme kapanmış. Dokunup başka bir sekme seç ya da görseli sil.")
+            }
+            .listRowBackground(Surface.raised)
         }
     }
 

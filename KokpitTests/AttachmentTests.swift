@@ -70,6 +70,27 @@ struct AttachmentTests {
         #expect(!phone.isClosed)
     }
 
+    /// TestFlight'taki eski telefon (sürüm 1) yeni Mac'e bağlanır; bilinmeyen sürümler reddedilir.
+    @Test func eskiTelefonYeniMaceBaglanir() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "ek-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let token = RemoteToken.generate()
+        let server = RemoteServer(store: WorkspaceStore(fileURL: folder.appending(path: "workspace.json")), usage: UsageMonitor(), token: token)
+        let port = try freeLoopbackPort()
+        try server.listen(host: "127.0.0.1", port: port)
+        defer { server.stop() }
+        try await Task.sleep(for: .milliseconds(300))
+
+        for (version, isAccepted) in [(1, true), (RemoteProtocol.version, true), (0, false), (RemoteProtocol.version + 1, false)] {
+            let phone = Phone(port: port, token: token)
+            try await Task.sleep(for: .milliseconds(300))
+            try phone.send(.hello(token: token, device: "iPhone", version: version))
+            let reply = await phone.wait { switch $0 { case .welcome, .denied: true; default: false } }
+            if case .welcome? = reply { #expect(isAccepted, "sürüm \(version)") } else if case .denied? = reply { #expect(!isAccepted, "sürüm \(version)") } else { Issue.record("yanıt yok: \(version)") }
+            phone.socket.close()
+        }
+    }
+
     @MainActor private final class Phone {
         let socket: RemoteSocket
         var messages: [ServerMessage] = []
@@ -113,6 +134,26 @@ struct ShareBoxTests {
         #expect(ShareBox.pending(in: folder).map(\.name) == ["iki.png"])
         // Ortak klasör yoksa (eklenti yapılandırılmamış) sıraya alınmaz.
         #expect(!ShareBox.enqueue(Data("x".utf8), name: "x.png", host: "h", session: nil, in: nil))
+    }
+
+    @Test func kaldirilanMacinBekleyenleriSilinir() {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "kutu-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for (name, host) in [("a.png", "100.64.0.1"), ("b.png", "100.64.0.2"), ("c.png", "100.64.0.1")] {
+            #expect(ShareBox.enqueue(Data("x".utf8), name: name, host: host, session: nil, in: folder))
+        }
+        ShareBox.removePending(host: "100.64.0.1", in: folder)
+        #expect(ShareBox.pending(in: folder).map(\.name) == ["b.png"])
+    }
+
+    @Test func bildirilenOnerilerSaklanir() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "kutu-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(ShareBox.loadDonated(in: folder).isEmpty)
+        let donated: [String: Set<String>] = ["100.64.0.1": ["a", "b"], "100.64.0.2": []]
+        ShareBox.saveDonated(donated, in: folder)
+        #expect(ShareBox.loadDonated(in: folder) == donated)
     }
 
     @Test func macListesiVeOneriKimligiOkunur() throws {

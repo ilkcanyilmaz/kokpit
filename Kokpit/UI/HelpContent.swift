@@ -227,7 +227,7 @@ enum HelpContent {
                 ]),
                 .init(title: "Kodsuz eşleştirme", items: [
                     "**Ayarlar › Telefon › Telefon kodsuz eşleştirme isteyebilsin** açıkken telefon bu Mac'i **Ağdaki Mac’ler** listesinde görür ve dokununca eşleşmek ister. Varsayılan olarak kapalıdır.",
-                    "Her istek Mac'te sorulur: pencerede isteyen cihazın Tailscale'deki adı yazar. **İzin Ver** dersen telefon eşleşir; isteği sen göndermediysen **Reddet**. Aynı anda tek istek beklenir.",
+                    "Her istek Mac'te sorulur: pencerede isteyen cihazın Tailscale'deki adı yazar. **İzin Ver** dersen telefon eşleşir; isteği sen göndermediysen **Reddet**. Yazarken yanlışlıkla onaylanmasın diye izin yalnızca düğmeye tıklanarak verilir; Esc reddeder. Aynı anda tek istek beklenir ve onaylanmayan telefon bir dakika yeniden isteyemez.",
                     "Telefon listeyi üç yerden doldurur: aynı Wi-Fi'deki Mac'ler, Kokpit'in içindeki Tailscale açıksa ağdaki bütün Mac'ler ve eşleşmiş bir Mac'in bildirdiği diğer Mac'ler.",
                 ]),
                 .init(title: "Birden çok Mac", items: [
@@ -236,7 +236,7 @@ enum HelpContent {
                 .init(title: "Görsel paylaşmak", items: [
                     "Telefonda bir ekran görüntüsünü ya da fotoğrafı **Paylaş › Kokpit** ile bir Mac'teki sekmeye gönder. Görsel Mac'e kaydedilir ve yolu sekmenin istem satırına yazılır; istem gönderilmez, sekme Mac'te öne gelir.",
                     "Açık Claude sekmeleri paylaşım menüsünün üst satırında öneri olarak da çıkar; birini seçince görsel sormadan o sekmeye gider. iOS bu satırı kullanıma göre sıralar.",
-                    "Mac'e o an ulaşılamazsa görsel telefonda sıraya alınır ve Kokpit uygulaması açılıp Mac'e bağlanınca gönderilir.",
+                    "Mac'e o an ulaşılamazsa görsel telefonda sıraya alınır ve Kokpit uygulaması açılıp Mac'e bağlanınca gönderilir. O sırada sekme kapanmışsa görsel silinmez; sekme listesinin başında başka bir sekme seçersin.",
                 ]),
                 .init(title: "Telefonda", items: [
                     "Açılışta projeler, sekmeler, durumları ve limitler listelenir. İzin bekleyen sekmede **İzin ver** ve **Reddet** düğmeleri çıkar.",

@@ -246,7 +246,7 @@ final class RemoteServer {
                 }
                 return
             }
-            guard version == RemoteProtocol.version else {
+            guard RemoteProtocol.acceptedVersions.contains(version) else {
                 client.rejected = true
                 send(.denied(reason: "Sürümler uyuşmuyor: Mac \(RemoteProtocol.version), telefon \(version). İkisini de güncelle."), to: client)
                 return

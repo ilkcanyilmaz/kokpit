@@ -1,3 +1,4 @@
+import AppKit
 import CryptoKit
 import Foundation
 import Network
@@ -133,7 +134,7 @@ struct PairingRequestTests {
             questions.asked.append(device)
             questions.answers.append(answer)
             return { questions.withdrawn += 1 }
-        }, deviceName: { _ in "iphone-12" })
+        }, deviceName: { _ in "iphone-12" }, cooldown: .zero)
         let port = try freeLoopbackPort()
         try desk.listen(host: "127.0.0.1", port: port)
         defer { desk.stop() }
@@ -165,6 +166,49 @@ struct PairingRequestTests {
         for _ in 0..<60 where !closed { try await Task.sleep(for: .milliseconds(30)) }
         #expect(closed)
         #expect(questions.asked.count == 2)
+    }
+
+    @Test func onaylanmayanTelefonHemenYenidenSoramaz() async throws {
+        let questions = Questions()
+        let desk = PairingDesk(grant: grant, approver: { device, answer in
+            questions.asked.append(device)
+            questions.answers.append(answer)
+            return { questions.withdrawn += 1 }
+        }, deviceName: { _ in nil }, cooldown: .seconds(2))
+        let port = try freeLoopbackPort()
+        try desk.listen(host: "127.0.0.1", port: port)
+        defer { desk.stop() }
+        try await Task.sleep(for: .milliseconds(200))
+
+        let first = Phone(port: port)
+        for _ in 0..<100 where questions.asked.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        try #require(questions.answers.count == 1)
+        questions.answers[0](false)
+        let again = Phone(port: port)
+        await again.wait(for: 1)
+        guard case .declined? = again.messages.first else { Issue.record("bekleme süresinde istek reddedilmedi"); return }
+        #expect(questions.asked.count == 1)
+
+        // Süre dolunca yeniden sorabilir.
+        try await Task.sleep(for: .seconds(2.2))
+        let later = Phone(port: port)
+        for _ in 0..<100 where questions.asked.count < 2 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(questions.asked.count == 2)
+        first.socket.close()
+        later.socket.close()
+    }
+
+    /// Terminale yazarken açılan pencerede Enter ya da boşluk izin vermez.
+    @Test func yazarkenYanlisliklaIzinVerilmez() throws {
+        let alert = PairingDesk.alert(device: "iPhone")
+        #expect(alert.buttons.map(\.title) == ["İzin Ver", "Reddet"])
+        #expect(alert.buttons[0].keyEquivalent.isEmpty)
+        #expect(alert.buttons[1].keyEquivalent == "\u{1b}")
+        #expect(alert.window.defaultButtonCell == nil)
+        #expect(alert.window.initialFirstResponder === alert.buttons[1])
+        let enter = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: alert.window.windowNumber,
+                                                  context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+        #expect(!alert.window.performKeyEquivalent(with: enter))
     }
 
     /// Duyuru, telefonun okuyacağı Tailscale adresini taşır; Tailscale dışı adres duyurulmaz.

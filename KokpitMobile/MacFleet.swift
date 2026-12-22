@@ -18,7 +18,11 @@ final class MacFleet {
         didSet { UserDefaults.standard.set(selectedHost, forKey: Self.selectedKey) }
     }
     private static let selectedKey = "selectedMac"
-    @ObservationIgnored private var donated: [String: Set<String>] = [:]
+    /// Mac'in ekleyemediği, hedefi seçilmeyi bekleyen görseller.
+    private(set) var rejected: [ShareBox.Pending] = []
+    @ObservationIgnored private var donated = ShareBox.loadDonated() {
+        didSet { if donated != oldValue { ShareBox.saveDonated(donated) } }
+    }
     @ObservationIgnored private var isSendingPending = false
 
     var selected: RemoteClient? {
@@ -98,6 +102,8 @@ final class MacFleet {
         clients.removeAll { $0 === client }
         if let host {
             ShareSuggestions.remove(donated.removeValue(forKey: host) ?? [])
+            ShareBox.removePending(host: host)
+            rejected.removeAll { $0.host == host }
         }
         if selectedHost == host { selectedHost = clients.first?.pairing?.host }
         publish()
@@ -182,31 +188,48 @@ final class MacFleet {
         donated[host] = current
     }
 
-    /// Eklentinin Mac'e ulaşamadığı paylaşımlar, ilgili Mac'e bağlanılınca sırayla gönderilir.
+    /// Eklentinin Mac'e ulaşamadığı paylaşımlar, ilgili Mac'e bağlanılınca sırayla gönderilir. Mac ekleyemezse (sekme
+    /// kapanmış) görsel sırada kalır; başka bir sekmeye kendiliğinden yazılmaz, hedefi ekranda seçilir.
     func sendPending() {
         guard !isSendingPending else { return }
         isSendingPending = true
         Task {
             defer { isSendingPending = false }
-            for item in ShareBox.pending() {
-                guard let client = clients.first(where: { $0.pairing?.host == item.host && $0.phase == .connected }) else { continue }
-                guard let data = ShareBox.data(of: item) else {
-                    ShareBox.remove(item)
-                    continue
-                }
-                var outcome = await client.attach(data, name: item.name, to: item.session)
-                // Sekme bu arada kapandıysa Mac'te seçili sekmeye eklenir.
-                if case .rejected = outcome, item.session != nil { outcome = await client.attach(data, name: item.name, to: nil) }
-                switch outcome {
-                case .unreachable:
-                    continue
-                case .sent:
-                    ShareBox.remove(item)
-                case .rejected(let reason):
-                    ShareBox.remove(item)
-                    client.notice = "Bekleyen görsel eklenemedi: \(reason)"
-                }
-            }
+            for item in ShareBox.pending() { await deliver(item, to: item.session) }
+        }
+    }
+
+    /// Eklenemeyen görseli seçilen sekmeye gönderir.
+    func resend(_ item: ShareBox.Pending, to session: UUID) {
+        guard !isSendingPending else { return }
+        isSendingPending = true
+        Task {
+            defer { isSendingPending = false }
+            await deliver(item, to: session)
+        }
+    }
+
+    func discard(_ item: ShareBox.Pending) {
+        ShareBox.remove(item)
+        rejected.removeAll { $0.id == item.id }
+    }
+
+    private func deliver(_ item: ShareBox.Pending, to session: UUID?) async {
+        guard let client = clients.first(where: { $0.pairing?.host == item.host && $0.phase == .connected }) else { return }
+        guard let data = ShareBox.data(of: item) else {
+            discard(item)
+            return
+        }
+        switch await client.attach(data, name: item.name, to: session) {
+        case .unreachable:
+            break
+        case .sent:
+            discard(item)
+        case .rejected(let reason):
+            // Yanıt beklenirken eşleştirme kaldırılmış olabilir; silinen görsel yeniden listelenmez.
+            guard clients.contains(where: { $0 === client }), !rejected.contains(where: { $0.id == item.id }) else { return }
+            rejected.append(item)
+            client.notice = "Bekleyen görsel eklenemedi: \(reason) Listenin başından başka bir sekme seçebilirsin."
         }
     }
 }
