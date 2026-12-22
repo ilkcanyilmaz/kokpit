@@ -34,6 +34,8 @@ final class RemoteClient {
     @ObservationIgnored var onSnapshot: ((RemoteSnapshot) -> Void)?
     /// Bağlantı kurulunca çağrılır: bekleyen paylaşımlar gönderilir.
     @ObservationIgnored var onConnected: (() -> Void)?
+    /// Bir sekmeye istem gönderildi.
+    @ObservationIgnored var onPrompt: ((UUID) -> Void)?
     @ObservationIgnored private var attachWaiters: [UUID: CheckedContinuation<AttachmentSender.Outcome, Never>] = [:]
     @ObservationIgnored private var attempt = 0
     @ObservationIgnored private var socket: RemoteSocket?
@@ -343,6 +345,7 @@ final class RemoteClient {
         }
         guard phase == .connected, let socket, let data = RemoteCoding.encode(message) else { return false }
         socket.send(data)
+        if case .prompt(let session, _) = message { onPrompt?(session) }
         return true
     }
 

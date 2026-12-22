@@ -138,6 +138,14 @@ final class MacFleet {
             self.donate(for: client)
         }
         client.onConnected = { [weak self] in self?.sendPending() }
+        // Telefondan istem gönderilen sekme paylaşım önerilerinde öne gelsin diye yeniden bildirilir.
+        client.onPrompt = { [weak client] session in
+            guard let client, !client.isDemo, let host = client.pairing?.host,
+                  let project = client.snapshot.projects.first(where: { $0.sessions.contains { $0.id == session } }),
+                  let entry = project.sessions.first(where: { $0.id == session }), entry.isClaude else { return }
+            ShareSuggestions.donate(host: host, macName: client.snapshot.macName.isEmpty ? host : client.snapshot.macName,
+                                    project: project.name, title: entry.title, session: session)
+        }
         return client
     }
 
@@ -169,7 +177,7 @@ final class MacFleet {
         let previous = donated[host] ?? []
         ShareSuggestions.remove(previous.subtracting(current))
         for entry in sessions where !previous.contains(ShareBox.conversationID(host: host, session: entry.session.id)) {
-            ShareSuggestions.donate(host: host, macName: macName, project: entry.project, session: entry.session)
+            ShareSuggestions.donate(host: host, macName: macName, project: entry.project, title: entry.session.title, session: entry.session.id)
         }
         donated[host] = current
     }

@@ -83,6 +83,10 @@ final class ShareModel {
             state = .finished("Mac'e şu an ulaşılamadı. \(queued == 1 ? "Görsel" : "\(queued) görsel") sıraya alındı; Kokpit uygulamasını açınca gönderilecek.",
                               isSuccess: true)
         } else {
+            // Paylaşılan sekme öneri satırında öne gelsin diye iOS'a bildirilir.
+            if let session, let mac = macs.first(where: { $0.host == host }), let target = mac.targets.first(where: { $0.session == session }), target.isClaude {
+                ShareSuggestions.donate(host: host, macName: mac.name, project: target.project, title: target.title, session: session)
+            }
             state = .finished(sent == 1 ? "Görsel eklendi." : "\(sent) görsel eklendi.", isSuccess: true)
             try? await Task.sleep(for: .milliseconds(700))
             close()
