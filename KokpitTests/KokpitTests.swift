@@ -476,15 +476,25 @@ struct HistoryTests {
         #expect(WorkspaceStore.stableTitle("zsh") == "zsh")
         #expect(WorkspaceStore.stableTitle("~/Projects/tak") == "~/Projects/tak")
         #expect(WorkspaceStore.stableTitle("✳") == "✳")
+        // Yalnızca simge ve ardındaki boşluk atılır; başka işaretler başlığın parçasıdır.
+        #expect(WorkspaceStore.stableTitle("✔ build") == "✔ build")
+        #expect(WorkspaceStore.stableTitle("➜ proje") == "➜ proje")
+        #expect(WorkspaceStore.stableTitle("*scratch*") == "*scratch*")
+        #expect(WorkspaceStore.stableTitle("· ⠂ x") == "⠂ x")
     }
 
-    @MainActor @Test func ayniCanliBaslikYenidenYazilmaz() {
+    @MainActor @Test func ayniCanliBaslikYenidenYazilmaz() throws {
         let store = WorkspaceStore(fileURL: FileManager.default.temporaryDirectory.appending(path: "kokpit-test-\(UUID().uuidString)/workspace.json"))
-        let id = UUID()
-        store.setLiveTitle("⠂ Görev", for: id)
-        #expect(store.liveTitles[id] == "Görev")
-        store.setLiveTitle("⠐ Görev", for: id)
-        #expect(store.liveTitles[id] == "Görev")
+        store.addProject(at: URL(filePath: "/tmp/ornek"))
+        let claude = try #require(store.addSession(.claude))
+        let shell = try #require(store.addSession(.shell))
+        store.setLiveTitle("⠂ Görev", for: claude)
+        #expect(store.liveTitles[claude] == "Görev")
+        store.setLiveTitle("⠐ Görev", for: claude)
+        #expect(store.liveTitles[claude] == "Görev")
+        // Kabuk sekmesinin başlığı olduğu gibi kalır.
+        store.setLiveTitle("* derleme", for: shell)
+        #expect(store.liveTitles[shell] == "* derleme")
     }
 
     @Test func sekmeninNasilBaslayacagiDosyayaGoreSecilir() {
@@ -504,6 +514,9 @@ struct HistoryTests {
         let urls = [URL(filePath: "/tmp/bir.png"), URL(filePath: "/tmp/iki dosya.jpg"), URL(string: "https://ornek.com/x.png")!]
         #expect(KokpitTerminalView.dropText(for: urls) == #"/tmp/bir.png /tmp/iki\ dosya.jpg "#)
         #expect(KokpitTerminalView.dropText(for: [URL(string: "https://ornek.com/x.png")!]) == nil)
+        // Satır başı kaçırılamaz; yapıştırma kipi kapalı kabukta Enter sayılırdı. Böyle dosya atlanır.
+        #expect(KokpitTerminalView.dropText(for: [URL(filePath: "/tmp/a\rrm.png"), URL(filePath: "/tmp/b.png")]) == "/tmp/b.png ")
+        #expect(KokpitTerminalView.dropText(for: [URL(filePath: "/tmp/satir\nsonu.png")]) == nil)
     }
 
     @Test func baslatmaKomutuKonusmaKimliginiTasir() {

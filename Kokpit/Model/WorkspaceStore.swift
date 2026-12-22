@@ -1027,27 +1027,27 @@ final class WorkspaceStore {
     }
 
     func setLiveTitle(_ title: String, for sessionID: Session.ID) {
-        let stable = Self.stableTitle(title)
+        let isClaude = project(containing: sessionID)?.sessions.first { $0.id == sessionID }?.kind == .claude
+        let stable = isClaude ? Self.stableTitle(title) : title
         // Aynı başlık yeniden yazılmaz: her yazım kenar çubuğunu ve sekme çubuğunu baştan çizdirir.
         guard liveTitles[sessionID] != stable else { return }
         liveTitles[sessionID] = stable
     }
 
-    /// Claude Code terminal başlığının başına dönen bir durum simgesi koyar ("⠂ ", "⠐ ", "✳ ") ve onu her karede
-    /// değiştirir. Simge atılır ki başlık yalnızca gerçekten değişince değişsin.
+    /// Claude Code terminal başlığının başına dönen bir durum simgesi ve boşluk koyar ("⠂ ", "⠐ ", "✳ ") ve simgeyi her
+    /// karede değiştirir. Simge atılır ki başlık yalnızca gerçekten değişince değişsin. Yalnızca Claude sekmelerinde
+    /// kullanılır: kabuk başlığındaki "✔ build" ya da "*scratch*" gibi işaretler başlığın parçasıdır.
     nonisolated static func stableTitle(_ title: String) -> String {
-        var scalars = Substring(title).unicodeScalars[...]
-        while let first = scalars.first, isStatusMark(first) || first.properties.isWhitespace {
-            scalars = scalars.dropFirst()
-        }
-        let rest = String(String.UnicodeScalarView(scalars))
+        let scalars = title.unicodeScalars
+        guard let first = scalars.first, isStatusMark(first),
+              let second = scalars.dropFirst().first, second.properties.isWhitespace else { return title }
+        let rest = String(String.UnicodeScalarView(scalars.dropFirst().drop { $0.properties.isWhitespace }))
         return rest.isEmpty ? title : rest
     }
 
+    /// Claude Code'un durum simgeleri: dönen Braille deseni ve bekleme yıldızları.
     private nonisolated static func isStatusMark(_ scalar: Unicode.Scalar) -> Bool {
-        (0x2800...0x28FF).contains(scalar.value)  // Braille deseni: dönen gösterge
-            || (0x2700...0x27BF).contains(scalar.value)  // Dingbat: ✳ ✻ ✽
-            || scalar == "·" || scalar == "*"
+        (0x2800...0x28FF).contains(scalar.value) || "✳✢✶✻✽·*".unicodeScalars.contains(scalar)
     }
 
     func markExited(_ sessionID: Session.ID, _ exit: Exit) {

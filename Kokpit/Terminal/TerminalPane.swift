@@ -269,8 +269,12 @@ final class KokpitTerminalView: LocalProcessTerminalView {
     }
 
     /// Bırakılan dosyaların terminale yazılacak hali: kaçırılmış yollar, aralarında ve sonunda birer boşluk.
+    /// Adında denetim karakteri olan dosya atlanır: satır başı ters bölüyle kaçırılamaz ve yapıştırma kipi kapalı bir
+    /// kabukta Enter sayılır, yarım yazılmış komutu çalıştırırdı.
     nonisolated static func dropText(for urls: [URL]) -> String? {
-        let paths = urls.filter(\.isFileURL).map { shellEscaped($0.path(percentEncoded: false)) }
+        let paths = urls.filter(\.isFileURL).map { $0.path(percentEncoded: false) }
+            .filter { !$0.unicodeScalars.contains { $0.properties.generalCategory == .control } }
+            .map(shellEscaped)
         return paths.isEmpty ? nil : paths.joined(separator: " ") + " "
     }
 
