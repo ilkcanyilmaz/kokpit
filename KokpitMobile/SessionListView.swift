@@ -1,7 +1,10 @@
 import SwiftUI
 
 struct SessionListView: View {
+    let fleet: MacFleet
+    /// Ekranda gösterilen Mac'in bağlantısı.
     let client: RemoteClient
+    @State private var addsMac = false
     @State private var confirmsUnpair = false
     @State private var confirmsSleep = false
     @State private var showsTailnet = false
@@ -42,7 +45,7 @@ struct SessionListView: View {
             } message: { Text(client.notice ?? "") }
             .sheet(isPresented: $showsTailnet) {
                 NavigationStack {
-                    TailnetView(client: client)
+                    TailnetView(fleet: fleet)
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { showsTailnet = false } } }
                 }
             }
@@ -52,11 +55,12 @@ struct SessionListView: View {
             } message: {
                 Text("Mac uyurken telefondan bağlanamazsın ve Claude oturumları duraklar. Mac'i uyandırınca bağlantı kendiliğinden kurulur.")
             }
+            .sheet(isPresented: $addsMac) { PairingView(fleet: fleet, isAdding: true) }
             .confirmationDialog("Eşleştirme kaldırılsın mı?", isPresented: $confirmsUnpair, titleVisibility: .visible) {
-                Button("Kaldır", role: .destructive) { client.unpair() }
+                Button("Kaldır", role: .destructive) { fleet.remove(client) }
                 Button("Vazgeç", role: .cancel) {}
             } message: {
-                Text("Bu telefon Mac'e bağlanamaz; yeniden bağlanmak için kodu yeniden taraman gerekir.")
+                Text("Bu telefon \(macName) Mac'ine bağlanamaz; yeniden bağlanmak için kodu yeniden taraman gerekir. Diğer Mac'ler etkilenmez.")
             }
         }
     }
@@ -64,14 +68,36 @@ struct SessionListView: View {
     @ToolbarContentBuilder
     private var controls: some ToolbarContent {
         ToolbarItem(placement: .principal) {
-            HStack(spacing: 7) {
-                Glyph("cockpit", 25).foregroundStyle(Surface.accent)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(client.snapshot.macName.isEmpty ? "Kokpit" : client.snapshot.macName).font(.headline)
-                    Text(connectionStatus)
-                        .font(.caption).foregroundStyle(client.phase == .connected ? Surface.done : Surface.waiting)
-                }.lineLimit(1)
-            }.accessibilityElement(children: .combine)
+            Menu {
+                Section("Mac'ler") {
+                    ForEach(fleet.clients, id: \.pairing?.host) { other in
+                        Button {
+                            fleet.select(other)
+                        } label: {
+                            if other === client { Label(name(of: other), systemImage: "checkmark") } else { Text(name(of: other)) }
+                            Text(other.phase == .connected ? "Bağlı" : "Bağlı değil")
+                        }
+                    }
+                }
+                if !client.isDemo {
+                    Button("Mac ekle…", systemImage: "plus") { addsMac = true }
+                }
+            } label: {
+                HStack(spacing: 7) {
+                    Glyph("cockpit", 25).foregroundStyle(Surface.accent)
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 4) {
+                            Text(client.snapshot.macName.isEmpty ? "Kokpit" : client.snapshot.macName).font(.headline)
+                            Image(systemName: "chevron.down").font(.caption2.bold()).foregroundStyle(Surface.muted)
+                        }
+                        Text(connectionStatus)
+                            .font(.caption).foregroundStyle(client.phase == .connected ? Surface.done : Surface.waiting)
+                    }.lineLimit(1)
+                }
+                .foregroundStyle(Color.primary)
+                .accessibilityElement(children: .combine)
+            }
+            .accessibilityLabel("Mac seç: \(macName)")
         }
         if client.snapshot.accounts.contains(where: { !$0.limits.isEmpty }) {
             ToolbarItem(placement: .topBarLeading) {
@@ -96,7 +122,7 @@ struct SessionListView: View {
                     }
                 }
                 if client.isDemo {
-                    Button("Demodan çık", systemImage: "xmark.circle") { client.unpair() }
+                    Button("Demodan çık", systemImage: "xmark.circle") { fleet.remove(client) }
                 } else {
                     Button("Yeniden bağlan", image: .kpRefresh) { client.connect() }
                     Button("Tailscale", image: .kpNetwork) { showsTailnet = true }
@@ -107,6 +133,13 @@ struct SessionListView: View {
             }
             .accessibilityLabel("Mac ve bağlantı seçenekleri")
         }
+    }
+
+    private var macName: String { name(of: client) }
+
+    private func name(of client: RemoteClient) -> String {
+        if !client.snapshot.macName.isEmpty { return client.snapshot.macName }
+        return client.isDemo ? "Demo" : client.pairing?.host ?? "Mac"
     }
 
     private var connectionStatus: String {

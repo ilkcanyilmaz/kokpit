@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct KokpitMobileApp: App {
-    @State private var client = RemoteClient()
+    @State private var fleet = MacFleet()
     @State private var requested: RemotePairing?
     @State private var pairingFailed = false
     @Environment(\.scenePhase) private var scenePhase
@@ -10,23 +10,23 @@ struct KokpitMobileApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if client.pairing == nil {
-                    PairingView(client: client)
+                if let client = fleet.selected {
+                    SessionListView(fleet: fleet, client: client)
                 } else {
-                    SessionListView(client: client)
+                    PairingView(fleet: fleet)
                 }
             }
             .tint(Surface.accent)
             .environment(\.locale, Locale(identifier: "tr"))
             .onOpenURL { url in
-                guard client.pairing == nil else { return }
-                requested = RemotePairing(link: url.absoluteString)
+                guard let pairing = RemotePairing(link: url.absoluteString), !fleet.contains(pairing) else { return }
+                requested = pairing
             }
-            .alert("Bu Mac ile eşleştirilsin mi?", isPresented: Binding(
-                get: { requested != nil && client.pairing == nil },
+            .alert("Bu Mac eklensin mi?", isPresented: Binding(
+                get: { requested != nil },
                 set: { if !$0 { requested = nil } }
             ), presenting: requested) { pairing in
-                Button("Eşleştir") { pairingFailed = !client.pair(pairing) }
+                Button("Ekle") { pairingFailed = !fleet.pair(pairing) }
                 Button("Vazgeç", role: .cancel) {}
             } message: { pairing in
                 Text("Yalnızca kendi Mac’indeki Kokpit’ten aldığın bağlantıyı onayla. Adres \(pairing.host).")
@@ -34,11 +34,11 @@ struct KokpitMobileApp: App {
             .alert("Eşleştirme Anahtar Zinciri’ne kaydedilemedi.", isPresented: $pairingFailed) {
                 Button("Tamam") {}
             }
-            .task { client.restore(); if client.pairing != nil { requested = nil } }
+            .task { fleet.restore() }
             .onChange(of: scenePhase) {
-                // Arka plandan dönünce kopmuş bağlantı yeniden kurulur.
-                if scenePhase == .background { client.tailnet.noteBackground() }
-                if scenePhase == .active { client.becameActive() }
+                // Arka plandan dönünce kopmuş bağlantılar yeniden kurulur, bekleyen paylaşımlar gönderilir.
+                if scenePhase == .background { fleet.wentToBackground() }
+                if scenePhase == .active { fleet.becameActive() }
             }
         }
     }

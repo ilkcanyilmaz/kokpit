@@ -348,7 +348,28 @@ final class RemoteServer {
             }
         case .sleepNow:
             goToSleep(for: client)
+        case .attach(let id, let session, let name, let data):
+            attach(data, name: name, to: session ?? store.activeSession?.id, request: id, from: client)
         }
+    }
+
+    // MARK: Paylaşılan dosyalar
+
+    /// Telefondan paylaşılan dosyayı kaydeder ve yolunu sekmenin istem satırına yazar, terminale bırakılmış gibi.
+    /// İstem gönderilmez; sekme Mac'te öne getirilir.
+    private func attach(_ data: Data, name: String, to session: UUID?, request: UUID, from client: Client) {
+        guard let session, store.isRunning(session), let view = TerminalPane.views[session] else {
+            send(.attached(id: request, error: "Görselin gideceği sekme Mac'te açık değil."), to: client)
+            return
+        }
+        guard let file = RemoteAttachment.save(data, name: name, in: KokpitTerminalView.dropDirectory),
+              let text = KokpitTerminalView.dropText(for: [file]) else {
+            send(.attached(id: request, error: "Görsel Mac'e kaydedilemedi."), to: client)
+            return
+        }
+        view.pasteText(text)
+        if let project = store.project(containing: session) { store.selectSession(session, in: project.id) }
+        send(.attached(id: request, error: nil), to: client)
     }
 
     // MARK: Uyku

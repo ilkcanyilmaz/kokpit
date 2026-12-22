@@ -3,10 +3,13 @@ import Foundation
 /// Mac'teki Kokpit ile telefondaki uygulama arasındaki protokol. İletiler WebSocket üzerinden JSON olarak gider.
 /// Bu dosya iki uygulamada da derlenir; yalnızca Foundation kullanır.
 enum RemoteProtocol {
-    static let version = 1
+    static let version = 2
     static let defaultPort: UInt16 = 47615
     /// Sekme başına saklanan son çıktı; sonradan bağlanan telefon ekranı bununla kurar.
     static let replayLimit = 384 * 1024
+    /// Telefondan paylaşılan bir dosyanın en büyük boyutu. İleti JSON'da base64 olarak gider ve soketin 8 MB sınırına
+    /// sığmalıdır; daha büyük görüntüler telefonda küçültülür.
+    static let attachmentLimit = 5 * 1024 * 1024
 }
 
 struct RemoteLimit: Codable, Equatable, Sendable, Identifiable {
@@ -154,6 +157,9 @@ enum ClientMessage: Codable, Equatable, Sendable {
     case setKeepAwake(on: Bool)
     /// Mac'i hemen uyutur. Mac önce `ServerMessage.sleeping` gönderir, sonra uyur.
     case sleepNow
+    /// Telefondan paylaşılan dosya (çoğunlukla ekran görüntüsü). Mac dosyayı kaydeder ve yolunu sekmenin istem satırına
+    /// yazar; istem gönderilmez. `session` yoksa Mac'te o an seçili sekme. Yanıt `ServerMessage.attached`.
+    case attach(id: UUID, session: UUID?, name: String, data: Data)
 }
 
 enum ServerMessage: Codable, Equatable, Sendable {
@@ -170,6 +176,8 @@ enum ServerMessage: Codable, Equatable, Sendable {
     case chat(session: UUID, items: [ChatItem], reset: Bool, truncated: Bool, available: Bool)
     /// Mac uykuya geçmek üzere; bağlantı birazdan kopar.
     case sleeping
+    /// `attach` isteğinin sonucu: `error` yoksa dosya sekmeye eklendi.
+    case attached(id: UUID, error: String?)
 }
 
 enum RemoteCoding {

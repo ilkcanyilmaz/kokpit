@@ -2,7 +2,10 @@ import SwiftUI
 import VisionKit
 
 struct PairingView: View {
-    let client: RemoteClient
+    let fleet: MacFleet
+    /// Eşleşmiş telefona ikinci bir Mac eklenirken sayfa olarak açılır; eşleşince kapanır.
+    var isAdding = false
+    @Environment(\.dismiss) private var dismiss
     @State private var link = ""
     @State private var isScanning = false
     @State private var failure: String?
@@ -20,14 +23,14 @@ struct PairingView: View {
                         Text("Kokpit").font(.title2.bold())
                     }
                     .padding(.top, 16)
-                    Text("Mac’inle eşleştir").font(.largeTitle.bold())
+                    Text(isAdding ? "Başka bir Mac ekle" : "Mac’inle eşleştir").font(.largeTitle.bold())
                     VStack(alignment: .leading, spacing: 16) {
                         step("network", "Mac ve iPhone’u aynı Tailscale ağına bağla.")
                         NavigationLink {
-                            TailnetView(client: client)
+                            TailnetView(fleet: fleet)
                         } label: {
                             HStack {
-                                Text(TailnetView.summary(client.tailnet))
+                                Text(TailnetView.summary(fleet.tailnet))
                                     .font(.subheadline.weight(.medium))
                                 Spacer()
                                 Image(systemName: "chevron.right").font(.caption.bold())
@@ -74,18 +77,23 @@ struct PairingView: View {
                     if let failure {
                         Label(failure, systemImage: "exclamationmark.triangle").foregroundStyle(Surface.waiting)
                     }
-                    Divider()
-                    VStack(alignment: .leading, spacing: 6) {
-                        Button("Mac’in yok mu? Demoyu dene") { focused = false; client.startDemo() }
-                            .fontWeight(.semibold).frame(minHeight: 44)
-                        Text("Kurgusal projelerle uygulamayı dolaşırsın; hiçbir Mac’e bağlanılmaz.")
-                            .font(.footnote).foregroundStyle(Surface.muted)
+                    if !isAdding {
+                        Divider()
+                        VStack(alignment: .leading, spacing: 6) {
+                            Button("Mac’in yok mu? Demoyu dene") { focused = false; fleet.startDemo() }
+                                .fontWeight(.semibold).frame(minHeight: 44)
+                            Text("Kurgusal projelerle uygulamayı dolaşırsın; hiçbir Mac’e bağlanılmaz.")
+                                .font(.footnote).foregroundStyle(Surface.muted)
+                        }
                     }
                 }
                 .frame(maxWidth: 500, alignment: .leading).padding(24).frame(maxWidth: .infinity)
             }
             .background(Surface.terminal).scrollDismissesKeyboard(.interactively)
-            .toolbar(.hidden, for: .navigationBar)
+            .toolbar(isAdding ? .visible : .hidden, for: .navigationBar)
+            .toolbar {
+                if isAdding { ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } } }
+            }
             .onChange(of: phase) {
                 if phase == .active { scanAvailable = DataScannerViewController.isSupported && DataScannerViewController.isAvailable }
             }
@@ -119,7 +127,13 @@ struct PairingView: View {
             return
         }
         failure = nil
-        if !client.pair(pairing) { failure = "Eşleştirme Anahtar Zinciri’ne kaydedilemedi." }
+        if fleet.contains(pairing) {
+            failure = "Bu Mac zaten ekli."
+        } else if !fleet.pair(pairing) {
+            failure = "Eşleştirme Anahtar Zinciri’ne kaydedilemedi."
+        } else if isAdding {
+            dismiss()
+        }
     }
 }
 

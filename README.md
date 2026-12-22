@@ -166,8 +166,10 @@ to try the app with sample sessions.
 
 2. Select the **KokpitMobile** scheme and your iPhone. In the target's
    **Signing & Capabilities**, choose your team. If Xcode reports that the
-   bundle identifier is taken, change it to your own, for example
-   `com.yourname.kokpit`. Running `./setup.sh` again resets these choices.
+   bundle identifier is taken, set the target's `KOKPIT_APP_ID` build setting
+   to your own, for example `com.yourname.kokpit`. The share extension and the
+   app group (`group.<KOKPIT_APP_ID>`) follow it. Running `./setup.sh` again
+   resets these choices.
 3. Run with **⌘R**. Trust the developer profile on the phone under
    **Settings → General → VPN & Device Management** if iOS asks.
 
