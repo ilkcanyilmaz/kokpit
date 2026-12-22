@@ -105,8 +105,9 @@ notarize() {
 }
 
 if ! $dry_run; then
-    codesign -d --verbose=2 "$app" 2>&1 | grep -q "flags=.*runtime" \
-        || { echo "Hardened Runtime is not enabled." >&2; exit 1; }
+    # Capture first: grep -q closing the pipe early would fail the pipeline under pipefail.
+    signature=$(codesign -d --verbose=2 "$app" 2>&1)
+    [[ "$signature" == *"flags="*"(runtime)"* ]] || { echo "Hardened Runtime is not enabled." >&2; exit 1; }
     ditto -c -k --keepParent "$app" "$out/Kokpit.zip"
     notarize "$out/Kokpit.zip"
     xcrun stapler staple "$app"
