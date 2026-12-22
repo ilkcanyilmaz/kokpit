@@ -46,6 +46,59 @@ struct WorkspaceStoreTests {
         #expect(WorkspaceStore(fileURL: file).projects.first?.isCollapsed == nil)
     }
 
+    @Test func klasorKuraliEnDerinKlasoruSecer() {
+        let personal = Account(name: "Kişisel", configDir: "/h/.claude-personal", folders: ["/Users/x"])
+        let work = Account(name: "İş", configDir: "/h/.claude-is", folders: ["/Users/x/Projects/is/"])
+        let accounts = [personal, work]
+        #expect(Account.matching(path: "/Users/x/Projects/is/uygulama", in: accounts)?.id == work.id)
+        #expect(Account.matching(path: "/Users/x/Projects/is", in: accounts)?.id == work.id)
+        // Klasör yalnızca tam yol parçası olarak eşleşir.
+        #expect(Account.matching(path: "/Users/x/Projects/is2", in: accounts)?.id == personal.id)
+        #expect(Account.matching(path: "/Users/x/Projects/diger", in: accounts)?.id == personal.id)
+        #expect(Account.matching(path: "/opt/baska", in: accounts) == nil)
+        #expect(Account.normalizedFolder("~/Projects/") == NSHomeDirectory() + "/Projects")
+    }
+
+    @Test func projeHesabiKlasorKuralindanGelirElleSecimOndeGelir() throws {
+        let file = temporaryFile()
+        let store = WorkspaceStore(fileURL: file)
+        let work = store.addAccount(name: "İş", configDir: "/tmp/kokpit-test-is", tint: .teal)
+        store.addFolder("/tmp/kokpit-kural/is/", to: work)
+        let inside = store.addProject(at: URL(filePath: "/tmp/kokpit-kural/is/uygulama"))
+        let session = try #require(store.addSession(.claude, to: inside))
+        let outside = store.addProject(at: URL(filePath: "/tmp/kokpit-kural/diger"))
+        func project(_ id: Project.ID) throws -> Project {
+            let found = store.projects.first { $0.id == id }
+            return try #require(found)
+        }
+
+        #expect(try store.account(for: project(inside)).id == work)
+        #expect(try project(inside).sessions.first { $0.id == session }?.accountID == work)
+        #expect(try store.account(for: project(outside)).isDefault)
+
+        // Elle seçilen hesap kuralın önüne geçer.
+        let defaultAccount = store.accounts.first { $0.isDefault }
+        let fallback = try #require(defaultAccount).id
+        store.setAccount(fallback, for: inside)
+        #expect(try store.account(for: project(inside)).isDefault)
+
+        // Bir klasör tek hesaba bağlıdır; kurallar kalıcıdır.
+        let other = store.addAccount(name: "Diğer", configDir: "/tmp/kokpit-test-diger", tint: .blue)
+        store.addFolder("/tmp/kokpit-kural/is", to: other)
+        #expect(store.accounts.first { $0.id == work }?.folders == nil)
+        let reopened = WorkspaceStore(fileURL: file)
+        #expect(reopened.accounts.first { $0.id == other }?.folders == ["/tmp/kokpit-kural/is"])
+        store.removeFolder("/tmp/kokpit-kural/is", from: other)
+        #expect(store.accounts.first { $0.id == other }?.folders == nil)
+    }
+
+    @Test func eskiHesapKaydiKuralsizAcilir() throws {
+        let json = #"{"id":"6F1C9B2E-1D2A-4E55-9B0B-6A3E2B1C0D9F","name":"İş","configDir":"/h/.claude-is","tint":"teal"}"#
+        let account = try JSONDecoder().decode(Account.self, from: Data(json.utf8))
+        #expect(account.folders == nil)
+        #expect(Account.matching(path: "/h/proje", in: [account]) == nil)
+    }
+
     @Test func gizliProjeninOrtakDurumu() {
         #expect(SessionStatus.summary(of: []) == .idle)
         #expect(SessionStatus.summary(of: [.idle, .done]) == .done)

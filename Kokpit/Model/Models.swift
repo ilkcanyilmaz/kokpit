@@ -13,10 +13,34 @@ struct Account: Identifiable, Codable, Hashable, Sendable {
     var tint: Tint = .purple
     /// Hesap değiştirme önerilerine katılıyor mu. `nil`: katılıyor (eski dosyalarda alan yok).
     var offersSwitch: Bool?
+    /// Klasör kuralı: hesabı elle seçilmemiş bir proje bu klasörlerden birinin altındaysa bu hesabı kullanır.
+    /// `nil`: kural yok (eski dosyalarda alan yok).
+    var folders: [String]?
 
     var isDefault: Bool { configDir == nil }
     /// Kapalıysa bu hesabın sekmelerinde öneri çıkmaz ve hesap başka sekmelere hedef olarak önerilmez.
     var joinsSwitching: Bool { offersSwitch ?? true }
+
+    /// Yolu kapsayan en derin kural klasörünün hesabı; hiçbir kural uymazsa `nil`.
+    /// Klasör yalnızca tam yol parçası olarak eşleşir: `~/Projects/is` kuralı `~/Projects/is2`'yi kapsamaz.
+    static func matching(path: String, in accounts: [Account]) -> Account? {
+        let target = normalizedFolder(path)
+        var best: (account: Account, depth: Int)?
+        for account in accounts {
+            for folder in account.folders ?? [] {
+                let base = normalizedFolder(folder)
+                guard target == base || target.hasPrefix(base == "/" ? "/" : base + "/") else { continue }
+                if base.count > best?.depth ?? -1 { best = (account, base.count) }
+            }
+        }
+        return best?.account
+    }
+
+    /// Kural klasörünün saklanan hali: `~` açılır, `..` ve sondaki `/` atılır.
+    static func normalizedFolder(_ path: String) -> String {
+        let standardized = (path as NSString).standardizingPath
+        return standardized.count > 1 && standardized.hasSuffix("/") ? String(standardized.dropLast()) : standardized
+    }
 }
 
 /// Claude sekmesinin gösterimi: terminalin kendisi ya da konuşmanın yerel metin hali.

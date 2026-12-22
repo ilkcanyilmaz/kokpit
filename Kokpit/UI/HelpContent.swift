@@ -74,6 +74,11 @@ enum HelpContent {
                     "Sekme çubuğundaki hesap seçici, o projede **yeni** sekmelerin hangi hesapla açılacağını belirler. ⌘1, ⌘2… ile de değiştirilir.",
                     "Tek bir sekmeyi başka hesapla açmak için + yanındaki oka tıklayıp **Başka hesapla**'yı seç.",
                 ]),
+                .init(title: "Klasöre göre hesap", items: [
+                    "Ayarlar › Hesaplar'da her hesaba **Klasör kuralı** eklenebilir. Hesabı elle seçilmemiş bir proje o klasörün altındaysa o hesabı kullanır.",
+                    "Birden çok kural uyarsa en derindeki klasör kazanır. Örneğin ana klasör (~) kişisel hesaba, ~/Projects/is iş hesabına bağlanırsa iş klasörleri iş hesabıyla, diğer her yer kişisel hesapla açılır.",
+                    "Araç çubuğundaki hesap menüsünden yapılan seçim kuralın önüne geçer. Bir klasör yalnızca bir hesaba bağlanabilir.",
+                ]),
                 .init(title: "Projenin hesabını değiştirmek", items: [
                     "Araç çubuğundaki hesap menüsünden başka bir hesap seçince proje o hesaba geçer: yeni sekmeler o hesapla açılır.",
                     "O projede başka hesapla açık Claude sekmeleri de geçer: sekmedeki Claude kapatılır ve yeni hesapta yeniden başlatılır. Sekme yerinde kalır; eski hesaptaki konuşma kaydı silinmez.",
