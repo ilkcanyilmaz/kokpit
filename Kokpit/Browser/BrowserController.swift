@@ -54,9 +54,11 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     window.addEventListener('unhandledrejection',function(e){send('error',['Unhandled rejection: '+((e.reason&&e.reason.message)||e.reason)])});})();
     """
 
-    init(account: Account) {
+    /// `dataStore` verilmezse hesabın kalıcı deposu kullanılır.
+    init(account: Account, dataStore: WKWebsiteDataStore? = nil) {
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = Self.dataStore(for: account)
+        configuration.websiteDataStore = dataStore ?? Self.dataStore(for: account)
+        configuration.applicationNameForUserAgent = BrowserIdentity.applicationName
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         configuration.userContentController.addUserScript(WKUserScript(source: Self.consoleScript, injectionTime: .atDocumentStart, forMainFrameOnly: false))
