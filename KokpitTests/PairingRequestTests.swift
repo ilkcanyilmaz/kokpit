@@ -168,25 +168,13 @@ struct PairingRequestTests {
     }
 
     /// Duyuru, telefonun okuyacağı Tailscale adresini taşır; Tailscale dışı adres duyurulmaz.
-    @Test func macYerelAgdaDuyurulur() async throws {
+    @Test func macYerelAgdaDuyurulur() throws {
         #expect(PairingBeacon(name: "x", host: "192.168.1.5", port: 47616) == nil)
-        let name = "kokpit-test-\(UUID().uuidString.prefix(8))"
-        let beacon = try #require(PairingBeacon(name: name, host: "100.64.0.42", port: 47616))
-        defer { beacon.stop() }
-        @MainActor final class Found { var host: String? }
-        let found = Found()
-        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: PairingBeacon.serviceType, domain: nil), using: .tcp)
-        browser.browseResultsChangedHandler = { results, _ in
-            MainActor.assumeIsolated {
-                for result in results {
-                    if case .service(name, _, _, _) = result.endpoint, case .bonjour(let record) = result.metadata { found.host = record["h"] }
-                }
-            }
-        }
-        browser.start(queue: .main)
-        defer { browser.cancel() }
-        for _ in 0..<100 where found.host == nil { try await Task.sleep(for: .milliseconds(50)) }
-        #expect(found.host == "100.64.0.42")
+        // Telefonun Bonjour sonucunda okuduğu kayıt; ağdan geri arama yapılmaz (CI makinelerinde yerel yayın yok).
+        let data = try #require(PairingBeacon.txtRecord(host: "100.64.0.42"))
+        #expect(NWTXTRecord(data)["h"] == "100.64.0.42")
+        let beacon = try #require(PairingBeacon(name: "kokpit-test-\(UUID().uuidString.prefix(8))", host: "100.64.0.42", port: 47616))
+        beacon.stop()
     }
 
     @Test func tercihKapaliykenIstekDinlenmez() {
