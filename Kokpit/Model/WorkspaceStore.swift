@@ -1027,7 +1027,27 @@ final class WorkspaceStore {
     }
 
     func setLiveTitle(_ title: String, for sessionID: Session.ID) {
-        liveTitles[sessionID] = title
+        let stable = Self.stableTitle(title)
+        // Aynı başlık yeniden yazılmaz: her yazım kenar çubuğunu ve sekme çubuğunu baştan çizdirir.
+        guard liveTitles[sessionID] != stable else { return }
+        liveTitles[sessionID] = stable
+    }
+
+    /// Claude Code terminal başlığının başına dönen bir durum simgesi koyar ("⠂ ", "⠐ ", "✳ ") ve onu her karede
+    /// değiştirir. Simge atılır ki başlık yalnızca gerçekten değişince değişsin.
+    nonisolated static func stableTitle(_ title: String) -> String {
+        var scalars = Substring(title).unicodeScalars[...]
+        while let first = scalars.first, isStatusMark(first) || first.properties.isWhitespace {
+            scalars = scalars.dropFirst()
+        }
+        let rest = String(String.UnicodeScalarView(scalars))
+        return rest.isEmpty ? title : rest
+    }
+
+    private nonisolated static func isStatusMark(_ scalar: Unicode.Scalar) -> Bool {
+        (0x2800...0x28FF).contains(scalar.value)  // Braille deseni: dönen gösterge
+            || (0x2700...0x27BF).contains(scalar.value)  // Dingbat: ✳ ✻ ✽
+            || scalar == "·" || scalar == "*"
     }
 
     func markExited(_ sessionID: Session.ID, _ exit: Exit) {

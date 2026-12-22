@@ -757,7 +757,7 @@ private struct TabBar: View {
             Button {
                 store.selectSession(session.id, in: project.id)
             } label: {
-                Label { Text(title) } icon: { Glyph(session.kind.glyph, 15).foregroundStyle(.secondary) }
+                Label { Text(title).contentTransition(.identity).animation(nil, value: title) } icon: { Glyph(session.kind.glyph, 15).foregroundStyle(.secondary) }
                     .lineLimit(1)
                     .frame(maxWidth: 208, alignment: .leading)
             }

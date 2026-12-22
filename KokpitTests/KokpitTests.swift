@@ -468,6 +468,24 @@ struct HistoryTests {
         #expect(short.menuTitle(showsAccount: false, now: now).hasPrefix("Kısa başlık · "))
     }
 
+    @Test func terminalBasligindakiDonenSimgeAtilir() {
+        #expect(WorkspaceStore.stableTitle("⠂ Kokpit reposu kurulumu") == "Kokpit reposu kurulumu")
+        #expect(WorkspaceStore.stableTitle("⠐ Kokpit reposu kurulumu") == "Kokpit reposu kurulumu")
+        #expect(WorkspaceStore.stableTitle("✳ Claude Code") == "Claude Code")
+        #expect(WorkspaceStore.stableTitle("zsh") == "zsh")
+        #expect(WorkspaceStore.stableTitle("~/Projects/tak") == "~/Projects/tak")
+        #expect(WorkspaceStore.stableTitle("✳") == "✳")
+    }
+
+    @MainActor @Test func ayniCanliBaslikYenidenYazilmaz() {
+        let store = WorkspaceStore(fileURL: FileManager.default.temporaryDirectory.appending(path: "kokpit-test-\(UUID().uuidString)/workspace.json"))
+        let id = UUID()
+        store.setLiveTitle("⠂ Görev", for: id)
+        #expect(store.liveTitles[id] == "Görev")
+        store.setLiveTitle("⠐ Görev", for: id)
+        #expect(store.liveTitles[id] == "Görev")
+    }
+
     @Test func sekmeninNasilBaslayacagiDosyayaGoreSecilir() {
         let id = UUID()
         let own = id.uuidString.lowercased()
