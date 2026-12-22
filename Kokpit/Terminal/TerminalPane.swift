@@ -79,6 +79,7 @@ struct TerminalPane: NSViewRepresentable {
         view.onLocalLink = onLocalLink
         view.onFileLink = onFileLink
         view.directory = directory
+        view.registerForDraggedTypes(KokpitTerminalView.dropTypes)
         Self.views[sessionID] = view
         context.coordinator.sessionID = sessionID
         Self.onViewCreated?(sessionID, view)
@@ -243,5 +244,96 @@ final class KokpitTerminalView: LocalProcessTerminalView {
 
     override func pointerShowsHand(overLink link: String, isExplicit: Bool) -> Bool {
         FileLink.resolve(link, directory: directory) != nil || super.pointerShowsHand(overLink: link, isExplicit: isExplicit)
+    }
+    // MARK: Sürükle bırak
+
+    /// Bırakılabilenler: dosyalar (Finder), dosya sözü (ekran görüntüsü önizlemesi, Fotoğraflar) ve düz görüntü verisi.
+    static let dropTypes: [NSPasteboard.PasteboardType] =
+        [.fileURL, .png, .tiff] + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) }
+
+    /// Dosyası olmayan bırakılan görüntülerin yazıldığı klasör; yalnızca kullanıcının okuyabildiği geçici klasör.
+    static var dropDirectory: URL {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "kokpit-birakilan")
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        return directory
+    }
+
+    /// Terminal.app gibi: kabuğun özel saydığı karakterler ters bölüyle kaçırılır.
+    nonisolated static func shellEscaped(_ path: String) -> String {
+        let special: Set<Character> = [" ", "\t", "\n", "!", "\"", "#", "$", "&", "'", "(", ")", "*", ",", ";", "<", "=", ">", "?",
+                                       "[", "\\", "]", "^", "`", "{", "|", "}", "~"]
+        return path.reduce(into: "") { result, character in
+            if special.contains(character) { result.append("\\") }
+            result.append(character)
+        }
+    }
+
+    /// Bırakılan dosyaların terminale yazılacak hali: kaçırılmış yollar, aralarında ve sonunda birer boşluk.
+    nonisolated static func dropText(for urls: [URL]) -> String? {
+        let paths = urls.filter(\.isFileURL).map { shellEscaped($0.path(percentEncoded: false)) }
+        return paths.isEmpty ? nil : paths.joined(separator: " ") + " "
+    }
+
+    private func accepts(_ info: NSDraggingInfo) -> Bool {
+        info.draggingPasteboard.availableType(from: Self.dropTypes) != nil
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        accepts(sender) ? .copy : []
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        accepts(sender) ? .copy : []
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let pasteboard = sender.draggingPasteboard
+        window?.makeFirstResponder(self)
+        if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
+           let text = Self.dropText(for: urls) {
+            pasteText(text)
+            return true
+        }
+        if let promises = pasteboard.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver], !promises.isEmpty {
+            receive(promises)
+            return true
+        }
+        if let image = NSImage(pasteboard: pasteboard), let data = image.pngData {
+            let file = Self.dropDirectory.appending(path: "\(UUID().uuidString).png")
+            guard (try? data.write(to: file, options: .atomic)) != nil, let text = Self.dropText(for: [file]) else { return false }
+            pasteText(text)
+            return true
+        }
+        return false
+    }
+
+    /// Söz verilen dosyalar yazılınca hepsi tek seferde yapıştırılır.
+    private func receive(_ promises: [NSFilePromiseReceiver]) {
+        let destination = Self.dropDirectory.appending(path: UUID().uuidString)
+        try? FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let queue = OperationQueue()
+        let group = DispatchGroup()
+        let lock = NSLock()
+        nonisolated(unsafe) var received: [URL] = []
+        for promise in promises {
+            group.enter()
+            promise.receivePromisedFiles(atDestination: destination, options: [:], operationQueue: queue) { url, error in
+                if error == nil { lock.withLock { received.append(url) } }
+                group.leave()
+            }
+        }
+        group.notify(queue: .main) { [weak self] in
+            let urls = lock.withLock { received.sorted { $0.lastPathComponent < $1.lastPathComponent } }
+            MainActor.assumeIsolated {
+                if let text = Self.dropText(for: urls) { self?.pasteText(text) }
+            }
+        }
+    }
+}
+
+private extension NSImage {
+    var pngData: Data? {
+        guard let tiff = tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff) else { return nil }
+        return bitmap.representation(using: .png, properties: [:])
     }
 }

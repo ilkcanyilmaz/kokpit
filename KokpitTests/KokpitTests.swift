@@ -495,6 +495,16 @@ struct HistoryTests {
         #expect(ClaudeLaunch.decide(sessionID: id, conversationID: "abc") { _ in false } == .plain)
     }
 
+    @Test func birakilanDosyaYoluKabugaGoreKacirilir() {
+        #expect(KokpitTerminalView.shellEscaped("/tmp/ekran.png") == "/tmp/ekran.png")
+        #expect(KokpitTerminalView.shellEscaped("/tmp/Ekran Resmi 2026-12-22 (1).png") == #"/tmp/Ekran\ Resmi\ 2026-12-22\ \(1\).png"#)
+        #expect(KokpitTerminalView.shellEscaped("/tmp/a'b&c$d.png") == #"/tmp/a\'b\&c\$d.png"#)
+        #expect(KokpitTerminalView.shellEscaped("/tmp/çalışma/görsel.png") == "/tmp/çalışma/görsel.png")
+        let urls = [URL(filePath: "/tmp/bir.png"), URL(filePath: "/tmp/iki dosya.jpg"), URL(string: "https://ornek.com/x.png")!]
+        #expect(KokpitTerminalView.dropText(for: urls) == #"/tmp/bir.png /tmp/iki\ dosya.jpg "#)
+        #expect(KokpitTerminalView.dropText(for: [URL(string: "https://ornek.com/x.png")!]) == nil)
+    }
+
     @Test func baslatmaKomutuKonusmaKimliginiTasir() {
         #expect(ProcessEnvironment.arguments(for: .claude, shell: "/bin/zsh", launch: .fresh(id: "abc")).last == "command claude --session-id 'abc'; exec '/bin/zsh' -l -i")
         #expect(ProcessEnvironment.arguments(for: .claude, shell: "/bin/zsh", settingsPath: "/h.json", launch: .resume(id: "abc")).last
