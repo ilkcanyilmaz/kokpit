@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Ayarlar › Tarayıcı: Chrome ya da Safari'deki çerezlerden kullanıcının seçtiği siteleri dahili tarayıcıya aktarır.
 struct BrowserSettingsView: View {
-    let store: WorkspaceStore
+    @Bindable var store: WorkspaceStore
 
     private enum Source: String, CaseIterable { case chrome = "Chrome", safari = "Safari" }
 
@@ -30,6 +30,13 @@ struct BrowserSettingsView: View {
 
     var body: some View {
         Form {
+            Section {
+                Toggle("Claude her sitede JavaScript çalıştırabilsin", isOn: $store.preferences.claudeRunsPageScripts)
+            } header: {
+                Text("Claude'un araçları")
+            } footer: {
+                Text("Kapalıyken Claude yalnızca yerel sunucu sayfalarında (localhost) betik çalıştırır. Açarsan oturum açtığın sitelerde senin adına istek gönderebilir ve sayfanın sakladığı verileri okuyabilir. Tıklama ve yazma bu ayara bağlı değildir.")
+            }
             Section {
                 Picker("Tarayıcı", selection: $source) {
                     ForEach(Source.allCases, id: \.self) { Text($0.rawValue) }

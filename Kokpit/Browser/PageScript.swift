@@ -1,0 +1,223 @@
+/// Claude'un araçlarının sayfada kullandığı betik. Sayfanınkinden ayrı bir dünyada çalışır: sayfa onu göremez ve
+/// değiştiremez. Google konsolları Trusted Types zorunlu kıldığı için `innerHTML` ve `eval` kullanılmaz.
+enum PageScript {
+    /// Her çağrının başına eklenir; `K` sayfa ömrü boyunca bir kez kurulur. `gen` referansları sayfaya bağlar: önceki
+    /// sayfadan kalan bir referans yeni sayfada başka bir öğeyi göstermez.
+    static let library = #"""
+    const K = globalThis.__kokpit ??= (() => {
+      const refs = new Map(), ids = new WeakMap(); let next = 1;
+      const tag = e => e.tagName.toLowerCase();
+      const norm = s => String(s ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim();
+      const fold = s => norm(s).replace(/[İIı]/g, 'i').toLowerCase();
+      const squash = s => fold(s).replace(/ /g, '');
+      const cut = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+      const SKIP = new Set(['script', 'style', 'noscript', 'template', 'head', 'title', 'meta', 'link']);
+      const ACTIVE = new Set('button link textbox searchbox combobox listbox option checkbox radio switch slider spinbutton menuitem menuitemcheckbox menuitemradio tab treeitem file'.split(' '));
+      const OWNER = new Set([...ACTIVE, 'row', 'gridcell', 'cell', 'listitem'].filter(r => r !== 'listbox'));
+      const OPTION = new Set(['option', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'treeitem']);
+
+      // Gölge ağaçları ve aynı kaynaktan çerçeveler dahil bütün kökler ve öğeler.
+      const frame = e => { try { return e.contentDocument } catch { return null } };
+      const roots = () => { const out = [document]; for (let i = 0; i < out.length; i++) for (const e of out[i].querySelectorAll('*')) {
+        if (e.shadowRoot) out.push(e.shadowRoot);
+        const d = /^i?frame$/i.test(e.tagName) ? frame(e) : null; if (d && d.documentElement) out.push(d) } return out };
+      const all = () => { const out = [], visit = p => { for (const e of p.children) { if (SKIP.has(tag(e))) continue; out.push(e);
+        if (e.shadowRoot) visit(e.shadowRoot); const d = /^i?frame$/i.test(e.tagName) ? frame(e) : null; if (d) visit(d); visit(e) } }; visit(document); return out };
+      const up = e => { if (e.parentElement) return e.parentElement; const r = e.getRootNode(); if (r.host) return r.host;
+        try { return r.defaultView ? r.defaultView.frameElement : null } catch { return null } };
+      const inside = (e, box) => { for (let x = e; x; x = up(x)) if (x === box) return true; return false };
+      const shown = e => { if (!e.checkVisibility({visibilityProperty: true, checkVisibilityCSS: true})) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 };
+      const text = e => { const t = norm(e.innerText ?? e.textContent); return t || (e.shadowRoot ? norm(Array.from(e.shadowRoot.children).filter(c => !SKIP.has(tag(c))).map(c => c.innerText ?? '').join(' ')) : '') };
+
+      const role = e => { const r = (e.getAttribute('role') || '').trim().split(/\s+/)[0].toLowerCase(); if (r && r !== 'none' && r !== 'presentation') return r;
+        const t = tag(e);
+        if (t === 'a') return e.hasAttribute('href') ? 'link' : '';
+        if (t === 'input') return ({button: 'button', submit: 'button', reset: 'button', image: 'button', checkbox: 'checkbox', radio: 'radio', range: 'slider', number: 'spinbutton', search: 'searchbox', file: 'file', hidden: ''})[e.type] ?? (e.hasAttribute('list') ? 'combobox' : 'textbox');
+        if (t === 'select') return e.multiple || e.size > 1 ? 'listbox' : 'combobox';
+        const fixed = {button: 'button', textarea: 'textbox', summary: 'button', option: 'option', dialog: 'dialog', tr: 'row', td: 'cell', li: 'listitem', iframe: 'iframe'}[t] ?? (/^h[1-6]$/.test(t) ? 'heading' : '');
+        return fixed || (e.isContentEditable && !(e.parentElement && e.parentElement.isContentEditable) ? 'textbox' : '') };
+      const labelled = e => { const by = e.getAttribute('aria-labelledby'), root = e.getRootNode(); return by && root.getElementById ? by.trim().split(/\s+/).map(i => root.getElementById(i)).filter(Boolean) : [] };
+      const isField = e => ['input', 'textarea', 'select'].includes(tag(e));
+      // Öğenin kendi özniteliklerinden ya da etiketinden gelen ad; içeriğindeki metin değil.
+      const given = e => { let s = norm(labelled(e).map(text).join(' ')) || norm(e.getAttribute('aria-label')); if (s) return s;
+        if (isField(e)) { if (['button', 'submit', 'reset'].includes(e.type)) s = norm(e.value); s = s || norm(Array.from(e.labels || []).map(text).join(' ')) || norm(e.getAttribute('placeholder')) }
+        return s || norm(e.getAttribute('alt')) || norm(e.getAttribute('title')) || (isField(e) ? norm(e.getAttribute('name')) : '') };
+      const name = e => { const own = labelled(e).length || e.hasAttribute('aria-label') || isField(e) ? given(e) : ''; if (own) return own;
+        const s = isField(e) ? '' : text(e); if (s) return s;
+        const inner = e.querySelector('[aria-label],img[alt],[title]'); return given(e) || (inner ? given(inner) : '') };
+      const isSecret = e => e.type === 'password' || /password|one-time-code|cc-/.test(e.getAttribute('autocomplete') || '');
+      const value = e => { const t = tag(e); if (t === 'select') return norm(Array.from(e.selectedOptions).map(o => o.label).join(', '));
+        if (t === 'input' && ['checkbox', 'radio', 'button', 'submit', 'reset', 'image'].includes(e.type)) return '';
+        if (t === 'input' && e.type === 'file') return Array.from(e.files || []).map(f => f.name).join(', ');
+        if (t === 'input' || t === 'textarea') return isSecret(e) ? (e.value ? '••••' : '') : e.value;
+        return e.isContentEditable && role(e) === 'textbox' ? text(e) : norm(e.getAttribute('aria-valuetext') || e.getAttribute('aria-valuenow')) };
+      const disabled = e => { try { if (e.matches(':disabled')) return true } catch {} return e.getAttribute('aria-disabled') === 'true' };
+      const states = e => { const out = [], a = n => e.getAttribute('aria-' + n); if (disabled(e)) out.push('disabled');
+        if (['checkbox', 'radio'].includes(e.type) ? e.checked : a('checked') === 'true') out.push('checked');
+        if (a('expanded')) out.push(a('expanded') === 'true' ? 'expanded' : 'collapsed'); if (a('selected') === 'true') out.push('selected');
+        if (e.type === 'file' && !shown(e)) out.push('hidden'); return out };
+
+      const sign = e => role(e) + '|' + name(e);
+      const info = e => { let id = ids.get(e); if (!id) { id = 's' + gen + 'e' + next++; ids.set(e, id) }
+        const n = name(e); refs.set(id, {e: new WeakRef(e), sign: sign(e)});
+        let context = ''; for (let p = up(e), i = 0; p && i < 6; p = up(p), i++) { const t = text(p); if (t.length > 200) break; if (t.length > n.length) { context = t; break } }
+        return {ref: id, role: role(e) || 'element', name: cut(n, 200), value: cut(value(e), 200), states: states(e), context} };
+
+      const owner = at => { for (let e = at; e; e = up(e)) { if (tag(e) === 'label' && e.control) return e.control; if (OWNER.has(role(e))) return e } return at };
+      const matches = (s, q) => q.exact ? fold(s) === fold(q.want) : fold(s).includes(fold(q.want));
+      const byText = q => { const want = squash(q.want), hits = [];
+        const dig = e => { if (SKIP.has(tag(e)) || !squash(e.textContent).includes(want)) return false;
+          let deeper = false; for (const c of e.children) deeper = dig(c) || deeper;
+          if (!deeper && shown(e)) { const t = text(e); if (matches(t, q) || (want.length > 7 && (q.exact ? squash(t) === want : squash(t).includes(want)))) hits.push({e: owner(e), at: e}) }
+          return true };
+        for (const r of roots()) for (const c of r.children) dig(c);
+        const named = all().filter(e => ACTIVE.has(role(e)) && shown(e) && matches(given(e), q));
+        const kept = hits.filter(h => !named.some(e => h.e === e || (role(e) !== 'listbox' && inside(h.at, e)) || labelled(e).some(l => inside(h.at, l))));
+        return kept.concat(named.map(e => ({e, at: e}))) };
+      const unique = hits => { const seen = new Map(); for (const h of hits) if (!seen.has(h.e)) seen.set(h.e, h); return [...seen.values()] };
+      const find = q => {
+        if (q.ref) { const x = refs.get(q.ref), e = x && x.e.deref(); if (!e || !e.isConnected) return {status: 'stale'};
+          if (x.sign !== sign(e)) return {status: 'changed', target: info(e)}; return {status: 'ok', e, at: e} }
+        if (q.selector) { let l = Array.from(document.querySelectorAll(q.selector)); if (!l.length) l = all().filter(e => e.matches(q.selector));
+          return l.length ? {status: 'ok', e: l[0], at: l[0], count: l.length, loose: true} : {status: 'none'} }
+        let hits = q.text ? byText({want: q.text, exact: q.exact}) : all().filter(e => q.role ? role(e) === q.role : ACTIVE.has(role(e))).filter(e => shown(e) || role(e) === 'file').map(e => ({e, at: e}));
+        if (q.role) hits = hits.filter(h => role(h.e) === q.role);
+        if (q.name) hits = hits.filter(h => matches(name(h.e), {want: q.name, exact: q.exact}));
+        hits = unique(hits);
+        return !hits.length ? {status: 'none'} : hits.length > 1 ? many(hits.map(h => h.e)) : {status: 'ok', ...hits[0]} };
+      const many = l => ({status: 'many', count: l.length, items: l.slice(0, 20).map(info)});
+
+      // Metnin ilk satırının ortası; satırın ortasındaki başka bir düğmeye denk gelinmez.
+      const point = at => { let r = null; if (!isField(at)) { const w = at.ownerDocument.createTreeWalker(at, 4); for (let n = w.nextNode(); n; n = w.nextNode()) if (norm(n.data) && shown(n.parentElement)) {
+          const g = at.ownerDocument.createRange(); g.selectNodeContents(n); r = g.getClientRects()[0]; break } }
+        const b = at.getBoundingClientRect(); if (!r || !r.width || r.bottom <= b.top || r.top >= b.bottom) r = b; return {x: r.left + r.width / 2, y: r.top + r.height / 2} };
+      const cover = (t, p) => { const x = t.at.getRootNode().elementFromPoint(p.x, p.y); if (!x) return document.documentElement;
+        if (inside(x, t.e) || inside(x, t.at) || inside(t.at, x) || owner(x) === t.e) return null;
+        // Onay kutusu gibi denetimlerin süs katmanı: ortak kapları öğenin kendisi kadar küçüktür.
+        const a = t.e.getBoundingClientRect(); for (let c = up(x), i = 0; c && i < 3; c = up(c), i++) if (inside(t.at, c)) { const b = c.getBoundingClientRect(); return b.width * b.height <= 6 * a.width * a.height ? null : x }
+        return x };
+      const fire = (e, p) => { const o = {bubbles: true, cancelable: true, composed: true, clientX: p.x, clientY: p.y, button: 0, detail: 1};
+        const pointer = (t, b) => e.dispatchEvent(new PointerEvent(t, {...o, detail: 0, buttons: b, pointerId: 1, pointerType: 'mouse', isPrimary: true})), mouse = (t, b) => e.dispatchEvent(new MouseEvent(t, {...o, buttons: b}));
+        pointer('pointerover', 0); mouse('mouseover', 0); pointer('pointermove', 0); mouse('mousemove', 0); pointer('pointerdown', 1);
+        if (mouse('mousedown', 1)) for (let f = e; f; f = up(f)) if (f.tabIndex >= 0 && !disabled(f)) { f.focus({preventScroll: true}); break }
+        pointer('pointerup', 0); mouse('mouseup', 0); if (e.isConnected) mouse('click', 0) };
+      const click = t => { if (disabled(t.e) && !(t.loose && !t.e.matches(':disabled'))) return {status: 'disabled', target: info(t.e)};
+        const seen = p => p.x >= 0 && p.y >= 0 && p.x < t.at.ownerDocument.defaultView.innerWidth && p.y < t.at.ownerDocument.defaultView.innerHeight;
+        let p = point(t.at); if (!seen(p) || cover(t, p)) { t.at.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'}); p = point(t.at) }
+        const over = t.e.type === 'file' ? null : cover(t, p), target = info(t.e), top = over && over !== document.documentElement ? info(over) : null;
+        if (top && !t.loose) return {status: 'covered', target, items: [top]};
+        fire(t.at, p); return {status: 'ok', target, count: t.count, items: top ? [top] : [], x: Math.round(p.x), y: Math.round(p.y)} };
+
+      const editable = e => { const ok = x => (tag(x) === 'input' && !['checkbox', 'radio', 'button', 'submit', 'reset', 'image', 'file', 'hidden'].includes(x.type)) || tag(x) === 'textarea' || x.isContentEditable;
+        if (ok(e)) return e; const dig = p => { for (const c of p.children) { if (ok(c) && shown(c)) return c; const d = (c.shadowRoot && dig(c.shadowRoot)) || dig(c); if (d) return d } return null };
+        return (e.shadowRoot && dig(e.shadowRoot)) || dig(e) };
+      const say = (e, t) => e.dispatchEvent(new Event(t, {bubbles: true, composed: t === 'input'}));
+      const assign = (e, v) => { const w = e.ownerDocument.defaultView, p = tag(e) === 'textarea' ? w.HTMLTextAreaElement : w.HTMLInputElement; Object.getOwnPropertyDescriptor(p.prototype, 'value').set.call(e, v); say(e, 'input') };
+      // Klavyeyle yazılmış gibi `beforeinput` ve `input` üretir; olmazsa değeri doğrudan yazar.
+      const type = (t, v) => { const e = editable(t.e); if (!e) return {status: 'readonly', target: info(t.e)}; if (disabled(e) || e.readOnly) return {status: 'disabled', target: info(e)};
+        e.focus(); const d = e.ownerDocument; let ok = false;
+        if (e.isContentEditable) { const s = d.defaultView.getSelection(); s.selectAllChildren(e); ok = d.execCommand(v ? 'insertText' : 'delete', false, v); if (!ok) { e.textContent = v; say(e, 'input') } }
+        else { try { e.select(); d.execCommand(v ? 'insertText' : 'delete', false, v) } catch {}
+          const same = e.value.replace(/\r\n/g, '\n') === v.replace(/\r\n/g, '\n'); if (!same && !(e.maxLength >= 0 && v.length > e.maxLength)) assign(e, v) }
+        say(e, 'change'); return {status: 'ok', target: info(e), e, count: t.count} };
+
+      const active = () => { let e = document.activeElement || document.body; for (;;) { const i = (e.shadowRoot && e.shadowRoot.activeElement) || (/^i?frame$/i.test(e.tagName) && frame(e) && frame(e).activeElement); if (!i) return e; e = i } };
+      const submit = e => { const f = e.form; if (!f) return false; const b = Array.from(f.elements).find(x => x.type === 'submit' || x.type === 'image'); if (b && b.disabled) return true; f.requestSubmit(b || undefined); return true };
+      const CODES = {Enter: 13, Escape: 27, Tab: 9, Backspace: 8, Delete: 46, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Home: 36, End: 35, PageUp: 33, PageDown: 34, ' ': 32};
+      const key = (combo, e) => { const parts = combo === '+' ? ['+'] : combo.split(/\+(?!$)/), raw = parts.pop(), mods = parts.map(m => ({ctrl: 'Control', control: 'Control', cmd: 'Meta', command: 'Meta', meta: 'Meta', alt: 'Alt', option: 'Alt', shift: 'Shift'})[m.toLowerCase()]);
+        const alias = {esc: 'Escape', return: 'Enter', space: ' ', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight'};
+        let k = alias[raw.toLowerCase()] || Object.keys(CODES).find(c => c.toLowerCase() === raw.toLowerCase()) || raw; if (mods.includes(undefined) || (!CODES[k] && [...k].length !== 1)) return {status: 'badkey'};
+        if (e) e.focus(); e = active(); const target = info(e), has = m => mods.includes(m), d = e.ownerDocument, chord = has('Control') || has('Meta') || has('Alt');
+        const code = CODES[k] ? (k === ' ' ? 'Space' : k) : /[a-z]/i.test(k) ? 'Key' + k.toUpperCase() : /\d/.test(k) ? 'Digit' + k : '';
+        const o = {key: k, code, keyCode: CODES[k] || k.toUpperCase().charCodeAt(0), bubbles: true, cancelable: true, composed: true, shiftKey: has('Shift'), ctrlKey: has('Control'), altKey: has('Alt'), metaKey: has('Meta')}; o.which = o.keyCode;
+        let go = e.dispatchEvent(new KeyboardEvent('keydown', o)); if (go && !chord && ([...k].length === 1 || k === 'Enter')) go = e.dispatchEvent(new KeyboardEvent('keypress', {...o, charCode: k === 'Enter' ? 13 : k.charCodeAt(0)}));
+        const t = tag(e), r = role(e), types = editable(e) === e, presses = ['button', 'link', 'summary'].includes(r) || t === 'summary';
+        // Betikle üretilen tuş tarayıcının kendi davranışını başlatmaz; sayfa engellemediyse burada yapılır.
+        if (go && !chord) {
+          if (k === 'Tab') { const l = all().filter(x => x.tabIndex >= 0 && !disabled(x) && shown(x)); const i = l.indexOf(e), n = l[has('Shift') ? (i < 0 ? l.length - 1 : i - 1) : i + 1]; if (n) n.focus() }
+          else if (k === 'Enter' && t === 'input') submit(e);
+          else if (k === 'Enter' && types) d.execCommand(t === 'textarea' ? 'insertText' : 'insertParagraph', false, '\n');
+          else if ((k === 'Enter' && presses) || (k === ' ' && (r === 'button' || ['checkbox', 'radio'].includes(e.type)))) e.click();
+          else if (types && k === 'Backspace') d.execCommand('delete'); else if (types && k === 'Delete') d.execCommand('forwardDelete');
+          else if (types && [...k].length === 1) d.execCommand('insertText', false, k);
+          else if (t === 'select' && /^Arrow(Up|Down)$/.test(k)) { const i = e.selectedIndex + (k === 'ArrowDown' ? 1 : -1); if (e.options[i]) { e.selectedIndex = i; say(e, 'input'); say(e, 'change') } }
+        } else if (go && types && k.toLowerCase() === 'a' && (has('Meta') || has('Control'))) d.execCommand('selectAll');
+        const last = active(); last.dispatchEvent(new KeyboardEvent('keyup', o)); return {status: 'ok', target, items: last !== e && last !== document.body ? [info(last)] : []} };
+
+      const scroll = (t, dir, amount) => { const flows = e => { const s = getComputedStyle(e); return (e.scrollHeight > e.clientHeight + 1 && /auto|scroll|overlay/.test(s.overflowY)) || (e.scrollWidth > e.clientWidth + 1 && /auto|scroll|overlay/.test(s.overflowX)) };
+        const page = document.scrollingElement || document.documentElement; let box = null;
+        if (t && !dir) { t.at.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'}); return {status: 'ok', target: info(t.e), text: Math.round(page.scrollTop) + '/' + Math.max(0, page.scrollHeight - page.clientHeight)} }
+        for (let e = t ? t.at : null; e && !box; e = up(e)) if (flows(e)) box = e;
+        const sideways = dir === 'left' || dir === 'right';
+        if (!box && !(sideways ? page.scrollWidth > page.clientWidth : page.scrollHeight > page.clientHeight)) box = all().filter(e => flows(e) && shown(e)).sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
+        box = box || page; const step = amount || Math.round((sideways ? box.clientWidth : box.clientHeight) * 0.8), sign = dir === 'up' || dir === 'left' ? -1 : 1;
+        box.scrollBy({top: sideways ? 0 : sign * step, left: sideways ? sign * step : 0, behavior: 'instant'});
+        return {status: 'ok', text: sideways ? Math.round(box.scrollLeft) + '/' + (box.scrollWidth - box.clientWidth) : Math.round(box.scrollTop) + '/' + (box.scrollHeight - box.clientHeight)} };
+
+      // Önce tam ad, yoksa adın içinde geçen; ikisi de tek olmalı.
+      const pick = (l, want, label) => { const exact = l.filter(o => label(o).some(s => fold(s) === fold(want))); return exact.length ? exact : l.filter(o => fold(label(o)[0]).includes(fold(want))) };
+      const choose = (t, want) => { const e = t.e; if (disabled(e)) return {status: 'disabled', target: info(e)};
+        if (tag(e) !== 'select') return {status: 'custom', target: info(e), flag: e.getAttribute('aria-expanded') === 'true'};
+        const l = pick(Array.from(e.options), want, o => [o.label, o.value]), items = (l.length ? l : Array.from(e.options)).slice(0, 40).map(o => ({role: 'option', name: norm(o.label), states: o.disabled ? ['disabled'] : []}));
+        if (l.length !== 1) return {status: l.length ? 'many' : 'nooption', count: l.length, items, target: info(e)}; if (l[0].disabled) return {status: 'disabled', target: items[0]};
+        e.focus(); l[0].selected = true; say(e, 'input'); say(e, 'change'); return {status: 'ok', target: info(e), items} };
+      const option = want => { const visible = all().filter(e => OPTION.has(role(e)) && tag(e) !== 'option' && shown(e)), l = pick(visible, want, e => [name(e)]);
+        return l.length === 1 ? click({e: l[0], at: l[0]}) : l.length ? many(l) : {status: 'nooption', count: visible.length, items: visible.slice(0, 40).map(info)} };
+
+      const snapshot = (filter, limit) => { const out = []; let count = 0;
+        for (const e of all()) { const r = role(e), hidden = e.closest('[aria-hidden="true"],[inert]'); if (r === 'file' ? false : hidden || !shown(e)) continue;
+          let kind = ACTIVE.has(r) || r === 'heading' || r === 'dialog' || r === 'alertdialog' || r === 'alert' || (r === 'iframe' && !frame(e));
+          if (!kind && !(up(e) && ACTIVE.has(role(owner(up(e)))))) { const p = e.parentElement; kind = e.hasAttribute('onclick') || /\bclick:/.test(e.getAttribute('jsaction') || '') || (getComputedStyle(e).cursor === 'pointer' && !(p && getComputedStyle(p).cursor === 'pointer')) }
+          if (!kind || (tag(e) === 'option')) continue; const n = name(e); if (!n && !ACTIVE.has(r) && r !== 'iframe') continue;
+          // Yalnızca tıklama dinleyen kap, içindeki denetimle aynı şeyse ya da bütün bir bölümse listelenmez.
+          if (!r && (n.length > 200 || Array.from(e.querySelectorAll('a[href],button,input,[role]')).some(x => ACTIVE.has(role(x)) && name(x) === n))) continue;
+          if (filter && !fold(n + ' ' + value(e)).includes(fold(filter))) continue;
+          if (++count > limit) continue; const i = info(e); i.context = ''; if (r === 'dialog' || r === 'alertdialog') i.name = cut(given(e) || i.name, 80); if (r === 'iframe') i.name = i.name || cut(String(e.src).split('?')[0], 120); out.push(i) }
+        return {status: 'ok', items: out, count} };
+
+      const present = q => q.text ? roots().some(r => fold(r.body ? r.body.innerText : Array.from(r.children).map(c => c.innerText ?? '').join(' ')).includes(fold(q.text))) : roots().some(r => Array.from(r.querySelectorAll(q.selector)).some(shown));
+      let last = 0, watchers = null;
+      const watch = () => { last = performance.now(); if (watchers) return; const touch = () => { last = performance.now() };
+        watchers = [new PerformanceObserver(touch), new MutationObserver(touch)]; watchers[0].observe({type: 'resource'}); watchers[1].observe(document, {subtree: true, childList: true, characterData: true}) };
+      const unwatch = () => { (watchers || []).forEach(w => w.disconnect()); watchers = null };
+      const quiet = () => { if (!watchers) watch(); return document.readyState === 'complete' ? performance.now() - last : 0 };
+      return {find, info, click, type, key, submit, scroll, choose, option, snapshot, present, quiet, unwatch};
+    })();
+    const reply = x => { const {e, at, ...rest} = x; return JSON.stringify(rest) };
+
+    """#
+
+    /// `target` ile öğeyi bulur, `action` ile kullanır. Bulunamayan ya da birden çok eşleşen öğede hiçbir şey yapılmaz.
+    static func onTarget(_ action: String) -> String { "const t = K.find(target); if (t.status !== 'ok') return reply(t); " + action }
+}
+
+/// Betiğin bir öğe için döndürdükleri.
+struct PageElement: Decodable, Equatable {
+    var ref: String?
+    var role: String
+    var name: String
+    var value: String?
+    var states: [String]
+    /// Öğeyi saran, biraz daha geniş metin: hangi satırda olduğunu gösterir.
+    var context: String?
+
+    var line: String {
+        var text = "\(role) \"\(name)\""
+        if let ref { text += " [ref=\(ref)]" }
+        if let value, !value.isEmpty { text += " değer=\"\(value)\"" }
+        if !states.isEmpty { text += " (\(states.joined(separator: ", ")))" }
+        if let context, !context.isEmpty { text += " — içinde: \"\(context)\"" }
+        return text
+    }
+}
+
+struct PageReply: Decodable {
+    var status: String
+    var target: PageElement?
+    var items: [PageElement]?
+    var count: Int?
+    var flag: Bool?
+    var text: String?
+    var x: Int?
+    var y: Int?
+}

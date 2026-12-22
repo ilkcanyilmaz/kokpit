@@ -68,6 +68,9 @@ final class AppServices {
                 let tabs = browsers.tabs(for: project, account: store.account(for: project)) { store.setBrowserTabs($0, selected: $1, for: project.id) }
                 // Yalnızca sayfa açılırken gösterilir; kullanıcının kapattığı panel her araç çağrısında geri gelmesin.
                 if name == "navigate" { store.setSidePanel(.browser, for: project.id) }
+                tabs.allowsScripts = store.preferences.claudeRunsPageScripts
+                let session = project.sessions.first { $0.id == sessionID }
+                tabs.uploadRoots = Set([project.path] + [session.map { store.directory(of: $0, in: project) }].compactMap(\.self)).map { URL(filePath: $0) }
                 return await tabs.runTool(name, arguments: arguments)
             }
             mcp = server

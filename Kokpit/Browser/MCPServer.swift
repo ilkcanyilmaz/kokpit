@@ -42,16 +42,44 @@ enum MCPProtocol {
         func tool(_ name: String, _ description: String, _ properties: [String: Any] = [:], required: [String] = []) -> [String: Any] {
             ["name": name, "description": description, "inputSchema": ["type": "object", "properties": properties, "required": required]]
         }
-        let selector: [String: Any] = ["type": "string", "description": "CSS selector of the element"]
+        func text(_ description: String) -> [String: Any] { ["type": "string", "description": description] }
+        func flag(_ description: String) -> [String: Any] { ["type": "boolean", "description": description] }
+        func number(_ description: String) -> [String: Any] { ["type": "number", "description": description] }
+        // Hedef: ref > selector > role/name(/text). Şema birini seçmeyi zorlamaz; eksikse araç hata verir.
+        let target: [String: Any] = [
+            "ref": text("Element reference from snapshot or an earlier result. Rejected if the element has changed since"),
+            "selector": text("CSS selector; the first match is used"),
+            "role": text("ARIA role such as button, link, option, textbox, combobox"),
+            "name": text("Accessible name (label) of the element; the match must be unique"),
+            "exact": flag("Require name/text to match completely instead of as a substring"),
+        ]
+        let anyTarget = target.merging(["text": text("Visible text of the element; the match must be unique")]) { $1 }
+        let timeout = number("Seconds to wait, 0.5-60 (default 15)")
         return [
             tool("navigate", "Open an http(s) URL in the Kokpit in-app browser pane next to this terminal and wait for it to load. The other tools act on the selected browser tab.",
-                 ["url": ["type": "string"], "new_tab": ["type": "boolean", "description": "Open the URL in a new browser tab instead of replacing the current page"]], required: ["url"]),
+                 ["url": ["type": "string"], "new_tab": flag("Open the URL in a new browser tab instead of replacing the current page"),
+                  "wait_until": ["type": "string", "enum": ["load", "idle"], "description": "idle also waits until no resource finished loading and the page did not change for 1 second"],
+                  "wait_for": text("Also wait until this text is visible; use it for single-page apps"), "timeout": timeout], required: ["url"]),
             tool("read_page", "Return the URL, title and visible text of the page currently open in the in-app browser."),
             tool("screenshot", "Take a PNG screenshot of the page currently open in the in-app browser."),
-            tool("click", "Click the first element matching a CSS selector in the in-app browser.", ["selector": selector], required: ["selector"]),
-            tool("type_text", "Set the value of an input or textarea matching a CSS selector; optionally submit its form.",
-                 ["selector": selector, "text": ["type": "string"], "submit": ["type": "boolean"]], required: ["selector", "text"]),
-            tool("console_messages", "Return console errors and warnings captured from the page in the in-app browser."),
+            tool("click", "Click an element in the in-app browser, given by ref, CSS selector, visible text, or role and name. If text or role/name match several elements nothing is clicked and the candidates are listed with refs. Returns the role, label and position of the clicked element; check it before going on.", anyTarget),
+            tool("type_text", "Replace the value of an input, textarea or editable element given by ref, CSS selector, or role and name; optionally submit its form.",
+                 target.merging(["text": text("Text to type"), "submit": flag("Submit the form, or press Enter if there is none")]) { $1 }, required: ["text"]),
+            tool("console_messages", "Return console errors, warnings and failed resources captured from the page in the in-app browser."),
+            tool("snapshot", "List the interactive elements, headings and dialogs of the page with role, label, value, state and a ref usable in the other tools. Prefer this over guessing CSS selectors.",
+                 ["filter": text("Only elements whose label or value contains this text"), "limit": ["type": "integer", "description": "Maximum number of elements (default 300)"]]),
+            tool("press_key", "Press a key in the focused element, or in the given element after focusing it.",
+                 target.merging(["key": text("Enter, Escape, Tab, ArrowDown, Backspace, Space, a single character, or a combination such as Shift+Tab or Meta+a")]) { $1 }, required: ["key"]),
+            tool("scroll", "Scroll the page, or the scrollable area around an element, in a direction. With an element and no direction, bring the element into view.",
+                 anyTarget.merging(["direction": ["type": "string", "enum": ["up", "down", "left", "right"]], "amount": ["type": "integer", "description": "Pixels (default 80% of the visible area)"]]) { $1 }),
+            tool("select_option", "Choose an option of a native select, or open a custom dropdown and click its option. The option must match uniquely; otherwise the visible options are listed.",
+                 target.merging(["option": text("Label of the option")]) { $1 }, required: ["option"]),
+            tool("upload_file", "Click a file input or an upload button and answer its file chooser with a file from the project folder.",
+                 anyTarget.merging(["path": text("Absolute path of the file")]) { $1 }, required: ["path"]),
+            tool("wait_for", "Wait until a text or CSS selector is visible, or no longer visible.",
+                 ["text": text("Visible text"), "selector": text("CSS selector"), "gone": flag("Wait until it disappears"), "timeout": timeout]),
+            tool("evaluate_js", "Run JavaScript in the page as the body of an async function and return its result; use return. Works on local development servers; other sites need the user's permission in Kokpit settings.",
+                 ["script": text("Function body, e.g. return document.title")], required: ["script"]),
         ]
     }
 

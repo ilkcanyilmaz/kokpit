@@ -207,6 +207,9 @@ struct Preferences: Codable, Equatable, Sendable {
     /// Claude sekmeleri, Claude Code'un sonraki istem önerisi açık olarak başlatılsın mı. Açıkken Claude Code her turdan
     /// sonra öneri için küçük bir ek istek yapar; öneri istem kutusunda ipucu olarak görünür.
     var promptSuggestions = true
+    /// Claude dahili tarayıcıda yerel sunucu dışındaki sitelerde de JavaScript çalıştırabilsin mi. Varsayılan kapalı: betik,
+    /// oturum açık bir sitede kullanıcının adına istek gönderebilir ve sayfanın sakladığı verileri okuyabilir.
+    var claudeRunsPageScripts = false
 }
 
 extension Preferences {
@@ -232,7 +235,8 @@ extension Preferences {
             editor: try container.decodeIfPresent(Editor.self, forKey: .editor) ?? defaults.editor,
             remoteAccess: try container.decodeIfPresent(Bool.self, forKey: .remoteAccess) ?? defaults.remoteAccess,
             claudeView: try container.decodeIfPresent(SessionViewMode.self, forKey: .claudeView) ?? defaults.claudeView,
-            promptSuggestions: try container.decodeIfPresent(Bool.self, forKey: .promptSuggestions) ?? defaults.promptSuggestions
+            promptSuggestions: try container.decodeIfPresent(Bool.self, forKey: .promptSuggestions) ?? defaults.promptSuggestions,
+            claudeRunsPageScripts: try container.decodeIfPresent(Bool.self, forKey: .claudeRunsPageScripts) ?? defaults.claudeRunsPageScripts
         )
     }
 }

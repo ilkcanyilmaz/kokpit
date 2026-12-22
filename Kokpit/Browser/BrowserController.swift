@@ -32,6 +32,14 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     private(set) var lastClaudeUse: Date?
     /// Kapalıyken Claude'un araç çağrıları reddedilir.
     var allowsClaude = true
+    /// Claude yerel sunucu dışındaki sayfalarda da JavaScript çalıştırabilir.
+    @ObservationIgnored var allowsScripts = false
+    /// Claude'un dosya yükleyebileceği klasörler.
+    @ObservationIgnored var uploadRoots: [URL] = []
+    /// Claude'un yüklemek istediği dosya; sayfa dosya seçiciyi açınca bir kez verilir.
+    @ObservationIgnored var pendingUpload: URL?
+    /// Her yeni sayfada artar; öğe referansları önceki sayfayla karışmaz.
+    @ObservationIgnored private(set) var pageGeneration = 0
     /// Kullanıcı sayfada bir öğe seçiyor.
     private(set) var isPicking = false
     @ObservationIgnored private var onPick: ((PickedElement) -> Void)?
@@ -136,7 +144,7 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
         return url
     }
 
-    private static func withoutFragment(_ url: URL) -> String {
+    static func withoutFragment(_ url: URL) -> String {
         url.absoluteString.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
     }
 
@@ -234,71 +242,15 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
             runningTools -= 1
             lastClaudeUse = Date()
         }
-        switch name {
-        case "navigate":
-            guard let text = arguments["url"] as? String, let target = Self.normalizedURL(text) else { return .failure("Geçersiz adres. Yalnızca http ve https açılır.") }
-            // Aynı sayfanın bir bölümüne (#…) gitmek yükleme sayılmaz, bitti olayı gelmez.
-            let isAnchor = target.fragment() != nil && Self.withoutFragment(target) == webView.url.map(Self.withoutFragment)
-            open(text)
-            if isAnchor {
-                await settle()
-            } else {
-                switch await waitForLoad() {
-                case .finished: break
-                case .failed(let message): return .failure("Açılamadı: \(target.absoluteString)\n\(message)")
-                case .timedOut: return .text("Yükleme 20 saniyede bitmedi; sayfa kısmen açılmış olabilir: \(webView.url?.absoluteString ?? text)")
-                }
-            }
-            return navigationResult(target: target, loadedURL: webView.url, title: webView.title)
-        case "read_page":
-            let result = await script("return document.body ? document.body.innerText : ''")
-            guard case .value(let text, _) = result else { return .failure(result.problem) }
-            return .text("Adres: \(webView.url?.absoluteString ?? "")\nBaşlık: \(webView.title ?? "")\n\n\(text.prefix(40_000))")
-        case "screenshot":
-            if webView.bounds.isEmpty { webView.setFrameSize(NSSize(width: 1024, height: 768)) }
-            let configuration = WKSnapshotConfiguration()
-            configuration.snapshotWidth = NSNumber(value: min(Double(webView.bounds.width), 1024))
-            guard webView.bounds.width > 0, let image = try? await webView.takeSnapshot(configuration: configuration),
-                  let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else {
-                return .failure("Ekran görüntüsü alınamadı.")
-            }
-            return .image(png)
-        case "click":
-            guard let selector = arguments["selector"] as? String else { return .failure("selector gerekli.") }
-            let script = "const e = document.querySelector(selector); if (!e) return false; e.scrollIntoView({block: 'center'}); e.click(); return true"
-            let result = await self.script(script, ["selector": selector])
-            guard case .value(_, let found) = result else { return .failure(result.problem) }
-            if found { await settle() }
-            return found ? .text("Tıklandı: \(selector)") : .failure("Öğe bulunamadı: \(selector)")
-        case "type_text":
-            guard let selector = arguments["selector"] as? String, let text = arguments["text"] as? String else { return .failure("selector ve text gerekli.") }
-            let script = """
-            const e = document.querySelector(selector); if (!e) return false; e.focus();
-            const proto = e instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-            const setter = Object.getOwnPropertyDescriptor(proto, 'value');
-            if (setter && setter.set && (e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement)) { setter.set.call(e, text) } else { e.textContent = text }
-            e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true}));
-            if (submit && e.form) { e.form.requestSubmit() }
-            return true
-            """
-            let submit = arguments["submit"] as? Bool ?? false
-            let result = await self.script(script, ["selector": selector, "text": text, "submit": submit])
-            guard case .value(_, let found) = result else { return .failure(result.problem) }
-            if found, submit { await settle() }
-            return found ? .text("Yazıldı: \(selector)") : .failure("Öğe bulunamadı: \(selector)")
-        case "console_messages":
-            return .text(console.isEmpty ? "Konsolda hata ya da uyarı yok." : console.joined(separator: "\n"))
-        default:
-            return .failure("Bilinmeyen araç: \(name)")
-        }
+        return await perform(name, arguments)
     }
 
-    private enum LoadOutcome: Sendable {
+    enum LoadOutcome: Sendable {
         case finished, timedOut
         case failed(String)
     }
 
-    private enum ScriptOutcome: Sendable {
+    enum ScriptOutcome: Sendable {
         case value(text: String, flag: Bool)
         case failed(String)
         case timedOut
@@ -313,10 +265,10 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     }
 
     /// Sayfada betik çalıştırır. Yanıt vermeyen sayfa (sonsuz döngü, hiç bitmeyen söz) çağrıyı sonsuza dek bekletmez.
-    private func script(_ body: String, _ arguments: [String: Any] = [:]) async -> ScriptOutcome {
+    func script(_ body: String, _ arguments: [String: Any] = [:], in world: WKContentWorld = .page) async -> ScriptOutcome {
         await withCheckedContinuation { continuation in
             let gate = Gate(continuation)
-            webView.callAsyncJavaScript(body, arguments: arguments, in: nil, in: .page) { result in
+            webView.callAsyncJavaScript(body, arguments: arguments, in: nil, in: world) { result in
                 switch result {
                 case .success(let value): gate.finish(.value(text: value as? String ?? "", flag: value as? Bool ?? false))
                 case .failure(let error): gate.finish(.failed(error.localizedDescription))
@@ -329,7 +281,7 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
         }
     }
 
-    private func waitForLoad() async -> LoadOutcome {
+    func waitForLoad() async -> LoadOutcome {
         let id = UUID()
         return await withCheckedContinuation { continuation in
             loadWaiters[id] = continuation
@@ -341,7 +293,7 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     }
 
     /// Tıklama gezinme başlatabilir; kısa bir an bekleyip yükleme sürüyorsa bitmesini bekler.
-    private func settle() async {
+    func settle() async {
         try? await Task.sleep(for: .milliseconds(300))
         if webView.isLoading { _ = await waitForLoad() }
     }
@@ -417,6 +369,7 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         // Yükleme başlarken değil, sayfa değişirken temizlenir: iptal edilen istekler ("Load failed") eski sayfanındır.
         console.removeAll()
+        pageGeneration += 1
         // Seçme betiği eski sayfayla birlikte gitti.
         cancelPicking()
         sync()
@@ -508,6 +461,10 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     }
 
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo) async -> [URL]? {
+        if let file = pendingUpload {
+            pendingUpload = nil
+            return [file]
+        }
         guard !isDrivenByClaude, let window = webView.window else { return nil }
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = parameters.allowsMultipleSelection
@@ -575,6 +532,9 @@ final class BrowserTabs {
     var allowsClaude = true {
         didSet { tabs.forEach { $0.allowsClaude = allowsClaude } }
     }
+    /// Claude'un araç çağrısından önce ayarlardan ve projeden alınır.
+    @ObservationIgnored var allowsScripts = false
+    @ObservationIgnored var uploadRoots: [URL] = []
     @ObservationIgnored let account: Account
     /// Açık adresler ve seçili sekmenin adresi değişince çağrılır (kaldığı yerden açılış için).
     @ObservationIgnored var onChange: (([String], String?) -> Void)?
@@ -658,7 +618,13 @@ final class BrowserTabs {
     /// Claude'un araç çağrısı. `navigate` için `new_tab` doğruysa adres yeni sekmede açılır.
     func runTool(_ name: String, arguments: [String: Any]) async -> ToolOutput {
         if allowsClaude, name == "navigate", arguments["new_tab"] as? Bool == true { newTab() }
-        return await selected.runTool(name, arguments: arguments)
+        let tab = selected
+        tab.allowsScripts = allowsScripts
+        tab.uploadRoots = uploadRoots
+        let output = await tab.runTool(name, arguments: arguments)
+        // Sonraki araçlar seçili sekmede çalışır; açılan pencere sessizce hedef değiştirmesin.
+        if case .text(let text) = output, tab !== selected { return .text(text + "\nNot: yeni sekme açıldı ve seçildi; araçlar artık orada çalışır.") }
+        return output
     }
 
     private func wire(_ tab: BrowserController) {
