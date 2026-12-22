@@ -2,11 +2,11 @@ import SwiftUI
 
 /// Kokpit'in içindeki Tailscale: açma/kapama, giriş ve durum.
 struct TailnetView: View {
-    let client: RemoteClient
+    let fleet: MacFleet
     @Environment(\.openURL) private var openURL
     @State private var confirmsForget = false
 
-    private var tailnet: Tailnet { client.tailnet }
+    private var tailnet: Tailnet { fleet.tailnet }
 
     static func summary(_ tailnet: Tailnet) -> String {
         guard tailnet.isEnabled else { return "Tailscale uygulaması" }
@@ -22,7 +22,7 @@ struct TailnetView: View {
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: Binding(get: { tailnet.isEnabled }, set: { client.setEmbeddedTailnet($0) })) {
+                Toggle(isOn: Binding(get: { tailnet.isEnabled }, set: { fleet.setEmbeddedTailnet($0) })) {
                     Label("Kokpit içinde çalıştır", image: "kp-network")
                 }
             } footer: {

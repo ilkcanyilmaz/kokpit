@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import Metal
 import Testing
 @testable import Kokpit
 
@@ -44,6 +46,98 @@ struct WorkspaceStoreTests {
         store.addSession(.shell)
         #expect(store.projects.first?.isCollapsed == nil)
         #expect(WorkspaceStore(fileURL: file).projects.first?.isCollapsed == nil)
+    }
+
+    @Test func klasorKuraliEnDerinKlasoruSecer() {
+        let personal = Account(name: "Kişisel", configDir: "/h/.claude-personal", folders: ["/Users/x"])
+        let work = Account(name: "İş", configDir: "/h/.claude-is", folders: ["/Users/x/Projects/is/"])
+        let accounts = [personal, work]
+        #expect(Account.matching(path: "/Users/x/Projects/is/uygulama", in: accounts)?.id == work.id)
+        #expect(Account.matching(path: "/Users/x/Projects/is", in: accounts)?.id == work.id)
+        // Klasör yalnızca tam yol parçası olarak eşleşir.
+        #expect(Account.matching(path: "/Users/x/Projects/is2", in: accounts)?.id == personal.id)
+        #expect(Account.matching(path: "/Users/x/Projects/diger", in: accounts)?.id == personal.id)
+        #expect(Account.matching(path: "/opt/baska", in: accounts) == nil)
+        #expect(Account.normalizedFolder("~/Projects/") == NSHomeDirectory() + "/Projects")
+    }
+
+    @Test func projeHesabiKlasorKuralindanGelirElleSecimOndeGelir() throws {
+        let file = temporaryFile()
+        let store = WorkspaceStore(fileURL: file)
+        let work = store.addAccount(name: "İş", configDir: "/tmp/kokpit-test-is", tint: .teal)
+        store.addFolder("/tmp/kokpit-kural/is/", to: work)
+        let inside = store.addProject(at: URL(filePath: "/tmp/kokpit-kural/is/uygulama"))
+        let session = try #require(store.addSession(.claude, to: inside))
+        let outside = store.addProject(at: URL(filePath: "/tmp/kokpit-kural/diger"))
+        func project(_ id: Project.ID) throws -> Project {
+            let found = store.projects.first { $0.id == id }
+            return try #require(found)
+        }
+
+        #expect(try store.account(for: project(inside)).id == work)
+        #expect(try project(inside).sessions.first { $0.id == session }?.accountID == work)
+        #expect(try store.account(for: project(outside)).isDefault)
+
+        // Elle seçilen hesap kuralın önüne geçer.
+        let defaultAccount = store.accounts.first { $0.isDefault }
+        let fallback = try #require(defaultAccount).id
+        store.setAccount(fallback, for: inside)
+        #expect(try store.account(for: project(inside)).isDefault)
+
+        // Bir klasör tek hesaba bağlıdır; kurallar kalıcıdır.
+        let other = store.addAccount(name: "Diğer", configDir: "/tmp/kokpit-test-diger", tint: .blue)
+        store.addFolder("/tmp/kokpit-kural/is", to: other)
+        #expect(store.accounts.first { $0.id == work }?.folders == nil)
+        let reopened = WorkspaceStore(fileURL: file)
+        #expect(reopened.accounts.first { $0.id == other }?.folders == ["/tmp/kokpit-kural/is"])
+        store.removeFolder("/tmp/kokpit-kural/is", from: other)
+        #expect(store.accounts.first { $0.id == other }?.folders == nil)
+    }
+
+    @Test func yenidenBaslatmaKisayoluVeEkranKartiVarsayilandaKapali() throws {
+        #expect(Preferences().relaunchShortcut == false)
+        #expect(Preferences().metalRenderer == false)
+        let old = try JSONDecoder().decode(Preferences.self, from: Data(#"{"fontSize":14}"#.utf8))
+        #expect(old.relaunchShortcut == false)
+        #expect(old.metalRenderer == false)
+        var on = Preferences()
+        on.relaunchShortcut = true
+        on.metalRenderer = true
+        let reread = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(on))
+        #expect(reread.relaunchShortcut)
+        #expect(reread.metalRenderer)
+    }
+
+    @MainActor @Test func calisiyorSimgesiCoreAnimationIleDoner() {
+        let view = SpinnerView()
+        view.configure(name: "circle.dotted", pointSize: 14, color: .systemBlue, spins: true)
+        #expect(view.intrinsicContentSize.width > 0 && view.intrinsicContentSize.height > 0)
+        // Dönüş katmandaki sonsuz bir animasyondur; SwiftUI her karede yeniden çizmez.
+        #expect(view.isSpinning)
+        view.configure(name: "circle.dotted", pointSize: 14, color: .systemBlue, spins: false)
+        #expect(!view.isSpinning)
+    }
+
+    @MainActor @Test func ekranKartiTercihiPencereyeGirinceUygulanir() throws {
+        let view = KokpitTerminalView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
+        view.wantsMetal = true
+        // Pencere yokken açılmaz; pencereye girince açılır, kapatılınca işlemciyle çizime döner.
+        #expect(!view.isUsingMetalRenderer)
+        let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        guard MTLCreateSystemDefaultDevice() != nil else { return }
+        #expect(view.isUsingMetalRenderer)
+        view.wantsMetal = false
+        #expect(!view.isUsingMetalRenderer)
+        window.contentView = nil
+    }
+
+    @Test func eskiHesapKaydiKuralsizAcilir() throws {
+        let json = #"{"id":"6F1C9B2E-1D2A-4E55-9B0B-6A3E2B1C0D9F","name":"İş","configDir":"/h/.claude-is","tint":"teal"}"#
+        let account = try JSONDecoder().decode(Account.self, from: Data(json.utf8))
+        #expect(account.folders == nil)
+        #expect(Account.matching(path: "/h/proje", in: [account]) == nil)
     }
 
     @Test func gizliProjeninOrtakDurumu() {
@@ -455,6 +549,41 @@ struct HistoryTests {
             .map(\.conversationID) == ["acik", "rapor"])
     }
 
+    @Test func paylasilanKonusmaKlasoruBirKezListelenir() throws {
+        let home = try temporaryHome()
+        let project = home.appending(path: "proje").path(percentEncoded: false)
+        try FileManager.default.createDirectory(atPath: project, withIntermediateDirectories: true)
+        let line = #"{"type":"user","message":{"content":"Ortak konuşma"}}"#
+        let main = Account(name: "Ana")
+        try write([line], id: "ortak", project: project, configDir: nil, home: home, age: 60)
+        // İkinci hesabın konuşma klasörü ana hesabınkine bağlantı.
+        let shared = Account(name: "Paylaşan", configDir: home.appending(path: ".claude-paylasan").path(percentEncoded: false))
+        try FileManager.default.createDirectory(atPath: shared.configDir!, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: shared.configDir! + "/projects",
+                                                   withDestinationPath: home.appending(path: ".claude/projects").path(percentEncoded: false))
+        // Üçüncü hesapta aynı kimlikli ayrı bir kopya var: o ayrı bir konuşmadır.
+        let copy = Account(name: "Kopya", configDir: home.appending(path: ".claude-kopya").path(percentEncoded: false))
+        try write([line], id: "ortak", project: project, configDir: copy.configDir, home: home, age: 120)
+
+        let accounts = [main, shared, copy]
+        let plain = HistoryReader.recent(projectPath: project, accounts: accounts, excluding: [], home: home)
+        #expect(plain.map(\.account) == [main.id, copy.id])
+        let preferred = HistoryReader.recent(projectPath: project, accounts: accounts, excluding: [], preferred: shared.id, home: home)
+        #expect(preferred.map(\.account) == [shared.id, copy.id])
+    }
+
+    @Test func aramadaPaylasilanKayitBirKezKalir() {
+        let main = UUID(), shared = UUID(), other = UUID()
+        let hit = { (file: String, directory: String) in
+            SearchHit(conversationID: "k", directory: directory, title: "t", snippet: "", modified: .now, file: file)
+        }
+        let results: [(hit: SearchHit, account: Account.ID)] = [
+            (hit("/k/ana/k.jsonl", "/p/bir"), main), (hit("/k/ana/k.jsonl", "/p/bir"), shared), (hit("/k/diger/k.jsonl", "/p/iki"), other),
+        ]
+        #expect(ConversationSearch.distinct(results) { _ in nil }.map(\.account) == [main, other])
+        #expect(ConversationSearch.distinct(results) { _ in shared }.map(\.account) == [shared, other])
+    }
+
     @Test func oncekiOturumMenuSatiriKisaltilirVeHesapAdiEklenir() {
         let now = Date(timeIntervalSince1970: 1_000_000)
         let item = RecentConversation(conversationID: "a", title: String(repeating: "x", count: 80), modified: now.addingTimeInterval(-7200),
@@ -517,6 +646,40 @@ struct HistoryTests {
         // Satır başı kaçırılamaz; yapıştırma kipi kapalı kabukta Enter sayılırdı. Böyle dosya atlanır.
         #expect(KokpitTerminalView.dropText(for: [URL(filePath: "/tmp/a\rrm.png"), URL(filePath: "/tmp/b.png")]) == "/tmp/b.png ")
         #expect(KokpitTerminalView.dropText(for: [URL(filePath: "/tmp/satir\nsonu.png")]) == nil)
+    }
+
+    @MainActor @Test func yalnizcaGorunenTerminalBirakilaniAlir() {
+        let view = KokpitTerminalView(frame: .zero)
+        #expect(view.registeredDraggedTypes.isEmpty)
+        view.acceptsDrops = true
+        #expect(view.registeredDraggedTypes.contains(.fileURL))
+        #expect(view.registeredDraggedTypes.contains(.png))
+        view.acceptsDrops = false
+        #expect(view.registeredDraggedTypes.isEmpty)
+    }
+
+    @Test func yenidenBaslatmaUygulamaKapanincaAcar() throws {
+        let args = Relaunch.arguments(pid: 4242, appPath: "/Applications/Kokpit Deneme.app")
+        #expect(args.prefix(2) == ["/bin/sh", "-c"])
+        #expect(args.suffix(2) == ["4242", "/Applications/Kokpit Deneme.app"])
+        #expect(!args[2].contains("4242") && !args[2].contains("Kokpit Deneme"))
+
+        // Betik izlediği süreç bitene kadar bekler, sonra açmayı dener; yol olmadığı için `open` hata verir.
+        let sleeper = Process()
+        sleeper.executableURL = URL(filePath: "/bin/sleep")
+        sleeper.arguments = ["0.6"]
+        try sleeper.run()
+        let start = Date()
+        let helper = Process()
+        let call = Relaunch.arguments(pid: sleeper.processIdentifier, appPath: "/var/empty/kokpit-olmayan.app")
+        helper.executableURL = URL(filePath: call[0])
+        helper.arguments = Array(call.dropFirst())
+        helper.standardError = FileHandle.nullDevice
+        try helper.run()
+        helper.waitUntilExit()
+        sleeper.waitUntilExit()
+        #expect(Date().timeIntervalSince(start) >= 0.5)
+        #expect(helper.terminationStatus != 0)
     }
 
     @Test func baslatmaKomutuKonusmaKimliginiTasir() {

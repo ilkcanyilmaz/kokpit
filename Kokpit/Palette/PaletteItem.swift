@@ -29,6 +29,7 @@ struct PaletteItem: Identifiable, Equatable, Sendable {
         case togglePanel(SidePanel)
         case newWorktree
         case toggleSplit
+        case relaunch
     }
 
     var id: String

@@ -41,6 +41,25 @@ struct AccountsSettingsView: View {
                             .font(.callout.monospaced())
                             .textSelection(.enabled)
                     }
+                    LabeledContent("Klasör kuralı") {
+                        VStack(alignment: .trailing, spacing: 6) {
+                            ForEach(account.folders ?? [], id: \.self) { folder in
+                                HStack(spacing: 6) {
+                                    Text(displayPath(folder))
+                                        .font(.callout.monospaced())
+                                        .textSelection(.enabled)
+                                    Button { store.removeFolder(folder, from: account.id) } label: {
+                                        Image(systemName: "minus.circle")
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .help("Bu klasör kuralını kaldır")
+                                    .accessibilityLabel("\(displayPath(folder)) kuralını kaldır")
+                                }
+                            }
+                            Button("Klasör ekle…") { pickRuleFolder(for: account.id) }
+                                .help("Hesabı elle seçilmemiş projeler bu klasörün altındaysa bu hesapla açılır")
+                        }
+                    }
                     LabeledContent("Giriş") {
                         if let identity = AccountIdentity.read(configDir: account.configDir, home: home), let email = identity.email {
                             Text([email, identity.organization].compactMap(\.self).joined(separator: " · "))
@@ -73,6 +92,13 @@ struct AccountsSettingsView: View {
                     Label(account.name, image: "kp-account")
                         .foregroundStyle(account.tint.color)
                 }
+            }
+
+            Section {
+                Text("Hesabı elle seçilmemiş bir proje, kural klasörlerinden birinin altındaysa o hesapla açılır. Birden çok kural uyarsa en derindeki klasör kazanır; örneğin ana klasör (~) bir hesaba, ~/Projects/is başka bir hesaba bağlanabilir. Araç çubuğundaki hesap menüsünden yapılan seçim kuralın önüne geçer.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } header: {
+                Text("Klasör kuralları")
             }
 
             Section("Hesap ekle") {
@@ -144,6 +170,23 @@ struct AccountsSettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 604, height: 620)
+    }
+
+    private func displayPath(_ path: String) -> String {
+        let homePath = home.path(percentEncoded: false).trimmingSuffix("/")
+        if path == homePath { return "~" }
+        return path.hasPrefix(homePath + "/") ? "~" + path.dropFirst(homePath.count) : path
+    }
+
+    private func pickRuleFolder(for accountID: Account.ID) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.directoryURL = home
+        panel.prompt = "Kural ekle"
+        if panel.runModal() == .OK, let url = panel.url {
+            store.addFolder(url.standardizedFileURL.path(percentEncoded: false), to: accountID)
+        }
     }
 
     private func pickDirectory() {

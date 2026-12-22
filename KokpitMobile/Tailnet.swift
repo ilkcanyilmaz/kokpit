@@ -22,6 +22,8 @@ final class Tailnet {
     private static let enabledKey = "embeddedTailnet"
 
     private(set) var state = State.off
+    /// Ağdaki çevrimiçi Mac'ler; eşleştirme ekranında listelenir.
+    private(set) var peers: [RemotePeer] = []
     private(set) var isEnabled = UserDefaults.standard.bool(forKey: Tailnet.enabledKey)
     /// Düğüm ağa katıldığında (ya da yeniden katıldığında) çağrılır.
     @ObservationIgnored var onRunning: (() -> Void)?
@@ -108,6 +110,7 @@ final class Tailnet {
     private func stop(thenDeleteState: Bool = false) {
         let previous = retire()
         state = .off
+        peers = []
         suspectsProxy = false
         // Sıradaki başlatma bu görevin bitmesini bekler; kimlik düğüm kapandıktan sonra silinir.
         watcher = Task {
@@ -132,6 +135,8 @@ final class Tailnet {
 
     private func apply(_ data: Data) {
         guard let status = try? JSONDecoder().decode(Status.self, from: data) else { return }
+        let macs = status.BackendState == "Running" ? RemotePeer.macs(inStatus: data) : []
+        if macs != peers { peers = macs }
         switch status.BackendState {
         case "Running":
             let address = status.TailscaleIPs?.first { $0.contains(".") } ?? status.TailscaleIPs?.first ?? ""

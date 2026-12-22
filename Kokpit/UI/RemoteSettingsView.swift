@@ -40,6 +40,7 @@ struct RemoteSettingsView: View {
             }
             if store.preferences.remoteAccess, let pairing = remote.pairing {
                 Section {
+                    Toggle("Telefon kodsuz eşleştirme isteyebilsin", isOn: $store.preferences.pairingRequests)
                     Button(revealed ? "Kodu gizle" : "Eşleştirme kodunu göster") { revealed.toggle() }
                     if revealed {
                         HStack(alignment: .top, spacing: 16) {
@@ -62,7 +63,7 @@ struct RemoteSettingsView: View {
                 } header: {
                     Text("Eşleştirme")
                 } footer: {
-                    Text("Kodu gören ve Tailscale ağına erişebilen biri Mac’i yönetebilir. Kodu paylaşma. Panoya kopyalarsan diğer uygulamalar da okuyabilir.")
+                    Text("Kodu gören ve Tailscale ağına erişebilen biri Mac’i yönetebilir. Kodu paylaşma. Panoya kopyalarsan diğer uygulamalar da okuyabilir.\n\nKodsuz eşleştirme açıkken Tailscale ağındaki bir telefon bu Mac’i listeden seçip bağlanmak isteyebilir. Her istek burada sorulur ve sen izin verirsen eşleşir. Bu Mac, aynı Wi-Fi’deki telefonlar bulabilsin diye adını ve Tailscale adresini yerel ağda da duyurur.")
                 }
             }
             Section {
@@ -74,6 +75,7 @@ struct RemoteSettingsView: View {
         .formStyle(.grouped)
         .frame(width: 604, height: 620)
         .onChange(of: store.preferences.remoteAccess) { remote.apply() }
+        .onChange(of: store.preferences.pairingRequests) { remote.applyPairingRequests() }
         .onChange(of: remote.pairing) { revealed = false; copied = false }
         .onChange(of: phase) { if phase != .active { revealed = false } }
         .onDisappear { revealed = false }

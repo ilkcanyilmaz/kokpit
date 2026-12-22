@@ -74,6 +74,11 @@ enum HelpContent {
                     "Sekme çubuğundaki hesap seçici, o projede **yeni** sekmelerin hangi hesapla açılacağını belirler. ⌘1, ⌘2… ile de değiştirilir.",
                     "Tek bir sekmeyi başka hesapla açmak için + yanındaki oka tıklayıp **Başka hesapla**'yı seç.",
                 ]),
+                .init(title: "Klasöre göre hesap", items: [
+                    "Ayarlar › Hesaplar'da her hesaba **Klasör kuralı** eklenebilir. Hesabı elle seçilmemiş bir proje o klasörün altındaysa o hesabı kullanır.",
+                    "Birden çok kural uyarsa en derindeki klasör kazanır. Örneğin ana klasör (~) kişisel hesaba, ~/Projects/is iş hesabına bağlanırsa iş klasörleri iş hesabıyla, diğer her yer kişisel hesapla açılır.",
+                    "Araç çubuğundaki hesap menüsünden yapılan seçim kuralın önüne geçer. Bir klasör yalnızca bir hesaba bağlanabilir.",
+                ]),
                 .init(title: "Projenin hesabını değiştirmek", items: [
                     "Araç çubuğundaki hesap menüsünden başka bir hesap seçince proje o hesaba geçer: yeni sekmeler o hesapla açılır.",
                     "O projede başka hesapla açık Claude sekmeleri de geçer: sekmedeki Claude kapatılır ve yeni hesapta yeniden başlatılır. Sekme yerinde kalır; eski hesaptaki konuşma kaydı silinmez.",
@@ -219,6 +224,19 @@ enum HelpContent {
                     "Telefon Tailscale ağına iki yoldan katılır: Tailscale uygulamasıyla ya da Kokpit'in içinden. İkincisi için telefondaki Kokpit'te **⋯ › Tailscale…** ekranında **Tailscale'i Kokpit'in içinde çalıştır**'ı aç ve bir kez giriş yap; ondan sonra Tailscale uygulamasının açık olması gerekmez. Telefon ağda **kokpit-iphone** adıyla ayrı bir cihaz olarak görünür.",
                     "Mac’te **Eşleştirme kodunu göster** düğmesine bas. Telefonda **Kodu tara** ile kodu okut. Kod 60 saniye sonra gizlenir.",
                     "Kod bir paroladır. Erişimi kapatmak kodu korur. Kod başkasına geçtiyse **Eşleştirmeyi sıfırla** ile eski kodu iptal et ve bağlı telefonların erişimini kes.",
+                ]),
+                .init(title: "Kodsuz eşleştirme", items: [
+                    "**Ayarlar › Telefon › Telefon kodsuz eşleştirme isteyebilsin** açıkken telefon bu Mac'i **Ağdaki Mac’ler** listesinde görür ve dokununca eşleşmek ister. Varsayılan olarak kapalıdır.",
+                    "Her istek Mac'te sorulur: pencerede isteyen cihazın Tailscale'deki adı yazar. **İzin Ver** dersen telefon eşleşir; isteği sen göndermediysen **Reddet**. Aynı anda tek istek beklenir.",
+                    "Telefon listeyi üç yerden doldurur: aynı Wi-Fi'deki Mac'ler, Kokpit'in içindeki Tailscale açıksa ağdaki bütün Mac'ler ve eşleşmiş bir Mac'in bildirdiği diğer Mac'ler.",
+                ]),
+                .init(title: "Birden çok Mac", items: [
+                    "Telefon birden çok Mac'le eşleşebilir. Üstteki Mac adına dokununca Mac'ler listelenir; oradan geçiş yapılır ya da **Mac ekle…** ile yenisi eklenir. Hepsi aynı anda bağlı kalır.",
+                ]),
+                .init(title: "Görsel paylaşmak", items: [
+                    "Telefonda bir ekran görüntüsünü ya da fotoğrafı **Paylaş › Kokpit** ile bir Mac'teki sekmeye gönder. Görsel Mac'e kaydedilir ve yolu sekmenin istem satırına yazılır; istem gönderilmez, sekme Mac'te öne gelir.",
+                    "Açık Claude sekmeleri paylaşım menüsünün üst satırında öneri olarak da çıkar; birini seçince görsel sormadan o sekmeye gider. iOS bu satırı kullanıma göre sıralar.",
+                    "Mac'e o an ulaşılamazsa görsel telefonda sıraya alınır ve Kokpit uygulaması açılıp Mac'e bağlanınca gönderilir.",
                 ]),
                 .init(title: "Telefonda", items: [
                     "Açılışta projeler, sekmeler, durumları ve limitler listelenir. İzin bekleyen sekmede **İzin ver** ve **Reddet** düğmeleri çıkar.",
@@ -433,7 +451,8 @@ enum HelpContent {
                 .init(title: "Palette neler var?", items: [
                     "**Açık oturumlar:** bütün projelerdeki sekmeler, durumlarıyla. Seçince o sekmeye gidersin.",
                     "**Geçmiş konuşmalar:** seçili projedeki eski Claude konuşmaları. Seçince konuşma yeni bir sekmede sürdürülür.",
-                    "**Komutlar:** yeni sekme, yeni görev, panelleri aç, hesap değiştir, proje ekle, ayarlar.",
+                    "**Komutlar:** yeni sekme, yeni görev, panelleri aç, hesap değiştir, proje ekle, ayarlar, Kokpit'i yeniden başlat.",
+                    "**Kokpit'i yeniden başlat** uygulamayı kapatıp açar; yeni kurulan sürüme geçmek için de kullanılır. Sekmeler yeniden açılır, Claude konuşmaları kaldığı yerden sürer; terminallerde çalışan komutlar ise kapanır. Ayarlar › Genel › Kısayollar'dan ⇧⌘P kısayolu açılabilir.",
                     "**Kayıtlı istemler:** seçilen istem etkin sekmeye yazılır.",
                 ]),
                 .init(title: "Konuşmaların içinde arama", items: [
@@ -456,6 +475,8 @@ enum HelpContent {
                     "**Yazı boyutu:** terminalin yazı boyutu.",
                     "**Dosya bağlantılarını aç:** ⌘-tıklanan dosyaların açılacağı editör.",
                     "**Terminal sekmelerinin çıktısını sakla.**",
+                    "**Terminali ekran kartıyla çiz:** Claude çalışırken sürekli yenilenen terminali ekran kartıyla (Metal) çizer, işlemci kullanımını azaltır. Başlangıçta kapalıdır.",
+                    "**Kısayollar:** ⇧⌘P ile Kokpit'i yeniden başlatma. Başlangıçta kapalıdır.",
                     "**Bildirimler:** oturum beklediğinde ve turunu bitirdiğinde.",
                     "**Limit uyarıları**: limit dolarken başka hesapla devam etme önerisi, eşiği ve geçişte projenin hesabının değişmesi.",
                 ]),
@@ -473,7 +494,7 @@ enum HelpContent {
                     "Chrome için macOS, Anahtar Zinciri izni sorar. Safari için Kokpit'e Tam Disk Erişimi vermen gerekir.",
                 ]),
                 .init(title: "Telefon", items: [
-                    "Telefondan erişimi aç ya da kapat, eşleştirme kodunu göster.",
+                    "Telefondan erişimi aç ya da kapat, eşleştirme kodunu göster, kodsuz eşleştirme isteklerine izin ver.",
                 ]),
             ]),
         HelpTopic(
@@ -497,6 +518,7 @@ enum HelpContent {
                 .init(keys: "⌘+", action: "Yazıyı büyüt"),
                 .init(keys: "⌘−", action: "Yazıyı küçült"),
                 .init(keys: "⌘,", action: "Ayarlar"),
+                .init(keys: "⇧⌘P", action: "Kokpit'i yeniden başlat (Ayarlar › Genel'den açılır)"),
                 .init(keys: "⌘?", action: "Bu yardım penceresi"),
                 .init(keys: "⌘-tık", action: "Terminalde bağlantıyı ya da dosya yolunu aç"),
             ]),
@@ -511,6 +533,8 @@ enum HelpContent {
                 ]),
                 .init(title: "Ağa çıkanlar", items: [
                     "Telefondan erişim açıksa: telefonun ile bu Mac arasındaki bağlantı. Telefon bağlıyken Mac boşta uykuya geçmez.",
+                    "Kodsuz eşleştirme açıksa bu Mac, adını ve Tailscale adresini bağlı olduğu yerel ağda (Bonjour) duyurur; aynı ağdaki herkes görebilir. Eşleşmek yine Mac'teki onaya bağlıdır. Ayar kapanınca duyuru da durur.",
+                    "Telefondan paylaşılan görseller bu Mac'in geçici klasörüne (`kokpit-birakilan`) kaydedilir.",
                     "Canlı limit sorgusu açıksa Kokpit hesap limitlerini ağ üzerinden sorgular. Çalıştırdığın araçlar ve tarayıcıdaki sayfalar da ağa erişebilir.",
                 ]),
                 .init(title: "macOS izinleri", items: [

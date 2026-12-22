@@ -2,11 +2,18 @@ import SwiftUI
 import VisionKit
 
 struct PairingView: View {
-    let client: RemoteClient
+    let fleet: MacFleet
+    /// Eşleşmiş telefona ikinci bir Mac eklenirken sayfa olarak açılır; eşleşince kapanır.
+    var isAdding = false
+    @Environment(\.dismiss) private var dismiss
     @State private var link = ""
     @State private var isScanning = false
     @State private var failure: String?
     @State private var manual = false
+    /// Eşleştirme istenen Mac (adres ya da ad) ve Mac'te onay beklenip beklenmediği.
+    @State private var requesting: String?
+    @State private var isAsking = false
+    @State private var requestFailure: String?
     @FocusState private var focused: Bool
     @State private var scanAvailable = DataScannerViewController.isSupported && DataScannerViewController.isAvailable
     @Environment(\.scenePhase) private var phase
@@ -20,14 +27,15 @@ struct PairingView: View {
                         Text("Kokpit").font(.title2.bold())
                     }
                     .padding(.top, 16)
-                    Text("Mac’inle eşleştir").font(.largeTitle.bold())
+                    Text(isAdding ? "Başka bir Mac ekle" : "Mac’inle eşleştir").font(.largeTitle.bold())
+                    nearby
                     VStack(alignment: .leading, spacing: 16) {
                         step("network", "Mac ve iPhone’u aynı Tailscale ağına bağla.")
                         NavigationLink {
-                            TailnetView(client: client)
+                            TailnetView(fleet: fleet)
                         } label: {
                             HStack {
-                                Text(TailnetView.summary(client.tailnet))
+                                Text(TailnetView.summary(fleet.tailnet))
                                     .font(.subheadline.weight(.medium))
                                 Spacer()
                                 Image(systemName: "chevron.right").font(.caption.bold())
@@ -74,18 +82,25 @@ struct PairingView: View {
                     if let failure {
                         Label(failure, systemImage: "exclamationmark.triangle").foregroundStyle(Surface.waiting)
                     }
-                    Divider()
-                    VStack(alignment: .leading, spacing: 6) {
-                        Button("Mac’in yok mu? Demoyu dene") { focused = false; client.startDemo() }
-                            .fontWeight(.semibold).frame(minHeight: 44)
-                        Text("Kurgusal projelerle uygulamayı dolaşırsın; hiçbir Mac’e bağlanılmaz.")
-                            .font(.footnote).foregroundStyle(Surface.muted)
+                    if !isAdding {
+                        Divider()
+                        VStack(alignment: .leading, spacing: 6) {
+                            Button("Mac’in yok mu? Demoyu dene") { focused = false; fleet.startDemo() }
+                                .fontWeight(.semibold).frame(minHeight: 44)
+                            Text("Kurgusal projelerle uygulamayı dolaşırsın; hiçbir Mac’e bağlanılmaz.")
+                                .font(.footnote).foregroundStyle(Surface.muted)
+                        }
                     }
                 }
                 .frame(maxWidth: 500, alignment: .leading).padding(24).frame(maxWidth: .infinity)
             }
             .background(Surface.terminal).scrollDismissesKeyboard(.interactively)
-            .toolbar(.hidden, for: .navigationBar)
+            .toolbar(isAdding ? .visible : .hidden, for: .navigationBar)
+            .toolbar {
+                if isAdding { ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } } }
+            }
+            .onAppear { fleet.localMacs.start() }
+            .onDisappear { fleet.localMacs.stop() }
             .onChange(of: phase) {
                 if phase == .active { scanAvailable = DataScannerViewController.isSupported && DataScannerViewController.isAvailable }
             }
@@ -106,6 +121,69 @@ struct PairingView: View {
         }
     }
 
+    /// Ağdaki Mac'ler: birine dokununca Mac'ten eşleştirme istenir, Mac'te onaylanınca eklenir.
+    private var nearby: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Ağdaki Mac’ler").font(.headline)
+            let macs = fleet.nearbyMacs
+            if macs.isEmpty {
+                Text(fleet.tailnet.isRunning || !fleet.clients.isEmpty
+                     ? "Ağda eşleşmemiş Mac bulunamadı."
+                     : "Aynı Wi-Fi’deki Mac’ler burada listelenir. Uygulamadaki Tailscale açıksa ya da bir Mac eşleştiyse ağdaki bütün Mac’ler görünür. Mac’te Kokpit › Ayarlar › Telefon’da kodsuz eşleştirme açık olmalı.")
+                    .font(.footnote).foregroundStyle(Surface.muted)
+            }
+            ForEach(macs, id: \.host) { mac in
+                Button { request(mac.host) } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "laptopcomputer").foregroundStyle(Surface.accent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(mac.name).fontWeight(.semibold)
+                            Text(mac.dnsName.isEmpty ? mac.host : "\(mac.dnsName) · \(mac.host)")
+                                .font(.caption).foregroundStyle(Surface.muted)
+                        }
+                        Spacer()
+                        if requesting == mac.host { progress } else { Text("Bağlan").fontWeight(.semibold).foregroundStyle(Surface.accent) }
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 54).card()
+                }
+                .buttonStyle(.plain).disabled(requesting != nil)
+            }
+            if requesting != nil {
+                Text(isAsking ? "Mac’te çıkan pencerede **İzin Ver**’e bas." : "Mac’e bağlanılıyor…")
+                    .font(.footnote).foregroundStyle(Surface.muted)
+            }
+            if let requestFailure {
+                Label(requestFailure, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Surface.waiting)
+            }
+        }
+    }
+
+    private var progress: some View {
+        HStack(spacing: 6) {
+            ProgressView()
+            Text(isAsking ? "Mac’te onayla" : "Bağlanılıyor").font(.caption).foregroundStyle(Surface.muted)
+        }
+    }
+
+    private func request(_ host: String) {
+        guard requesting == nil, RemotePairing.isTailnetIPv4(host) else { return }
+        focused = false
+        requestFailure = nil
+        requesting = host
+        isAsking = false
+        Task {
+            let outcome = await fleet.requestPairing(host: host) { isAsking = true }
+            requesting = nil
+            isAsking = false
+            switch outcome {
+            case .approved:
+                if isAdding { dismiss() }
+            case .declined(let reason), .unreachable(let reason):
+                requestFailure = reason
+            }
+        }
+    }
+
     private func step(_ icon: String, _ title: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 14) {
             Glyph(icon, 22).foregroundStyle(Surface.accent)
@@ -119,7 +197,13 @@ struct PairingView: View {
             return
         }
         failure = nil
-        if !client.pair(pairing) { failure = "Eşleştirme Anahtar Zinciri’ne kaydedilemedi." }
+        if fleet.contains(pairing) {
+            failure = "Bu Mac zaten ekli."
+        } else if !fleet.pair(pairing) {
+            failure = "Eşleştirme Anahtar Zinciri’ne kaydedilemedi."
+        } else if isAdding {
+            dismiss()
+        }
     }
 }
 

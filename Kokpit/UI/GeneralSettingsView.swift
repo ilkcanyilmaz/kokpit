@@ -20,6 +20,13 @@ struct GeneralSettingsView: View {
                 Text("Claude Code temasını ayrıca /theme komutuyla değiştirebilirsin.")
             }
             Section {
+                Toggle("⇧⌘P ile Kokpit'i yeniden başlat", isOn: $store.preferences.relaunchShortcut)
+            } header: {
+                Text("Kısayollar")
+            } footer: {
+                Text("VS Code'daki “Reload Window” kısayolu. Kapalıyken de Kokpit'i yeniden başlat komutu Kokpit menüsünde ve komut paletinde (⌘K) durur.")
+            }
+            Section {
                 Stepper(value: $store.preferences.fontSize, in: 9...28, step: 1) {
                     LabeledContent("Yazı boyutu", value: "\(Int(store.preferences.fontSize)) pt")
                 }
@@ -45,6 +52,8 @@ struct GeneralSettingsView: View {
                     Text("Önceki terminal kayıtları silinemedi.").foregroundStyle(Surface.waiting)
                     Button("Silmeyi yeniden dene") { deletionFailed = !Scrollback.removeAll() }
                 }
+                Toggle("Terminali ekran kartıyla çiz", isOn: $store.preferences.metalRenderer)
+                    .help("Claude çalışırken terminal sürekli yenilenir. Ekran kartıyla (Metal) çizim işlemci kullanımını azaltır; yazı görünümü az da olsa değişebilir.")
             } header: {
                 Text("Terminal")
             } footer: {

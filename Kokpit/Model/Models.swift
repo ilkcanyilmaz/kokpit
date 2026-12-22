@@ -13,10 +13,34 @@ struct Account: Identifiable, Codable, Hashable, Sendable {
     var tint: Tint = .purple
     /// Hesap değiştirme önerilerine katılıyor mu. `nil`: katılıyor (eski dosyalarda alan yok).
     var offersSwitch: Bool?
+    /// Klasör kuralı: hesabı elle seçilmemiş bir proje bu klasörlerden birinin altındaysa bu hesabı kullanır.
+    /// `nil`: kural yok (eski dosyalarda alan yok).
+    var folders: [String]?
 
     var isDefault: Bool { configDir == nil }
     /// Kapalıysa bu hesabın sekmelerinde öneri çıkmaz ve hesap başka sekmelere hedef olarak önerilmez.
     var joinsSwitching: Bool { offersSwitch ?? true }
+
+    /// Yolu kapsayan en derin kural klasörünün hesabı; hiçbir kural uymazsa `nil`.
+    /// Klasör yalnızca tam yol parçası olarak eşleşir: `~/Projects/is` kuralı `~/Projects/is2`'yi kapsamaz.
+    static func matching(path: String, in accounts: [Account]) -> Account? {
+        let target = normalizedFolder(path)
+        var best: (account: Account, depth: Int)?
+        for account in accounts {
+            for folder in account.folders ?? [] {
+                let base = normalizedFolder(folder)
+                guard target == base || target.hasPrefix(base == "/" ? "/" : base + "/") else { continue }
+                if base.count > best?.depth ?? -1 { best = (account, base.count) }
+            }
+        }
+        return best?.account
+    }
+
+    /// Kural klasörünün saklanan hali: `~` açılır, `..` ve sondaki `/` atılır.
+    static func normalizedFolder(_ path: String) -> String {
+        let standardized = (path as NSString).standardizingPath
+        return standardized.count > 1 && standardized.hasSuffix("/") ? String(standardized.dropLast()) : standardized
+    }
 }
 
 /// Claude sekmesinin gösterimi: terminalin kendisi ya da konuşmanın yerel metin hali.
@@ -202,6 +226,9 @@ struct Preferences: Codable, Equatable, Sendable {
     var editor = Editor.system
     /// Telefondaki Kokpit uygulaması bu Mac'e bağlanabilsin mi. Varsayılan kapalı: açıkken eşleşen telefon bu Mac'te komut çalıştırabilir.
     var remoteAccess = false
+    /// Tailscale ağındaki telefonlar QR kod olmadan eşleştirme isteyebilsin mi; her istek Mac'te onaylanır. Varsayılan
+    /// kapalı: açıkken ağdaki herkes bu Mac'e onay penceresi açtırabilir.
+    var pairingRequests = false
     /// Görünümü hiç seçilmemiş Claude sekmelerinin açıldığı görünüm.
     var claudeView = SessionViewMode.terminal
     /// Claude sekmeleri, Claude Code'un sonraki istem önerisi açık olarak başlatılsın mı. Açıkken Claude Code her turdan
@@ -210,6 +237,12 @@ struct Preferences: Codable, Equatable, Sendable {
     /// Claude dahili tarayıcıda yerel sunucu dışındaki sitelerde de JavaScript çalıştırabilsin mi. Varsayılan kapalı: betik,
     /// oturum açık bir sitede kullanıcının adına istek gönderebilir ve sayfanın sakladığı verileri okuyabilir.
     var claudeRunsPageScripts = false
+    /// ⇧⌘P Kokpit'i yeniden başlatsın mı (VS Code'daki "Reload Window" kısayolu). Varsayılan kapalı: kısayol başka bir
+    /// alışkanlıkla çakışabilir; komut kapalıyken de menüde ve komut paletinde durur.
+    var relaunchShortcut = false
+    /// Terminaller ekran kartıyla (Metal) çizilsin mi. Claude çalışırken ekran sürekli yenilenir; işlemciyle çizim bunu
+    /// pahalı yapar. Varsayılan kapalı: çizim farklı bir yoldan yapılır ve yazı görünümü az da olsa değişebilir.
+    var metalRenderer = false
 }
 
 extension Preferences {
@@ -234,9 +267,12 @@ extension Preferences {
             showsMenuBarIcon: try container.decodeIfPresent(Bool.self, forKey: .showsMenuBarIcon) ?? defaults.showsMenuBarIcon,
             editor: try container.decodeIfPresent(Editor.self, forKey: .editor) ?? defaults.editor,
             remoteAccess: try container.decodeIfPresent(Bool.self, forKey: .remoteAccess) ?? defaults.remoteAccess,
+            pairingRequests: try container.decodeIfPresent(Bool.self, forKey: .pairingRequests) ?? defaults.pairingRequests,
             claudeView: try container.decodeIfPresent(SessionViewMode.self, forKey: .claudeView) ?? defaults.claudeView,
             promptSuggestions: try container.decodeIfPresent(Bool.self, forKey: .promptSuggestions) ?? defaults.promptSuggestions,
-            claudeRunsPageScripts: try container.decodeIfPresent(Bool.self, forKey: .claudeRunsPageScripts) ?? defaults.claudeRunsPageScripts
+            claudeRunsPageScripts: try container.decodeIfPresent(Bool.self, forKey: .claudeRunsPageScripts) ?? defaults.claudeRunsPageScripts,
+            relaunchShortcut: try container.decodeIfPresent(Bool.self, forKey: .relaunchShortcut) ?? defaults.relaunchShortcut,
+            metalRenderer: try container.decodeIfPresent(Bool.self, forKey: .metalRenderer) ?? defaults.metalRenderer
         )
     }
 }

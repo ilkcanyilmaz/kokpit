@@ -358,7 +358,17 @@ final class WorkspaceStore {
         state.accounts.first { $0.id == id } ?? state.accounts.first(where: \.isDefault) ?? Account(name: "Varsayılan")
     }
 
-    func account(for project: Project) -> Account { account(project.accountID) }
+    /// Klasörün hesabı: o klasördeki projenin hesabı; proje yoksa klasör kuralına uyan; o da yoksa varsayılan.
+    func account(forPath path: String) -> Account {
+        if let project = state.projects.first(where: { $0.path == path }) { return account(for: project) }
+        return Account.matching(path: path, in: state.accounts) ?? account(nil)
+    }
+
+    /// Projenin hesabı: elle seçilen; seçilmemişse klasör kuralına uyan; o da yoksa varsayılan.
+    func account(for project: Project) -> Account {
+        if let id = project.accountID, let chosen = state.accounts.first(where: { $0.id == id }) { return chosen }
+        return Account.matching(path: project.path, in: state.accounts) ?? account(nil)
+    }
 
     /// Tarayıcı projeye, Claude işlemi ise sekmenin açıldığı hesaba bağlı.
     /// Yetki verildikten sonra iki hesap da değişmiş olabilir.
@@ -402,6 +412,26 @@ final class WorkspaceStore {
         }
         save()
         return true
+    }
+
+    /// Klasörü hesabın kuralına ekler. Bir klasör tek hesaba bağlıdır; başka hesaptaki aynı kural kaldırılır.
+    func addFolder(_ path: String, to accountID: Account.ID) {
+        guard let index = state.accounts.firstIndex(where: { $0.id == accountID }) else { return }
+        let folder = Account.normalizedFolder(path)
+        for position in state.accounts.indices { removeFolder(folder, at: position) }
+        state.accounts[index].folders = (state.accounts[index].folders ?? []) + [folder]
+        save()
+    }
+
+    func removeFolder(_ path: String, from accountID: Account.ID) {
+        guard let index = state.accounts.firstIndex(where: { $0.id == accountID }) else { return }
+        removeFolder(Account.normalizedFolder(path), at: index)
+        save()
+    }
+
+    private func removeFolder(_ folder: String, at index: Int) {
+        state.accounts[index].folders?.removeAll { $0 == folder }
+        if state.accounts[index].folders?.isEmpty == true { state.accounts[index].folders = nil }
     }
 
     func setAccount(_ accountID: Account.ID, for projectID: Project.ID) {
@@ -468,14 +498,14 @@ final class WorkspaceStore {
         guard let id = projectID ?? state.selectedProjectID,
               let index = state.projects.firstIndex(where: { $0.id == id }) else { return nil }
         // Aynı konuşma aynı hesapla iki sekmede açılmaz; açık olana gidilir. Başka hesapla sürdürmek ayrı bir sekmedir.
-        let owner = account(accountID ?? state.projects[index].accountID).id
+        let owner = accountID.map { account($0) }?.id ?? account(for: state.projects[index]).id
         if let conversationID, let open = state.projects[index].sessions.first(where: {
             self.conversationID(of: $0) == conversationID && account($0.accountID).id == owner
         }) {
             selectSession(open.id, in: id)
             return open.id
         }
-        let session = Session(kind: kind, accountID: account(accountID ?? state.projects[index].accountID).id, conversationID: conversationID,
+        let session = Session(kind: kind, accountID: owner, conversationID: conversationID,
                               worktreePath: worktreePath, branch: branch)
         state.projects[index].sessions.append(session)
         state.projects[index].selectedSessionID = session.id
@@ -681,7 +711,7 @@ final class WorkspaceStore {
         guard let new = addSession(.claude, to: project.id, account: accountID, conversationID: conversation,
                                    worktreePath: session.worktreePath, branch: session.branch) else { return nil }
         if !isOpen, let draft = draft?.trimmingCharacters(in: .whitespacesAndNewlines), !draft.isEmpty { drafts[new] = draft }
-        if moveProject, account(project.accountID).id == old.id { setAccount(accountID, for: project.id) }
+        if moveProject, account(for: project).id == old.id { setAccount(accountID, for: project.id) }
         let position = project.sessions.firstIndex { $0.id == sessionID }
         closeSession(sessionID)
         // Yeni sekme eskisinin yerine geçer; listenin sonuna düşmez. Konuşma zaten açıksa o sekmenin yeri korunur.

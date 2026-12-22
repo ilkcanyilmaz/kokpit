@@ -47,8 +47,25 @@ final class RemoteSocket {
         return parameters
     }
 
-    init(connection: NWConnection) {
+    /// Eşleştirme anahtarıyla kurulan TLS bağlantısı bekleniyor mu; eşleştirme isteği bağlantısında beklenmez.
+    private let requiresKey: Bool
+
+    init(connection: NWConnection, requiresKey: Bool = true) {
         self.connection = connection
+        self.requiresKey = requiresKey
+    }
+
+    /// Eşleştirme isteği için şifresiz bağlantı (`PairingRequest`); host bir ad da olabilir.
+    static func pairingRequest(host: String, port: UInt16, proxy: ProxyConfiguration? = nil) -> RemoteSocket {
+        let fallback = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port) ?? 80)
+        let endpoint = URL(string: "ws://\(host):\(port)/").map { NWEndpoint.url($0) } ?? fallback
+        let parameters = PairingRequest.parameters()
+        if let proxy {
+            let context = NWParameters.PrivacyContext(description: "kokpit-tailnet")
+            context.proxyConfigurations = [proxy]
+            parameters.setPrivacyContext(context)
+        }
+        return RemoteSocket(connection: NWConnection(to: endpoint, using: parameters), requiresKey: false)
     }
 
     /// `proxy` verilirse bağlantı onun üzerinden kurulur (telefonda gömülü Tailscale'in yerel vekili).
@@ -71,9 +88,11 @@ final class RemoteSocket {
                 guard let self else { return }
                 switch state {
                 case .ready:
-                    guard !self.isClosed,
-                          let metadata = self.connection.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata,
-                          sec_protocol_metadata_get_negotiated_tls_ciphersuite(metadata.securityProtocolMetadata).rawValue == UInt16(TLS_PSK_WITH_AES_128_GCM_SHA256)
+                    guard !self.isClosed else { return }
+                    guard !self.requiresKey ||
+                          (self.connection.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata).map({
+                              sec_protocol_metadata_get_negotiated_tls_ciphersuite($0.securityProtocolMetadata).rawValue == UInt16(TLS_PSK_WITH_AES_128_GCM_SHA256)
+                          }) == true
                     else { self.finish("Eşleştirme doğrulanamadı"); return }
                     self.onReady?()
                     self.receive()

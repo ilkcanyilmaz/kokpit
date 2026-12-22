@@ -98,6 +98,8 @@ final class DemoServer {
             return [.notice(text: "Bu bir demo: Mac uyutulmadı.")]
         case .prompt, .input, .answer, .setModel, .setEffort, .newSession, .closeSession:
             return [.notice(text: "Bu bir demo: komutlar bir Mac'e gönderilmiyor.")]
+        case .attach(let id, _, _, _):
+            return [.attached(id: id, error: "Bu bir demo: görsel bir Mac'e gönderilmedi.")]
         default:
             return []
         }

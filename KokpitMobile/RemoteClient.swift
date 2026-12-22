@@ -3,7 +3,8 @@ import Network
 import Observation
 import UIKit
 
-/// Mac'teki Kokpit'e bağlantı: durumu alır, komut gönderir, terminal çıktısını izleyen görünüme iletir.
+/// Bir Mac'teki Kokpit'e bağlantı: durumu alır, komut gönderir, terminal çıktısını izleyen görünüme iletir.
+/// Eşleştirilen her Mac'in kendi bağlantısı vardır; hepsi `MacFleet` içinde durur.
 @MainActor
 @Observable
 final class RemoteClient {
@@ -24,9 +25,18 @@ final class RemoteClient {
     private(set) var phase = Phase.idle
     private(set) var snapshot = RemoteSnapshot()
     private(set) var pairing: RemotePairing?
+    /// Bu Mac'in Tailscale'ine göre ağdaki diğer Mac'ler; eşleştirme ekranında önerilir.
+    private(set) var nearby: [RemotePeer] = []
     var notice: String?
-    /// Uygulamanın içindeki Tailscale; açıksa bağlantı onun üzerinden kurulur.
-    let tailnet = Tailnet()
+    /// Uygulamanın içindeki Tailscale; açıksa bağlantı onun üzerinden kurulur. Bütün Mac'ler aynı düğümü kullanır.
+    let tailnet: Tailnet
+    /// Mac'ten yeni durum gelince çağrılır: paylaşım eklentisinin listesi ve önerileri güncellenir.
+    @ObservationIgnored var onSnapshot: ((RemoteSnapshot) -> Void)?
+    /// Bağlantı kurulunca çağrılır: bekleyen paylaşımlar gönderilir.
+    @ObservationIgnored var onConnected: (() -> Void)?
+    /// Bir sekmeye istem gönderildi.
+    @ObservationIgnored var onPrompt: ((UUID) -> Void)?
+    @ObservationIgnored private var attachWaiters: [UUID: CheckedContinuation<AttachmentSender.Outcome, Never>] = [:]
     @ObservationIgnored private var attempt = 0
     @ObservationIgnored private var socket: RemoteSocket?
     @ObservationIgnored private var retry: Task<Void, Never>?
@@ -44,29 +54,19 @@ final class RemoteClient {
     /// Demo açık mı. `pairing` ile birlikte değiştiği için görünümler yeniden çizilir.
     var isDemo: Bool { demo != nil }
 
-    init() {
-        tailnet.onRunning = { [weak self] in self?.tailnetCameUp() }
+    init(tailnet: Tailnet) {
+        self.tailnet = tailnet
     }
 
-    private func tailnetCameUp() {
+    func tailnetCameUp() {
         guard pairing != nil, tailnet.isEnabled, phase != .connected else { return }
         if case .denied = phase { return }
         connect()
     }
 
-    /// Gömülü Tailscale açılıp kapandı: bağlantı yeni yoldan baştan kurulur.
-    func setEmbeddedTailnet(_ enabled: Bool) {
-        tailnet.setEnabled(enabled)
-        if pairing != nil { connect() }
-    }
-
-    func restore() {
-        if DemoServer.isRequested {
-            startDemo()
-            return
-        }
-        tailnet.startIfEnabled()
-        guard pairing == nil, let saved = PairingStore.load() else { return }
+    /// Kayıtlı eşleştirmeyle bağlanır.
+    func restore(_ saved: RemotePairing) {
+        guard pairing == nil else { return }
         pairing = saved
         connect()
     }
@@ -97,7 +97,7 @@ final class RemoteClient {
             phase = .idle
             return
         }
-        guard PairingStore.clear() else {
+        guard let host = pairing?.host, PairingStore.clear(host: host) else {
             notice = "Eşleştirme Anahtar Zinciri’nden silinemedi. Tekrar dene veya Mac’te eşleştirmeyi sıfırla."
             return
         }
@@ -109,12 +109,19 @@ final class RemoteClient {
         socket = nil
         pairing = nil
         for id in Array(transcriptWaiters.keys) { finishTranscript(id, nil) }
+        for id in Array(attachWaiters.keys) { finishAttach(id, .unreachable) }
         feeds.removeAll()
         handlers.removeAll()
         fits.removeAll()
         notice = nil
+        nearby = []
         snapshot = RemoteSnapshot()
         phase = .idle
+    }
+
+    /// Ağdaki Mac'leri yeniden sorar.
+    func refreshNearby() {
+        send(.listMacs)
     }
 
     /// Uygulama öne geldi. Gömülü Tailscale açıkken arka planda kalan bağlantıya güvenilmez:
@@ -259,12 +266,15 @@ final class RemoteClient {
                 if let fit = fits[session] { send(.fit(session: session, cols: fit.cols, rows: fit.rows)) }
             }
             for session in feeds.keys { send(.follow(session: session, on: true)) }
+            send(.listMacs)
+            onConnected?()
         case .denied(let reason):
             phase = .denied(reason)
             socket?.close()
             socket = nil
         case .snapshot(let snapshot):
             self.snapshot = snapshot
+            onSnapshot?(snapshot)
         case .output(let session, let data, let reset, let cols, let rows):
             handlers[session]?.handle(data, reset, cols, rows)
         case .notice(let text):
@@ -275,7 +285,32 @@ final class RemoteClient {
             feeds[session]?.apply(items, reset: reset, truncated: truncated, available: available)
         case .sleeping:
             notice = "Mac uykuya geçiyor. Mac uyandığında bağlantı kendiliğinden yeniden kurulur."
+        case .attached(let id, let error):
+            finishAttach(id, error.map(AttachmentSender.Outcome.rejected) ?? .sent)
+        case .macs(let macs):
+            nearby = macs
         }
+    }
+
+    /// Dosyayı Mac'teki sekmenin istem satırına ekletir; `session` yoksa Mac'te seçili sekme.
+    func attach(_ data: Data, name: String, to session: UUID?) async -> AttachmentSender.Outcome {
+        guard phase == .connected else { return .unreachable }
+        let id = UUID()
+        return await withCheckedContinuation { continuation in
+            attachWaiters[id] = continuation
+            guard send(.attach(id: id, session: session, name: name, data: data)) else {
+                finishAttach(id, .unreachable)
+                return
+            }
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(40))
+                self?.finishAttach(id, .unreachable)
+            }
+        }
+    }
+
+    private func finishAttach(_ id: UUID, _ outcome: AttachmentSender.Outcome) {
+        attachWaiters.removeValue(forKey: id)?.resume(returning: outcome)
     }
 
     /// Claude sekmesindeki konuşmanın düz metnini Mac'ten ister. Mac yanıt vermezse (eski sürüm, kopuk bağlantı) `nil`.
@@ -310,6 +345,7 @@ final class RemoteClient {
         }
         guard phase == .connected, let socket, let data = RemoteCoding.encode(message) else { return false }
         socket.send(data)
+        if case .prompt(let session, _) = message { onPrompt?(session) }
         return true
     }
 

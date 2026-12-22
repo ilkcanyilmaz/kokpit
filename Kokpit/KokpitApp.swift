@@ -87,6 +87,11 @@ struct KokpitApp: App {
                     .disabled(store.selectedProject == nil)
                 }
             }
+            CommandGroup(before: .appTermination) {
+                // VS Code'daki "Reload Window" ile aynı kısayol; Ayarlar › Genel'den açılır.
+                Button("Kokpit'i Yeniden Başlat") { Relaunch.request() }
+                    .keyboardShortcut(store.preferences.relaunchShortcut ? KeyboardShortcut("p", modifiers: [.command, .shift]) : nil)
+            }
             CommandGroup(replacing: .help) { HelpMenuButton() }
             CommandGroup(replacing: .newItem) {
                 Button("Yeni Claude Sekmesi") { store.addSession(.claude) }
