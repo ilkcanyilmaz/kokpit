@@ -171,4 +171,21 @@ struct BrowserSessionTests {
         #expect(again.webView.configuration.websiteDataStore.identifier == one.id)
         #expect(other.webView.configuration.websiteDataStore.identifier == two.id)
     }
+
+    /// Google'ın açılır pencereli girişleri `window.open` sonucuna ve `opener` bağına dayanır.
+    @Test func acilirPencereAcanSayfayaBagliKalir() async throws {
+        let server = try await PageServer([
+            "/": .init(body: "<title>ana</title><button id=b onclick=\"w=window.open('/giris');document.title=w?'acildi':'engellendi'\">Giriş</button><script>onmessage=e=>document.title=e.data</script>"),
+            "/giris": .init(body: "<title>giris</title><script>opener.postMessage('oturum tamam','*');setTimeout(()=>close(),600)</script>"),
+        ])
+        let tabs = BrowserTabs(account: Account(name: "Deneme"), dataStore: .nonPersistent())
+        defer { tabs.teardown(); server.stop() }
+        let main = tabs.selected
+        _ = await tabs.runTool("navigate", arguments: ["url": server.base])
+        _ = await tabs.runTool("click", arguments: ["selector": "#b"])
+        #expect(await eventually { main.webView.title == "oturum tamam" })
+        // Kendini kapatan pencere, açan sekmeye döner.
+        #expect(await eventually { tabs.tabs.count == 1 })
+        #expect(tabs.selected === main)
+    }
 }

@@ -16,8 +16,10 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     @ObservationIgnored let webView: WKWebView
     /// Sayfanın yüklenmiş adresi; boş sekmede `nil`.
     private(set) var currentURL: String?
-    /// Sayfa yeni pencere istediğinde (target="_blank", window.open) çağrılır.
-    @ObservationIgnored var onNewWindow: ((URL) -> Void)?
+    /// Sayfa yeni pencere istediğinde (target="_blank", window.open) çağrılır; pencerenin açıldığı sekmeyi döner.
+    @ObservationIgnored var onNewWindow: ((WKWebViewConfiguration) -> BrowserController?)?
+    /// Sayfa kendi penceresini kapattığında (`window.close()`) çağrılır.
+    @ObservationIgnored var onClose: (() -> Void)?
     var addressText = ""
     private(set) var pageTitle = ""
     /// Sitenin simgesi; sayfa yüklenince bulunur, başka siteye geçince silinir.
@@ -452,14 +454,18 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
 
     // MARK: WKUIDelegate
 
-    /// Yeni pencere isteyen bağlantılar yeni bir sekmede açılır. Yalnızca http ve https.
+    /// Yeni pencere isteyen sayfa yeni bir sekmede açılır. Yalnızca http, https ve adresi sonradan verilen boş pencere.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if navigationAction.targetFrame == nil, let url = navigationAction.request.url, Self.normalizedURL(url.absoluteString) != nil {
-            onNewWindow?(url)
-        }
+        let address = navigationAction.request.url?.absoluteString ?? ""
+        guard navigationAction.targetFrame == nil, ["", "about:blank"].contains(address) || Self.normalizedURL(address) != nil else { return nil }
+        if let tab = onNewWindow?(configuration) { return tab.webView }
+        // Sekme sınırı doluysa adres bu sekmede açılır.
+        open(address)
         return nil
     }
+
+    func webViewDidClose(_ webView: WKWebView) { onClose?() }
 
     /// Claude'un aracı çalışırken açılan kutuyu kimse yanıtlamaz; sayfa ve araç çağrısı kilitlenmesin diye kendiliğinden kapanır.
     private var isDrivenByClaude: Bool { runningTools > 0 }
@@ -573,14 +579,19 @@ final class BrowserTabs {
     /// Açık adresler ve seçili sekmenin adresi değişince çağrılır (kaldığı yerden açılış için).
     @ObservationIgnored var onChange: (([String], String?) -> Void)?
 
-    init(account: Account, urls: [String] = [], selected: String? = nil) {
+    @ObservationIgnored private let dataStore: WKWebsiteDataStore?
+    /// Açılır pencereyi hangi sekmenin açtığı; pencere kendini kapatınca oraya dönülür.
+    @ObservationIgnored private var openers: [BrowserController.ID: BrowserController.ID] = [:]
+
+    init(account: Account, urls: [String] = [], selected: String? = nil, dataStore: WKWebsiteDataStore? = nil) {
         self.account = account
+        self.dataStore = dataStore
         let restored = urls.prefix(Self.limit).map { url in
-            let tab = BrowserController(account: account)
+            let tab = BrowserController(account: account, dataStore: dataStore)
             tab.open(url)
             return (tab, url)
         }
-        let all = restored.isEmpty ? [BrowserController(account: account)] : restored.map(\.0)
+        let all = restored.isEmpty ? [BrowserController(account: account, dataStore: dataStore)] : restored.map(\.0)
         tabs = all
         selectedID = restored.first { $0.1 == selected }?.0.id ?? all[0].id
         all.forEach(wire)
@@ -595,11 +606,24 @@ final class BrowserTabs {
             if let url { selected.open(url) }
             return selected
         }
-        let tab = BrowserController(account: account)
-        wire(tab)
-        let index = (tabs.firstIndex { $0.id == selectedID } ?? tabs.count - 1) + 1
-        tabs.insert(tab, at: index)
+        let tab = BrowserController(account: account, dataStore: dataStore)
+        insert(tab)
         if let url { tab.open(url) }
+        select(tab.id)
+        return tab
+    }
+
+    private func insert(_ tab: BrowserController) {
+        wire(tab)
+        tabs.insert(tab, at: (tabs.firstIndex { $0.id == selectedID } ?? tabs.count - 1) + 1)
+    }
+
+    /// Sayfanın istediği pencere; sayfayı WebKit yükler. Sınır doluysa `nil`.
+    private func openWindow(_ configuration: WKWebViewConfiguration, from opener: BrowserController.ID) -> BrowserController? {
+        guard tabs.count < Self.limit else { return nil }
+        let tab = BrowserController(configuration: configuration)
+        openers[tab.id] = opener
+        insert(tab)
         select(tab.id)
         return tab
     }
@@ -622,11 +646,12 @@ final class BrowserTabs {
         tabs[index].teardown()
         tabs.remove(at: index)
         if tabs.isEmpty {
-            let tab = BrowserController(account: account)
+            let tab = BrowserController(account: account, dataStore: dataStore)
             wire(tab)
             tabs = [tab]
         }
-        if selectedID == id { selectedID = tabs[min(index, tabs.count - 1)].id }
+        let opener = openers.removeValue(forKey: id)
+        if selectedID == id { selectedID = tabs.first { $0.id == opener }?.id ?? tabs[min(index, tabs.count - 1)].id }
         notify()
     }
 
@@ -639,7 +664,8 @@ final class BrowserTabs {
     private func wire(_ tab: BrowserController) {
         tab.allowsClaude = allowsClaude
         tab.onURLChange = { [weak self] _ in self?.notify() }
-        tab.onNewWindow = { [weak self] url in self?.newTab(url: url.absoluteString) }
+        tab.onNewWindow = { [weak self, id = tab.id] configuration in self?.openWindow(configuration, from: id) }
+        tab.onClose = { [weak self, id = tab.id] in self?.close(id) }
     }
 
     private func notify() {
