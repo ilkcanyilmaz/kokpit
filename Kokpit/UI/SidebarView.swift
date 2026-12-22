@@ -155,9 +155,11 @@ struct SidebarView: View {
         return HStack {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
+                    // Başlık değişince metin güncellenmez, yenisiyle değiştirilir: seçili satırda liste eski metni silmeden
+                    // yenisini üstüne çizebiliyor (iki başlık üst üste). Dışarıdan gelen animasyon da uygulanmaz.
                     Text(title).lineLimit(1)
-                        .contentTransition(.identity)
-                        .animation(nil, value: title)
+                        .id(title)
+                        .transaction { $0.animation = nil }
                     if differentAccount {
                         HStack(spacing: 5) {
                             Circle().fill(account.tint.color).frame(width: 6, height: 6)
