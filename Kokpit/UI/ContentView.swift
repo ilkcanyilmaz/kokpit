@@ -520,6 +520,7 @@ private struct ProjectView: View {
                         onFileLink: { $0.open(with: store.preferences.editor) },
                         // Palet ya da Genel bakış açıkken terminal klavye odağını almaz; kapanınca geri alır.
                         isActive: isActive && !store.isPaletteOpen && !store.showsOverview && store.view(of: live.session) == .terminal,
+                        isVisible: (isActive || isSplit) && store.view(of: live.session) == .terminal,
                         focusToken: store.focusToken,
                         pendingInput: store.inputRequests[live.session.id],
                         onInputConsumed: { store.consumeInput(for: live.session.id, $0.id) },

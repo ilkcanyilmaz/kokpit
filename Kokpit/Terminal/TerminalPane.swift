@@ -22,6 +22,8 @@ struct TerminalPane: NSViewRepresentable {
     /// Çıktıdaki dosya yolu ⌘-tıklanınca çağrılır.
     var onFileLink: ((FileLink) -> Void)?
     let isActive: Bool
+    /// Sekme ekranda görünüyor mu; yalnızca görünen terminal bırakılan dosyaları alır.
+    var isVisible = false
     let focusToken: Int
     let pendingInput: InputRequest?
     let onInputConsumed: (InputRequest) -> Void
@@ -79,7 +81,7 @@ struct TerminalPane: NSViewRepresentable {
         view.onLocalLink = onLocalLink
         view.onFileLink = onFileLink
         view.directory = directory
-        view.registerForDraggedTypes(KokpitTerminalView.dropTypes)
+        view.acceptsDrops = isVisible
         Self.views[sessionID] = view
         context.coordinator.sessionID = sessionID
         Self.onViewCreated?(sessionID, view)
@@ -132,6 +134,7 @@ struct TerminalPane: NSViewRepresentable {
         coordinator.onExit = onExit
         view.onLocalLink = onLocalLink
         view.onFileLink = onFileLink
+        view.acceptsDrops = isVisible
         let dark = context.environment.colorScheme == .dark
         if coordinator.isDark != dark { applyTheme(to: view, dark: dark, coordinator: coordinator) }
         // Odak yalnızca sekme etkinleştiği anda alınır; her güncellemede alınırsa başka denetimlerden odağı çalar.
@@ -276,6 +279,15 @@ final class KokpitTerminalView: LocalProcessTerminalView {
             .filter { !$0.unicodeScalars.contains { $0.properties.generalCategory == .control } }
             .map(shellEscaped)
         return paths.isEmpty ? nil : paths.joined(separator: " ") + " "
+    }
+
+    /// Gizli sekmeler görünenle aynı yerde, saydam olarak durur ve AppKit bırakma hedefini seçerken saydamlığa bakmaz.
+    /// Hepsi kayıtlı olsaydı dosya en üstteki gizli sekmeye düşerdi; bu yüzden yalnızca görünen terminal kayıtlıdır.
+    var acceptsDrops = false {
+        didSet {
+            guard acceptsDrops != oldValue else { return }
+            if acceptsDrops { registerForDraggedTypes(Self.dropTypes) } else { unregisterDraggedTypes() }
+        }
     }
 
     private func accepts(_ info: NSDraggingInfo) -> Bool {

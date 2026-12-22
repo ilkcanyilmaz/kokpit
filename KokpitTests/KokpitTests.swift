@@ -519,6 +519,16 @@ struct HistoryTests {
         #expect(KokpitTerminalView.dropText(for: [URL(filePath: "/tmp/satir\nsonu.png")]) == nil)
     }
 
+    @MainActor @Test func yalnizcaGorunenTerminalBirakilaniAlir() {
+        let view = KokpitTerminalView(frame: .zero)
+        #expect(view.registeredDraggedTypes.isEmpty)
+        view.acceptsDrops = true
+        #expect(view.registeredDraggedTypes.contains(.fileURL))
+        #expect(view.registeredDraggedTypes.contains(.png))
+        view.acceptsDrops = false
+        #expect(view.registeredDraggedTypes.isEmpty)
+    }
+
     @Test func baslatmaKomutuKonusmaKimliginiTasir() {
         #expect(ProcessEnvironment.arguments(for: .claude, shell: "/bin/zsh", launch: .fresh(id: "abc")).last == "command claude --session-id 'abc'; exec '/bin/zsh' -l -i")
         #expect(ProcessEnvironment.arguments(for: .claude, shell: "/bin/zsh", settingsPath: "/h.json", launch: .resume(id: "abc")).last
