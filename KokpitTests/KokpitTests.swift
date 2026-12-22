@@ -436,6 +436,38 @@ struct HistoryTests {
         #expect(HistoryReader.conversations(projectPath: project, configDir: other, home: home).isEmpty)
     }
 
+    @Test func oncekiOturumlarTumHesaplardanAcikOlanlarHaricListelenir() throws {
+        let home = try temporaryHome()
+        let project = home.appending(path: "proje").path(percentEncoded: false)
+        try FileManager.default.createDirectory(atPath: project, withIntermediateDirectories: true)
+        let personal = Account(name: "Kişisel")
+        let work = Account(name: "İş", configDir: home.appending(path: ".claude-is").path(percentEncoded: false))
+        let line = { (text: String) in #"{"type":"user","message":{"content":"\#(text)"}}"# }
+        try write([line("Eski iş")], id: "eski", project: project, configDir: nil, home: home, age: 7200)
+        try write([line("Açık sekme")], id: "acik", project: project, configDir: nil, home: home, age: 30)
+        try write([line("Raporu güncelle")], id: "rapor", project: project, configDir: work.configDir, home: home, age: 600)
+        try write([line("Bir şey daha")], id: "baska", project: project, configDir: nil, home: home, age: 3000)
+
+        let found = HistoryReader.recent(projectPath: project, accounts: [personal, work], excluding: ["acik"], home: home)
+        #expect(found.map(\.conversationID) == ["rapor", "baska", "eski"])
+        #expect(found.map(\.account) == [work.id, personal.id, personal.id])
+        #expect(HistoryReader.recent(projectPath: project, accounts: [personal, work], excluding: [], home: home, limit: 2)
+            .map(\.conversationID) == ["acik", "rapor"])
+    }
+
+    @Test func oncekiOturumMenuSatiriKisaltilirVeHesapAdiEklenir() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let item = RecentConversation(conversationID: "a", title: String(repeating: "x", count: 80), modified: now.addingTimeInterval(-7200),
+                                      account: UUID(), accountName: "İş")
+        let plain = item.menuTitle(showsAccount: false, now: now)
+        #expect(plain.hasPrefix(String(repeating: "x", count: 59) + "… · "))
+        #expect(!plain.hasSuffix("İş"))
+        #expect(item.menuTitle(showsAccount: true, now: now).hasSuffix(" · İş"))
+        var short = item
+        short.title = "Kısa başlık"
+        #expect(short.menuTitle(showsAccount: false, now: now).hasPrefix("Kısa başlık · "))
+    }
+
     @Test func sekmeninNasilBaslayacagiDosyayaGoreSecilir() {
         let id = UUID()
         let own = id.uuidString.lowercased()

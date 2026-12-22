@@ -7,6 +7,26 @@ struct Conversation: Identifiable, Equatable, Sendable {
     var modified: Date
 }
 
+/// Yeni sekme menüsündeki önceki konuşma: hangi hesabın klasöründe olduğuyla birlikte.
+struct RecentConversation: Identifiable, Equatable, Sendable {
+    var conversationID: String
+    var title: String
+    var modified: Date
+    var account: Account.ID
+    var accountName: String
+    var id: String { "\(account)-\(conversationID)" }
+
+    /// Menü satırı: kısaltılmış başlık, göreli zaman ve gerekirse hesap adı.
+    func menuTitle(showsAccount: Bool, now: Date = .now, maxLength: Int = 60) -> String {
+        let short = title.count > maxLength ? String(title.prefix(maxLength - 1)) + "…" : title
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .abbreviated
+        formatter.dateTimeStyle = .named
+        let when = formatter.localizedString(for: modified, relativeTo: now)
+        return showsAccount ? "\(short) · \(when) · \(accountName)" : "\(short) · \(when)"
+    }
+}
+
 /// Bir Claude sekmesinin nasıl başlatılacağı.
 enum ClaudeLaunch: Equatable, Sendable {
     /// Yeni konuşma; kimliği uygulama verir ki yeniden açılışta aynı konuşmaya dönülebilsin.
@@ -97,6 +117,17 @@ enum HistoryReader {
             guard let title = sessionTitle(of: file) ?? title(of: file) else { return nil }
             return Conversation(id: file.deletingPathExtension().lastPathComponent, title: title, modified: date)
         }
+    }
+
+    /// Projenin tüm hesaplardaki son konuşmaları, en yeni önce. Açık sekmelerdeki konuşmalar (`open`) listelenmez.
+    static func recent(projectPath: String, accounts: [Account], excluding open: Set<String>, home: URL, limit: Int = 12) -> [RecentConversation] {
+        let all = accounts.flatMap { account in
+            conversations(projectPath: projectPath, configDir: account.configDir, home: home)
+                .filter { !open.contains($0.id) }
+                .map { RecentConversation(conversationID: $0.id, title: $0.title, modified: $0.modified,
+                                          account: account.id, accountName: account.name) }
+        }
+        return Array(all.sorted { $0.modified > $1.modified }.prefix(limit))
     }
 
     /// Kullanıcının ilk iletisi. Sıkıştırılmış konuşmanın devamında ilk ileti Claude'un özetidir: özet kullanıcının asıl
