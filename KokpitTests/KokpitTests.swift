@@ -529,6 +529,30 @@ struct HistoryTests {
         #expect(view.registeredDraggedTypes.isEmpty)
     }
 
+    @Test func yenidenBaslatmaUygulamaKapanincaAcar() throws {
+        let args = Relaunch.arguments(pid: 4242, appPath: "/Applications/Kokpit Deneme.app")
+        #expect(args.prefix(2) == ["/bin/sh", "-c"])
+        #expect(args.suffix(2) == ["4242", "/Applications/Kokpit Deneme.app"])
+        #expect(!args[2].contains("4242") && !args[2].contains("Kokpit Deneme"))
+
+        // Betik izlediği süreç bitene kadar bekler, sonra açmayı dener; yol olmadığı için `open` hata verir.
+        let sleeper = Process()
+        sleeper.executableURL = URL(filePath: "/bin/sleep")
+        sleeper.arguments = ["0.6"]
+        try sleeper.run()
+        let start = Date()
+        let helper = Process()
+        let call = Relaunch.arguments(pid: sleeper.processIdentifier, appPath: "/var/empty/kokpit-olmayan.app")
+        helper.executableURL = URL(filePath: call[0])
+        helper.arguments = Array(call.dropFirst())
+        helper.standardError = FileHandle.nullDevice
+        try helper.run()
+        helper.waitUntilExit()
+        sleeper.waitUntilExit()
+        #expect(Date().timeIntervalSince(start) >= 0.5)
+        #expect(helper.terminationStatus != 0)
+    }
+
     @Test func baslatmaKomutuKonusmaKimliginiTasir() {
         #expect(ProcessEnvironment.arguments(for: .claude, shell: "/bin/zsh", launch: .fresh(id: "abc")).last == "command claude --session-id 'abc'; exec '/bin/zsh' -l -i")
         #expect(ProcessEnvironment.arguments(for: .claude, shell: "/bin/zsh", settingsPath: "/h.json", launch: .resume(id: "abc")).last

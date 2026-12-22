@@ -80,6 +80,9 @@ struct KokpitApp: App {
                     .disabled(store.selectedProject == nil)
                 }
             }
+            CommandGroup(before: .appTermination) {
+                Button("Kokpit'i Yeniden Başlat") { Relaunch.request() }
+            }
             CommandGroup(replacing: .help) { HelpMenuButton() }
             CommandGroup(replacing: .newItem) {
                 Button("Yeni Claude Sekmesi") { store.addSession(.claude) }

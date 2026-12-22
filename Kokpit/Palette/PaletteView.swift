@@ -195,6 +195,7 @@ struct PaletteView: View {
             }
         case .newWorktree: "branch"
         case .toggleSplit: "split"
+        case .relaunch: "refresh"
         }
     }
 
@@ -270,6 +271,8 @@ struct PaletteView: View {
         items.append(PaletteItem(id: "c-overview", group: .commands, title: "Genel bakış", action: .overview))
         items.append(PaletteItem(id: "c-project", group: .commands, title: "Proje ekle…", hint: "⌘O", action: .addProject))
         items.append(PaletteItem(id: "c-settings", group: .commands, title: "Ayarlar…", subtitle: "Hesaplar ve kayıtlı istemler", hint: "⌘,", action: .settings))
+        items.append(PaletteItem(id: "c-relaunch", group: .commands, title: "Kokpit'i yeniden başlat",
+                                 subtitle: "Sekmeler yeniden açılır, Claude konuşmaları kaldığı yerden sürer", action: .relaunch))
         return items
     }
 
@@ -334,6 +337,8 @@ struct PaletteView: View {
         case .togglePanel(let panel): store.togglePanel(panel)
         case .newWorktree: store.isNamingWorktree = true
         case .toggleSplit: store.toggleSplit()
+        // Palet kapandıktan sonra çalışır; çıkış uyarısı paletin üstünde açılmasın.
+        case .relaunch: DispatchQueue.main.async { Relaunch.request() }
         }
     }
 }

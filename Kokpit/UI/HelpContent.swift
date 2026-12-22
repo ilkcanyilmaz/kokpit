@@ -433,7 +433,8 @@ enum HelpContent {
                 .init(title: "Palette neler var?", items: [
                     "**Açık oturumlar:** bütün projelerdeki sekmeler, durumlarıyla. Seçince o sekmeye gidersin.",
                     "**Geçmiş konuşmalar:** seçili projedeki eski Claude konuşmaları. Seçince konuşma yeni bir sekmede sürdürülür.",
-                    "**Komutlar:** yeni sekme, yeni görev, panelleri aç, hesap değiştir, proje ekle, ayarlar.",
+                    "**Komutlar:** yeni sekme, yeni görev, panelleri aç, hesap değiştir, proje ekle, ayarlar, Kokpit'i yeniden başlat.",
+                    "**Kokpit'i yeniden başlat** uygulamayı kapatıp açar; yeni kurulan sürüme geçmek için de kullanılır. Sekmeler yeniden açılır, Claude konuşmaları kaldığı yerden sürer; terminallerde çalışan komutlar ise kapanır.",
                     "**Kayıtlı istemler:** seçilen istem etkin sekmeye yazılır.",
                 ]),
                 .init(title: "Konuşmaların içinde arama", items: [

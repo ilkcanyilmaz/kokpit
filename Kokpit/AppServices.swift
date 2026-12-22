@@ -177,7 +177,10 @@ final class AppServices {
 
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { shutdown() }
+            MainActor.assumeIsolated {
+                shutdown()
+                Relaunch.launchHelperIfRequested()
+            }
         })
         observers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { store.isAppActive = true }
@@ -217,9 +220,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let message = Self.store?.quitWarning else { return .terminateNow }
         let alert = NSAlert()
-        alert.messageText = "Kokpit'ten çıkılsın mı?"
+        alert.messageText = Relaunch.isRequested ? "Kokpit yeniden başlatılsın mı?" : "Kokpit'ten çıkılsın mı?"
         alert.informativeText = message
-        alert.addButton(withTitle: "Çık")
+        alert.addButton(withTitle: Relaunch.isRequested ? "Yeniden Başlat" : "Çık")
         alert.addButton(withTitle: "Vazgeç")
         return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
     }
