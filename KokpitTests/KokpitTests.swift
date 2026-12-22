@@ -436,6 +436,57 @@ struct HistoryTests {
         #expect(HistoryReader.conversations(projectPath: project, configDir: other, home: home).isEmpty)
     }
 
+    @Test func oncekiOturumlarTumHesaplardanAcikOlanlarHaricListelenir() throws {
+        let home = try temporaryHome()
+        let project = home.appending(path: "proje").path(percentEncoded: false)
+        try FileManager.default.createDirectory(atPath: project, withIntermediateDirectories: true)
+        let personal = Account(name: "Kişisel")
+        let work = Account(name: "İş", configDir: home.appending(path: ".claude-is").path(percentEncoded: false))
+        let line = { (text: String) in #"{"type":"user","message":{"content":"\#(text)"}}"# }
+        try write([line("Eski iş")], id: "eski", project: project, configDir: nil, home: home, age: 7200)
+        try write([line("Açık sekme")], id: "acik", project: project, configDir: nil, home: home, age: 30)
+        try write([line("Raporu güncelle")], id: "rapor", project: project, configDir: work.configDir, home: home, age: 600)
+        try write([line("Bir şey daha")], id: "baska", project: project, configDir: nil, home: home, age: 3000)
+
+        let found = HistoryReader.recent(projectPath: project, accounts: [personal, work], excluding: ["acik"], home: home)
+        #expect(found.map(\.conversationID) == ["rapor", "baska", "eski"])
+        #expect(found.map(\.account) == [work.id, personal.id, personal.id])
+        #expect(HistoryReader.recent(projectPath: project, accounts: [personal, work], excluding: [], home: home, limit: 2)
+            .map(\.conversationID) == ["acik", "rapor"])
+    }
+
+    @Test func oncekiOturumMenuSatiriKisaltilirVeHesapAdiEklenir() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let item = RecentConversation(conversationID: "a", title: String(repeating: "x", count: 80), modified: now.addingTimeInterval(-7200),
+                                      account: UUID(), accountName: "İş")
+        let long = String(repeating: "x", count: 59) + "…"
+        #expect(item.menuTitle(showsAccount: false, now: now) == "\(long) · 2 sa. önce")
+        #expect(item.menuTitle(showsAccount: true, now: now) == "\(long) · 2 sa. önce · İş")
+        var short = item
+        short.title = "Kısa başlık"
+        short.modified = now.addingTimeInterval(-86_400)
+        // Sistem dili ne olursa olsun Türkçe.
+        #expect(short.menuTitle(showsAccount: false, now: now) == "Kısa başlık · dün")
+    }
+
+    @Test func terminalBasligindakiDonenSimgeAtilir() {
+        #expect(WorkspaceStore.stableTitle("⠂ Kokpit reposu kurulumu") == "Kokpit reposu kurulumu")
+        #expect(WorkspaceStore.stableTitle("⠐ Kokpit reposu kurulumu") == "Kokpit reposu kurulumu")
+        #expect(WorkspaceStore.stableTitle("✳ Claude Code") == "Claude Code")
+        #expect(WorkspaceStore.stableTitle("zsh") == "zsh")
+        #expect(WorkspaceStore.stableTitle("~/Projects/tak") == "~/Projects/tak")
+        #expect(WorkspaceStore.stableTitle("✳") == "✳")
+    }
+
+    @MainActor @Test func ayniCanliBaslikYenidenYazilmaz() {
+        let store = WorkspaceStore(fileURL: FileManager.default.temporaryDirectory.appending(path: "kokpit-test-\(UUID().uuidString)/workspace.json"))
+        let id = UUID()
+        store.setLiveTitle("⠂ Görev", for: id)
+        #expect(store.liveTitles[id] == "Görev")
+        store.setLiveTitle("⠐ Görev", for: id)
+        #expect(store.liveTitles[id] == "Görev")
+    }
+
     @Test func sekmeninNasilBaslayacagiDosyayaGoreSecilir() {
         let id = UUID()
         let own = id.uuidString.lowercased()
@@ -443,6 +494,16 @@ struct HistoryTests {
         #expect(ClaudeLaunch.decide(sessionID: id, conversationID: nil) { $0 == own } == .resume(id: own))
         #expect(ClaudeLaunch.decide(sessionID: id, conversationID: "abc") { $0 == "abc" } == .resume(id: "abc"))
         #expect(ClaudeLaunch.decide(sessionID: id, conversationID: "abc") { _ in false } == .plain)
+    }
+
+    @Test func birakilanDosyaYoluKabugaGoreKacirilir() {
+        #expect(KokpitTerminalView.shellEscaped("/tmp/ekran.png") == "/tmp/ekran.png")
+        #expect(KokpitTerminalView.shellEscaped("/tmp/Ekran Resmi 2026-12-22 (1).png") == #"/tmp/Ekran\ Resmi\ 2026-12-22\ \(1\).png"#)
+        #expect(KokpitTerminalView.shellEscaped("/tmp/a'b&c$d.png") == #"/tmp/a\'b\&c\$d.png"#)
+        #expect(KokpitTerminalView.shellEscaped("/tmp/çalışma/görsel.png") == "/tmp/çalışma/görsel.png")
+        let urls = [URL(filePath: "/tmp/bir.png"), URL(filePath: "/tmp/iki dosya.jpg"), URL(string: "https://ornek.com/x.png")!]
+        #expect(KokpitTerminalView.dropText(for: urls) == #"/tmp/bir.png /tmp/iki\ dosya.jpg "#)
+        #expect(KokpitTerminalView.dropText(for: [URL(string: "https://ornek.com/x.png")!]) == nil)
     }
 
     @Test func baslatmaKomutuKonusmaKimliginiTasir() {

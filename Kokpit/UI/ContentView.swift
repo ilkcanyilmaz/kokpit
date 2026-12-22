@@ -648,6 +648,8 @@ private struct TabBar: View {
     let store: WorkspaceStore
     let project: Project
     @State private var hovered: Session.ID?
+    @State private var recent: [RecentConversation] = []
+    @State private var refreshTick = 0
 
     var body: some View {
         HStack(spacing: 8) {
@@ -669,6 +671,7 @@ private struct TabBar: View {
                 Button("Claude oturumu", systemImage: "sparkle") { store.addSession(.claude) }
                 Button("Terminal", systemImage: "terminal") { store.addSession(.shell) }
                 Button("Yeni görev (ayrı worktree)…", systemImage: "arrow.triangle.branch") { store.isNamingWorktree = true }
+                Menu("Önceki oturumlar", systemImage: "clock.arrow.circlepath") { recentMenu }
                 let others = store.accounts.filter { $0.id != store.account(for: project).id }
                 if !others.isEmpty {
                     Section("Başka hesapla") {
@@ -685,8 +688,15 @@ private struct TabBar: View {
             .menuStyle(.borderlessButton)
             .fixedSize()
             .padding(.leading, -6)
-            .help("Terminal, görev veya başka hesapla oturum aç")
+            .help("Terminal, görev, önceki oturum veya başka hesapla oturum aç")
             .accessibilityLabel("Yeni sekme seçenekleri")
+            .task(id: "\(project.id)|\(project.path)|\(project.sessions.map(\.id))|\(store.accounts.map(\.id))|\(refreshTick)") {
+                await loadRecent()
+            }
+            .onChange(of: project.id) { recent = [] }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                refreshTick += 1
+            }
             if project.sessions.isEmpty { Spacer(minLength: 0) }
             if let session = store.activeSession, session.kind == .claude {
                 Picker("Görünüm", selection: Binding { store.view(of: session) } set: { store.setView($0, for: session.id) }) {
@@ -702,6 +712,34 @@ private struct TabBar: View {
         .frame(height: 42)
         .background(Surface.panel)
         .overlay(alignment: .bottom) { Divider() }
+    }
+
+    @ViewBuilder private var recentMenu: some View {
+        if recent.isEmpty {
+            Text("Bu projede kayıtlı konuşma yok")
+        } else {
+            let showsAccount = store.accounts.count > 1
+            ForEach(recent) { item in
+                Button(item.menuTitle(showsAccount: showsAccount)) {
+                    store.addSession(.claude, account: item.account, conversationID: item.conversationID)
+                }
+            }
+        }
+        Divider()
+        Button("Tüm geçmişte ara…", systemImage: "magnifyingglass") { store.isPaletteOpen = true }
+    }
+
+    private func loadRecent() async {
+        let accounts = store.accounts
+        let path = project.path
+        let open = Set(store.projects.flatMap(\.sessions).map { store.conversationID(of: $0) })
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let found = await Task.detached {
+            HistoryReader.recent(projectPath: path, accounts: accounts, excluding: open, home: home)
+        }.value
+        // Okuma sürerken proje ya da sekmeler değiştiyse sonuç atılır; yoksa eski projenin listesi yenisinin yerine geçebilir.
+        guard !Task.isCancelled else { return }
+        recent = found
     }
 
     private var tabs: some View {
@@ -723,7 +761,7 @@ private struct TabBar: View {
             Button {
                 store.selectSession(session.id, in: project.id)
             } label: {
-                Label { Text(title) } icon: { Glyph(session.kind.glyph, 15).foregroundStyle(.secondary) }
+                Label { Text(title).contentTransition(.identity).animation(nil, value: title) } icon: { Glyph(session.kind.glyph, 15).foregroundStyle(.secondary) }
                     .lineLimit(1)
                     .frame(maxWidth: 208, alignment: .leading)
             }
