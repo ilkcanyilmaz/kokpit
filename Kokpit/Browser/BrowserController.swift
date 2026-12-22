@@ -47,20 +47,39 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
         var address: String?
     }
 
+    /// Sayfanın hatalarını konsol listesine taşır. `fetch` ve `XMLHttpRequest` sarmalanmaz: sayfa kendi işlevlerini bulmalı.
+    /// Yüklenemeyen kaynağın adresi sorgusuz yazılır; sorguda oturum anahtarı olabilir.
     private static let consoleScript = """
     (function(){function send(l,a){try{window.webkit.messageHandlers.kokpit.postMessage(l+': '+Array.from(a).map(function(x){try{return typeof x==='string'?x:JSON.stringify(x)}catch(e){return String(x)}}).join(' '))}catch(e){}}
+    function reason(r){try{if(r instanceof Event)return r.type+' olayı'+(r.target&&r.target.src?' — '+String(r.target.src).split('?')[0]:'');return (r&&r.message)||String(r)}catch(e){return 'bilinmiyor'}}
     ['error','warn'].forEach(function(l){var o=console[l];console[l]=function(){send(l,arguments);o.apply(console,arguments)}});
-    window.addEventListener('error',function(e){send('error',[e.message+' — '+(e.filename||'')+':'+(e.lineno||'')])});
-    window.addEventListener('unhandledrejection',function(e){send('error',['Unhandled rejection: '+((e.reason&&e.reason.message)||e.reason)])});})();
+    window.addEventListener('error',function(e){var t=e.target;
+      if(t&&t!==window&&t.tagName){var u=t.src||t.href;if(u)send('error',['Yüklenemedi: <'+t.tagName.toLowerCase()+'> '+String(u).split('?')[0]]);return}
+      send('error',[e.message+' — '+(e.filename||'')+':'+(e.lineno||'')])},true);
+    window.addEventListener('unhandledrejection',function(e){send('error',['Unhandled rejection: '+reason(e.reason)])});})();
     """
 
     /// `dataStore` verilmezse hesabın kalıcı deposu kullanılır.
-    init(account: Account, dataStore: WKWebsiteDataStore? = nil) {
+    convenience init(account: Account, dataStore: WKWebsiteDataStore? = nil) {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = dataStore ?? Self.dataStore(for: account)
         configuration.applicationNameForUserAgent = BrowserIdentity.applicationName
+        // Varsayılan ayar, pencerede olmayan sayfayı (kapalı panel, seçili olmayan sekme) bütünüyle dondurur: istekleri ve
+        // oturum yenilemesi yarıda kalır, Claude'un açtığı sayfa boş görünür. Kısılmış çalışma işlemciyi yine sınırlar.
+        configuration.preferences.inactiveSchedulingPolicy = .throttle
+        self.init(configuration: configuration)
+    }
+
+    /// Açılır pencerede WebKit'in verdiği yapılandırma kullanılır; depo, kimlik ve açan sayfayla bağ onunla gelir.
+    init(configuration: WKWebViewConfiguration) {
+        // Açan sekmenin ileti alıcısı paylaşılmasın.
+        configuration.userContentController = WKUserContentController()
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
+        #if DEBUG
+        // Safari'nin Web Denetçisi başarısız istekleri adresiyle gösterir.
+        webView.isInspectable = true
+        #endif
         configuration.userContentController.addUserScript(WKUserScript(source: Self.consoleScript, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         configuration.userContentController.add(self, name: "kokpit")
         webView.navigationDelegate = self
@@ -122,7 +141,6 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     @discardableResult
     func open(_ text: String) -> Bool {
         guard let url = Self.normalizedURL(text) else { return false }
-        console.removeAll()
         webView.load(URLRequest(url: url))
         return true
     }
@@ -395,6 +413,8 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        // Yükleme başlarken değil, sayfa değişirken temizlenir: iptal edilen istekler ("Load failed") eski sayfanındır.
+        console.removeAll()
         // Seçme betiği eski sayfayla birlikte gitti.
         cancelPicking()
         sync()

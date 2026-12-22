@@ -105,3 +105,70 @@ struct BrowserIdentityTests {
         #expect(try await tab.webView.evaluateJavaScript(script) as? String == "\(agent)|undefined|Apple Computer, Inc.")
     }
 }
+
+@MainActor
+@Suite("Tarayıcı ağı ve oturumu")
+struct BrowserSessionTests {
+    /// Panel kapalıyken (görünüm pencerede değilken) sayfa donarsa süren istekler ve oturum yenilemeleri yarıda kalır.
+    @Test func pencereDisindakiSayfaAskiyaAlinmaz() async throws {
+        let server = try await PageServer(["/": .init(body: "<script>setInterval(()=>fetch('/tik'),500)</script>"), "/tik": .init(body: "ok")])
+        let tab = makeTab()
+        defer { tab.teardown(); server.stop() }
+        #expect(tab.webView.window == nil)
+        _ = await tab.runTool("navigate", arguments: ["url": server.base])
+        // Askıya alma birkaç saniye sonra başlar; o andan sonraki istekler sayılır.
+        try await Task.sleep(for: .seconds(9))
+        let before = server.requests.count
+        try await Task.sleep(for: .seconds(4))
+        #expect(server.requests.count >= before + 2)
+    }
+
+    /// Gezinirken tarayıcının iptal ettiği istekler eski sayfanındır; yeni sayfanın hatası gibi görünmemeli.
+    @Test func eskiSayfaninYaridaKalanIstekleriKonsolaTasinmaz() async throws {
+        let server = try await PageServer([
+            "/a": .init(body: "<script>fetch('/yavas');fetch('/yavas?2')</script>"),
+            "/yavas": .init(body: "ok", delay: .seconds(8)),
+            "/b": .init(body: "<script>console.error('yeni sayfa')</script>", delay: .milliseconds(700)),
+        ])
+        let tab = makeTab()
+        defer { tab.teardown(); server.stop() }
+        _ = await tab.runTool("navigate", arguments: ["url": server.base + "/a"])
+        #expect(await eventually { server.requests.count { $0.path.hasPrefix("/yavas") } == 2 })
+        _ = await tab.runTool("navigate", arguments: ["url": server.base + "/b"])
+        #expect(await eventually { !tab.console.isEmpty })
+        #expect(tab.console == ["error: yeni sayfa"])
+    }
+
+    @Test func yuklenemeyenKaynakAdresiyleKonsolaYazilir() async throws {
+        let server = try await PageServer(html: "<script src='/yok.js?anahtar=gizli'></script><script>Promise.reject(new Event('error'))</script>")
+        let tab = makeTab()
+        defer { tab.teardown(); server.stop() }
+        _ = await tab.runTool("navigate", arguments: ["url": server.base])
+        #expect(await eventually { tab.console.count >= 2 })
+        #expect(tab.console.contains("error: Yüklenemedi: <script> \(server.base)/yok.js"))
+        #expect(tab.console.contains("error: Unhandled rejection: error olayı"))
+    }
+
+    /// Kokpit'te içerik engelleyici yoktur. Biri eklenirse Google konsollarının kullandığı reklam yollarını kesmemeli.
+    @Test func reklamYollariEngellenmez() async throws {
+        let paths = ["/pagead/js/adsbygoogle.js", "/tag/js/gpt.js", "/pagead/conversion.js", "/adsid/integrator.js"]
+        var pages = Dictionary(uniqueKeysWithValues: paths.map { ($0, PageServer.Reply(body: "window.n=(window.n||0)+1", type: "text/javascript")) })
+        pages["/"] = .init(body: paths.map { "<script src='\($0)'></script>" }.joined())
+        let server = try await PageServer(pages)
+        let tab = makeTab()
+        defer { tab.teardown(); server.stop() }
+        _ = await tab.runTool("navigate", arguments: ["url": server.base])
+        #expect(try await tab.webView.evaluateJavaScript("window.n") as? Int == paths.count)
+        #expect(tab.console.isEmpty)
+    }
+
+    @Test func oturumDeposuKaliciVeHesabaOzeldir() {
+        let one = Account(name: "Bir", configDir: "/tmp/1"), two = Account(name: "İki", configDir: "/tmp/2")
+        let first = BrowserController(account: one), again = BrowserController(account: one), other = BrowserController(account: two)
+        defer { [first, again, other].forEach { $0.teardown() } }
+        let store = first.webView.configuration.websiteDataStore
+        #expect(store.isPersistent && store.identifier == one.id)
+        #expect(again.webView.configuration.websiteDataStore.identifier == one.id)
+        #expect(other.webView.configuration.websiteDataStore.identifier == two.id)
+    }
+}
