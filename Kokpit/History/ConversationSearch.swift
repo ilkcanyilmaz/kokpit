@@ -8,6 +8,8 @@ struct SearchHit: Identifiable, Equatable, Sendable {
     var title: String
     var snippet: String
     var modified: Date
+    /// Kayıt dosyasının bağlantılar çözülmüş yolu: hesaplar klasörlerini paylaşıyorsa aynı kayıt aynı yolu verir.
+    var file: String = ""
     var id: String { directory + "|" + conversationID }
 }
 
@@ -61,12 +63,30 @@ enum ConversationSearch {
             let found = await GitService.run(tool: "grep", ["-i", "-o", "-m", "1", "-E", "-f", patternPath, file.path(percentEncoded: false)], in: rootPath)
             let raw = found.stdout.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
             hits.append(SearchHit(conversationID: file.deletingPathExtension().lastPathComponent, directory: directory,
-                                  title: title, snippet: clean(raw), modified: date))
+                                  title: title, snippet: clean(raw), modified: date,
+                                  file: file.resolvingSymlinksInPath().path(percentEncoded: false)))
         }
         return hits
     }
 
     static let parallelism = 8
+
+    /// Aynı kayıt dosyası birden çok hesapta bulunduysa (hesaplar konuşma klasörlerini paylaşıyorsa) bir kez kalır:
+    /// `preferred` hesabınki, o yoksa ilk bulunan. Sıra korunur.
+    nonisolated static func distinct(_ results: [(hit: SearchHit, account: Account.ID)],
+                                     preferred: (SearchHit) -> Account.ID?) -> [(hit: SearchHit, account: Account.ID)] {
+        var positions: [String: Int] = [:]
+        var output: [(hit: SearchHit, account: Account.ID)] = []
+        for result in results {
+            if let position = positions[result.hit.file] {
+                if result.account == preferred(result.hit) { output[position] = result }
+            } else {
+                positions[result.hit.file] = output.count
+                output.append(result)
+            }
+        }
+        return output
+    }
 
     /// `projects/<proje>/<kimlik>.jsonl` dosyaları. Alt klasörlerdeki yardımcı ajan kayıtları alınmaz.
     static func conversationFiles(in root: URL) -> [(path: String, size: Int)] {

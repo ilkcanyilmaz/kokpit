@@ -518,6 +518,41 @@ struct HistoryTests {
             .map(\.conversationID) == ["acik", "rapor"])
     }
 
+    @Test func paylasilanKonusmaKlasoruBirKezListelenir() throws {
+        let home = try temporaryHome()
+        let project = home.appending(path: "proje").path(percentEncoded: false)
+        try FileManager.default.createDirectory(atPath: project, withIntermediateDirectories: true)
+        let line = #"{"type":"user","message":{"content":"Ortak konuşma"}}"#
+        let main = Account(name: "Ana")
+        try write([line], id: "ortak", project: project, configDir: nil, home: home, age: 60)
+        // İkinci hesabın konuşma klasörü ana hesabınkine bağlantı.
+        let shared = Account(name: "Paylaşan", configDir: home.appending(path: ".claude-paylasan").path(percentEncoded: false))
+        try FileManager.default.createDirectory(atPath: shared.configDir!, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: shared.configDir! + "/projects",
+                                                   withDestinationPath: home.appending(path: ".claude/projects").path(percentEncoded: false))
+        // Üçüncü hesapta aynı kimlikli ayrı bir kopya var: o ayrı bir konuşmadır.
+        let copy = Account(name: "Kopya", configDir: home.appending(path: ".claude-kopya").path(percentEncoded: false))
+        try write([line], id: "ortak", project: project, configDir: copy.configDir, home: home, age: 120)
+
+        let accounts = [main, shared, copy]
+        let plain = HistoryReader.recent(projectPath: project, accounts: accounts, excluding: [], home: home)
+        #expect(plain.map(\.account) == [main.id, copy.id])
+        let preferred = HistoryReader.recent(projectPath: project, accounts: accounts, excluding: [], preferred: shared.id, home: home)
+        #expect(preferred.map(\.account) == [shared.id, copy.id])
+    }
+
+    @Test func aramadaPaylasilanKayitBirKezKalir() {
+        let main = UUID(), shared = UUID(), other = UUID()
+        let hit = { (file: String, directory: String) in
+            SearchHit(conversationID: "k", directory: directory, title: "t", snippet: "", modified: .now, file: file)
+        }
+        let results: [(hit: SearchHit, account: Account.ID)] = [
+            (hit("/k/ana/k.jsonl", "/p/bir"), main), (hit("/k/ana/k.jsonl", "/p/bir"), shared), (hit("/k/diger/k.jsonl", "/p/iki"), other),
+        ]
+        #expect(ConversationSearch.distinct(results) { _ in nil }.map(\.account) == [main, other])
+        #expect(ConversationSearch.distinct(results) { _ in shared }.map(\.account) == [shared, other])
+    }
+
     @Test func oncekiOturumMenuSatiriKisaltilirVeHesapAdiEklenir() {
         let now = Date(timeIntervalSince1970: 1_000_000)
         let item = RecentConversation(conversationID: "a", title: String(repeating: "x", count: 80), modified: now.addingTimeInterval(-7200),

@@ -358,6 +358,12 @@ final class WorkspaceStore {
         state.accounts.first { $0.id == id } ?? state.accounts.first(where: \.isDefault) ?? Account(name: "Varsayılan")
     }
 
+    /// Klasörün hesabı: o klasördeki projenin hesabı; proje yoksa klasör kuralına uyan; o da yoksa varsayılan.
+    func account(forPath path: String) -> Account {
+        if let project = state.projects.first(where: { $0.path == path }) { return account(for: project) }
+        return Account.matching(path: path, in: state.accounts) ?? account(nil)
+    }
+
     /// Projenin hesabı: elle seçilen; seçilmemişse klasör kuralına uyan; o da yoksa varsayılan.
     func account(for project: Project) -> Account {
         if let id = project.accountID, let chosen = state.accounts.first(where: { $0.id == id }) { return chosen }

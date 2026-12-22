@@ -691,7 +691,7 @@ private struct TabBar: View {
             .padding(.leading, -6)
             .help("Terminal, görev, önceki oturum veya başka hesapla oturum aç")
             .accessibilityLabel("Yeni sekme seçenekleri")
-            .task(id: "\(project.id)|\(project.path)|\(project.sessions.map(\.id))|\(store.accounts.map(\.id))|\(refreshTick)") {
+            .task(id: "\(project.id)|\(project.path)|\(project.sessions.map(\.id))|\(store.accounts.map(\.id))|\(store.account(for: project).id)|\(refreshTick)") {
                 await loadRecent()
             }
             .onChange(of: project.id) { recent = [] }
@@ -733,10 +733,11 @@ private struct TabBar: View {
     private func loadRecent() async {
         let accounts = store.accounts
         let path = project.path
+        let preferred = store.account(for: project).id
         let open = Set(store.projects.flatMap(\.sessions).map { store.conversationID(of: $0) })
         let home = FileManager.default.homeDirectoryForCurrentUser
         let found = await Task.detached {
-            HistoryReader.recent(projectPath: path, accounts: accounts, excluding: open, home: home)
+            HistoryReader.recent(projectPath: path, accounts: accounts, excluding: open, preferred: preferred, home: home)
         }.value
         // Okuma sürerken proje ya da sekmeler değiştiyse sonuç atılır; yoksa eski projenin listesi yenisinin yerine geçebilir.
         guard !Task.isCancelled else { return }

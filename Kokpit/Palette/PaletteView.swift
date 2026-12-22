@@ -156,16 +156,20 @@ struct PaletteView: View {
         let accounts = store.accounts
         let open = Set(store.projects.flatMap(\.sessions).map { store.conversationID(of: $0) })
         let home = home
-        var items: [PaletteItem] = []
+        var results: [(hit: SearchHit, account: Account.ID)] = []
         for account in accounts {
             let hits = await ConversationSearch.search(text, configDir: account.configDir, home: home)
             guard !Task.isCancelled else { return }
-            items += hits.filter { !open.contains($0.conversationID) && FileManager.default.fileExists(atPath: $0.directory) }.map { hit in
-                PaletteItem(id: "f-\(account.id)-\(hit.id)", group: .search, title: hit.title,
-                            subtitle: URL(filePath: hit.directory).lastPathComponent + (accounts.count > 1 ? " · \(account.name)" : "") + (hit.snippet.isEmpty ? "" : " · …\(hit.snippet)…"),
-                            hint: "devam et", date: hit.modified,
-                            action: .resumeAt(path: hit.directory, conversationID: hit.conversationID, account: account.id))
-            }
+            results += hits.filter { !open.contains($0.conversationID) && FileManager.default.fileExists(atPath: $0.directory) }
+                .map { (hit: $0, account: account.id) }
+        }
+        // Paylaşılan klasördeki kayıt, konuşmanın klasörüne bağlı hesapla bir kez gösterilir.
+        let items = ConversationSearch.distinct(results) { store.account(forPath: $0.directory).id }.map { hit, accountID in
+            let account = store.account(accountID)
+            return PaletteItem(id: "f-\(account.id)-\(hit.id)", group: .search, title: hit.title,
+                               subtitle: URL(filePath: hit.directory).lastPathComponent + (accounts.count > 1 ? " · \(account.name)" : "") + (hit.snippet.isEmpty ? "" : " · …\(hit.snippet)…"),
+                               hint: "devam et", date: hit.modified,
+                               action: .resumeAt(path: hit.directory, conversationID: hit.conversationID, account: account.id))
         }
         found = items.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
         isSearching = false
@@ -292,20 +296,17 @@ struct PaletteView: View {
     private func loadHistory() async {
         guard let project = store.selectedProject else { return }
         let accounts = store.accounts
+        let preferred = store.account(for: project).id
         let open = Set(store.projects.flatMap(\.sessions).map { store.conversationID(of: $0) })
         let home = home
         let found = await Task.detached {
-            accounts.flatMap { account in
-                HistoryReader.conversations(projectPath: project.path, configDir: account.configDir, home: home)
-                    .filter { !open.contains($0.id) }
-                    .map { conversation in
-                        PaletteItem(id: "h-\(account.id)-\(conversation.id)", group: .history, title: conversation.title,
-                                    subtitle: accounts.count > 1 ? "\(project.name) · \(account.name)" : project.name,
-                                    hint: "devam et", date: conversation.modified,
-                                    action: .resume(conversationID: conversation.id, account: account.id))
-                    }
-            }
-            .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+            HistoryReader.recent(projectPath: project.path, accounts: accounts, excluding: open, preferred: preferred, home: home, limit: .max)
+                .map { conversation in
+                    PaletteItem(id: "h-\(conversation.account)-\(conversation.conversationID)", group: .history, title: conversation.title,
+                                subtitle: accounts.count > 1 ? "\(project.name) · \(conversation.accountName)" : project.name,
+                                hint: "devam et", date: conversation.modified,
+                                action: .resume(conversationID: conversation.conversationID, account: conversation.account))
+                }
         }.value
         history = found
     }

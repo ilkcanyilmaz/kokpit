@@ -122,12 +122,21 @@ enum HistoryReader {
     }
 
     /// Projenin tüm hesaplardaki son konuşmaları, en yeni önce. Açık sekmelerdeki konuşmalar (`open`) listelenmez.
-    static func recent(projectPath: String, accounts: [Account], excluding open: Set<String>, home: URL, limit: Int = 12) -> [RecentConversation] {
-        let all = accounts.flatMap { account in
-            conversations(projectPath: projectPath, configDir: account.configDir, home: home)
-                .filter { !open.contains($0.id) }
-                .map { RecentConversation(conversationID: $0.id, title: $0.title, modified: $0.modified,
-                                          account: account.id, accountName: account.name) }
+    /// Hesapların konuşma klasörleri bağlantıyla paylaşılıyorsa aynı kayıt bir kez listelenir: önce `preferred` hesabı,
+    /// sonra listedeki sırayla ilk hesap kaydı sahiplenir. Ayrı klasörlerdeki kopyalar ayrı konuşmalardır, ikisi de kalır.
+    static func recent(projectPath: String, accounts: [Account], excluding open: Set<String>, preferred: Account.ID? = nil,
+                       home: URL, limit: Int = 12) -> [RecentConversation] {
+        let ordered = accounts.filter { $0.id == preferred } + accounts.filter { $0.id != preferred }
+        var seen: Set<String> = []
+        var all: [RecentConversation] = []
+        for account in ordered {
+            let folder = directory(projectPath: projectPath, configDir: account.configDir, home: home).resolvingSymlinksInPath()
+            for conversation in conversations(projectPath: projectPath, configDir: account.configDir, home: home)
+            where !open.contains(conversation.id) {
+                guard seen.insert(folder.appending(path: "\(conversation.id).jsonl").path(percentEncoded: false)).inserted else { continue }
+                all.append(RecentConversation(conversationID: conversation.id, title: conversation.title, modified: conversation.modified,
+                                              account: account.id, accountName: account.name))
+            }
         }
         return Array(all.sorted { $0.modified > $1.modified }.prefix(limit))
     }
