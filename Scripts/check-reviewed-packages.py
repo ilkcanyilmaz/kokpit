@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 # Bump only after reviewing the new package manifests, plugins and generators.
-reviewed = "b3d7835f9d5a49175b9d81864068c38d630c9ddfa50e0b75632095fcd0359f48"
+reviewed = "a03f2841a85dc029ee0333365ed0e4a953ea0e6ebbd19e66a395ccef7f679669"
 lock = Path("Package.resolved").read_bytes()
 if hashlib.sha256(lock).hexdigest() != reviewed:
     sys.exit("Unreviewed Package.resolved. Review the changes or use ./setup.sh --test.")

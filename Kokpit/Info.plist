@@ -25,5 +25,9 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>SUFeedURL</key>
+	<string>$(KOKPIT_UPDATE_FEED)</string>
+	<key>SUPublicEDKey</key>
+	<string>$(KOKPIT_UPDATE_KEY)</string>
 </dict>
 </plist>

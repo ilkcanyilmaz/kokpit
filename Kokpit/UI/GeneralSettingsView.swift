@@ -2,7 +2,9 @@ import SwiftUI
 
 struct GeneralSettingsView: View {
     @Bindable var store: WorkspaceStore
+    let updater: Updater
     @State private var deletionFailed = false
+    @State private var checksForUpdates = false
 
     var body: some View {
         Form {
@@ -86,6 +88,19 @@ struct GeneralSettingsView: View {
                 Toggle("Limit sıfırlanınca otomatik devam et", isOn: $store.preferences.resumeAfterLimit)
             } footer: {
                 Text("Kokpit açıkken limit nedeniyle duran sekmelere “Kaldığın yerden devam et.” istemini gönderir. Bu işlem hesabının kullanımından düşer.")
+            }
+            if updater.isAvailable {
+                Section {
+                    Toggle("Güncellemeleri otomatik denetle", isOn: $checksForUpdates)
+                        .onChange(of: checksForUpdates) { _, isOn in updater.automaticallyChecks = isOn }
+                    Button("Şimdi denetle") { updater.checkForUpdates() }
+                        .disabled(!updater.canCheck)
+                } header: {
+                    Text("Güncellemeler")
+                } footer: {
+                    Text("Kokpit günde bir kez GitHub’daki sürüm listesine bakar; yalnızca uygulamanın sürümü gönderilir. Yeni sürüm imzası doğrulandıktan sonra kurulur.")
+                }
+                .onAppear { checksForUpdates = updater.automaticallyChecks }
             }
             Section {
                 Toggle("Hesap değişince açık Claude sekmelerini yeniden başlat", isOn: $store.preferences.switchRestartsSessions)

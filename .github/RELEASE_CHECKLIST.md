@@ -39,4 +39,7 @@ until the maintainer authorizes publication.
 - [ ] Before calling the iPhone companion stable, build TailscaleKit from pinned
   source in a clean environment and test network loss and Mac sleep.
 - [ ] Before distributing a macOS installer, verify Hardened Runtime, Developer ID,
-  notarization and first launch on a clean Mac.
+  notarization and first launch on a clean Mac. Follow
+  [docs/RELEASING.md](../docs/RELEASING.md) and `Scripts/release-mac.sh`.
+- [ ] Before the first Sparkle release, back up the private EdDSA key offline and
+  check that an older signed build updates to the new one.

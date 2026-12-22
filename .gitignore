@@ -7,6 +7,7 @@ Vendor/TailscaleKit.xcframework/
 # Yerel tasarım taslakları ve dağıtım çıktıları
 /design/
 /DerivedData/
+/build/
 *.xcarchive/
 *.xcresult/
 *.dmg

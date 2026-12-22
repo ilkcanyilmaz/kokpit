@@ -41,6 +41,13 @@ struct KokpitApp: App {
         }
         .defaultSize(width: 1280, height: 800)
         .commands {
+            CommandGroup(after: .appInfo) {
+                // Yalnızca imzalı sürümde; kaynaktan derlenen uygulama Git ile güncellenir.
+                if services.updater.isAvailable {
+                    Button("Güncellemeleri Denetle…") { services.updater.checkForUpdates() }
+                        .disabled(!services.updater.canCheck)
+                }
+            }
             CommandGroup(after: .pasteboard) {
                 Divider()
                 Button("Terminalde Bul…") { find(.showFindPanel) }
@@ -109,7 +116,7 @@ struct KokpitApp: App {
 
         Settings {
             TabView(selection: $settingsTab) {
-                Tab("Genel", image: "kp-settings", value: SettingsTab.general.rawValue) { GeneralSettingsView(store: store) }
+                Tab("Genel", image: "kp-settings", value: SettingsTab.general.rawValue) { GeneralSettingsView(store: store, updater: services.updater) }
                 Tab("Hesaplar", image: "kp-accounts", value: SettingsTab.accounts.rawValue) { AccountsSettingsView(store: store) }
                 Tab("İstemler", image: "kp-prompts", value: SettingsTab.prompts.rawValue) { PromptsSettingsView(store: store) }
                 Tab("Tarayıcı", image: "kp-browser", value: SettingsTab.browser.rawValue) { BrowserSettingsView(store: store) }

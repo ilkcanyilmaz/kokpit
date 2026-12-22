@@ -9,6 +9,7 @@ final class AppServices {
     let usage = UsageMonitor()
     let turns = TurnLog()
     let sleep = SleepLock()
+    let updater = Updater()
     let remote: RemoteAccess
     private var scrollbackTimer: Timer?
     private var termination: (any DispatchSourceSignal)?

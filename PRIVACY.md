@@ -8,6 +8,10 @@ Sekmeyi kapatmak o sekmenin kaydını siler. Ayarı kapatmak Kokpit’in tüm te
 
 Varsayılan çalışma alanı `~/Library/Application Support/Kokpit/` altındadır. `workspace.json` proje yolları, sekme bilgileri ve tarayıcı adresleri içerebilir. Kokpit çalışma alanını, `scrollback/` içindeki kayıtları ve telefon anahtarını yalnızca dosya sahibine okuma ve yazma izniyle kaydeder. Bu izinler aynı macOS kullanıcısı adına çalışan diğer süreçlere karşı koruma sağlamaz. Hata bildirirken bu dosyaları paylaşma.
 
+## Güncellemeler
+
+Kaynaktan derlenen Kokpit güncelleme denetlemez. İmzalı sürüm, güncellemeleri otomatik denetleyip denetlemeyeceğini ilk açılışlardan birinde sorar. İzin verirsen günde bir kez GitHub’daki `appcast.xml` dosyasını indirir. Bu istekte yalnızca Kokpit’in ve Sparkle’ın sürümü gider; sistem ve donanım bilgisi gönderilmez. Yeni sürüm, EdDSA imzası ve Developer ID imzası doğrulanınca, güncelleme penceresinde otomatik kurulumu seçmediysen senin onayınla kurulur. Tercihi **Ayarlar → Genel → Güncellemeler** altından değiştirebilirsin.
+
 ## Claude hesapları ve limitler
 
 Yeni hesap klasörleri varsayılan olarak bağımsız oluşturulur. **Ayarlar → Hesaplar** altında paylaşımı açarsan listelenen dosya ve klasörler ana hesabın `~/.claude` dizinine sembolik bağlarla bağlanır. Örneğin ortak `settings.json` içindeki değişiklikler iki hesabı da etkiler. Önceden kurulmuş bağlantılar korunur.
