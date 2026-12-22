@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import Metal
 import Testing
 @testable import Kokpit
 
@@ -92,14 +94,33 @@ struct WorkspaceStoreTests {
         #expect(store.accounts.first { $0.id == other }?.folders == nil)
     }
 
-    @Test func yenidenBaslatmaKisayoluVarsayilandaKapali() throws {
+    @Test func yenidenBaslatmaKisayoluVeEkranKartiVarsayilandaKapali() throws {
         #expect(Preferences().relaunchShortcut == false)
+        #expect(Preferences().metalRenderer == false)
         let old = try JSONDecoder().decode(Preferences.self, from: Data(#"{"fontSize":14}"#.utf8))
         #expect(old.relaunchShortcut == false)
+        #expect(old.metalRenderer == false)
         var on = Preferences()
         on.relaunchShortcut = true
+        on.metalRenderer = true
         let reread = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(on))
         #expect(reread.relaunchShortcut)
+        #expect(reread.metalRenderer)
+    }
+
+    @MainActor @Test func ekranKartiTercihiPencereyeGirinceUygulanir() throws {
+        let view = KokpitTerminalView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
+        view.wantsMetal = true
+        // Pencere yokken açılmaz; pencereye girince açılır, kapatılınca işlemciyle çizime döner.
+        #expect(!view.isUsingMetalRenderer)
+        let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        guard MTLCreateSystemDefaultDevice() != nil else { return }
+        #expect(view.isUsingMetalRenderer)
+        view.wantsMetal = false
+        #expect(!view.isUsingMetalRenderer)
+        window.contentView = nil
     }
 
     @Test func eskiHesapKaydiKuralsizAcilir() throws {

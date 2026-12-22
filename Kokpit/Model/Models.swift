@@ -237,6 +237,9 @@ struct Preferences: Codable, Equatable, Sendable {
     /// ⇧⌘P Kokpit'i yeniden başlatsın mı (VS Code'daki "Reload Window" kısayolu). Varsayılan kapalı: kısayol başka bir
     /// alışkanlıkla çakışabilir; komut kapalıyken de menüde ve komut paletinde durur.
     var relaunchShortcut = false
+    /// Terminaller ekran kartıyla (Metal) çizilsin mi. Claude çalışırken ekran sürekli yenilenir; işlemciyle çizim bunu
+    /// pahalı yapar. Varsayılan kapalı: çizim farklı bir yoldan yapılır ve yazı görünümü az da olsa değişebilir.
+    var metalRenderer = false
 }
 
 extension Preferences {
@@ -264,7 +267,8 @@ extension Preferences {
             claudeView: try container.decodeIfPresent(SessionViewMode.self, forKey: .claudeView) ?? defaults.claudeView,
             promptSuggestions: try container.decodeIfPresent(Bool.self, forKey: .promptSuggestions) ?? defaults.promptSuggestions,
             claudeRunsPageScripts: try container.decodeIfPresent(Bool.self, forKey: .claudeRunsPageScripts) ?? defaults.claudeRunsPageScripts,
-            relaunchShortcut: try container.decodeIfPresent(Bool.self, forKey: .relaunchShortcut) ?? defaults.relaunchShortcut
+            relaunchShortcut: try container.decodeIfPresent(Bool.self, forKey: .relaunchShortcut) ?? defaults.relaunchShortcut,
+            metalRenderer: try container.decodeIfPresent(Bool.self, forKey: .metalRenderer) ?? defaults.metalRenderer
         )
     }
 }

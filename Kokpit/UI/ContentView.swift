@@ -501,6 +501,7 @@ private struct ProjectView: View {
                         fontSize: store.preferences.fontSize,
                         startupCommand: live.session.startupCommand,
                         keepScrollback: store.preferences.keepScrollback,
+                        usesMetal: store.preferences.metalRenderer,
                         promptSuggestions: store.preferences.promptSuggestions,
                         onLocalLink: { url in
                             store.setSidePanel(.browser, for: live.project.id)

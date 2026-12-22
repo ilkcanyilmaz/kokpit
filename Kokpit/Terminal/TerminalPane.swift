@@ -13,6 +13,8 @@ struct TerminalPane: NSViewRepresentable {
     let fontSize: Double
     var startupCommand: String?
     var keepScrollback = false
+    /// Terminal ekran kartıyla (Metal) çizilsin mi.
+    var usesMetal = false
     /// Claude sekmesi istem önerisi açık başlatılsın mı; yalnızca süreç başlarken okunur.
     var promptSuggestions = false
     /// Çıktıdaki yerel adres (localhost) ⌘-tıklanınca çağrılır; dahili tarayıcıda açar.
@@ -82,6 +84,7 @@ struct TerminalPane: NSViewRepresentable {
         view.onFileLink = onFileLink
         view.directory = directory
         view.acceptsDrops = isVisible
+        view.wantsMetal = usesMetal
         Self.views[sessionID] = view
         context.coordinator.sessionID = sessionID
         Self.onViewCreated?(sessionID, view)
@@ -135,6 +138,7 @@ struct TerminalPane: NSViewRepresentable {
         view.onLocalLink = onLocalLink
         view.onFileLink = onFileLink
         view.acceptsDrops = isVisible
+        view.wantsMetal = usesMetal
         let dark = context.environment.colorScheme == .dark
         if coordinator.isDark != dark { applyTheme(to: view, dark: dark, coordinator: coordinator) }
         // Odak yalnızca sekme etkinleştiği anda alınır; her güncellemede alınırsa başka denetimlerden odağı çalar.
@@ -248,6 +252,24 @@ final class KokpitTerminalView: LocalProcessTerminalView {
     override func pointerShowsHand(overLink link: String, isExplicit: Bool) -> Bool {
         FileLink.resolve(link, directory: directory) != nil || super.pointerShowsHand(overLink: link, isExplicit: isExplicit)
     }
+    // MARK: Çizim
+
+    /// Ekran kartıyla çizim isteniyor mu. Metal yalnızca pencereye yerleşmiş görünümde açılabilir; pencere yoksa
+    /// görünüm pencereye girince açılır. Açılamazsa (ekran kartı yoksa) işlemciyle çizime devam edilir.
+    var wantsMetal = false {
+        didSet { if wantsMetal != oldValue { applyRenderer() } }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        applyRenderer()
+    }
+
+    private func applyRenderer() {
+        guard window != nil, wantsMetal != isUsingMetalRenderer else { return }
+        try? setUseMetal(wantsMetal)
+    }
+
     // MARK: Sürükle bırak
 
     /// Bırakılabilenler: dosyalar (Finder), dosya sözü (ekran görüntüsü önizlemesi, Fotoğraflar) ve düz görüntü verisi.

@@ -50,6 +50,8 @@ struct GeneralSettingsView: View {
                     Text("Önceki terminal kayıtları silinemedi.").foregroundStyle(Surface.waiting)
                     Button("Silmeyi yeniden dene") { deletionFailed = !Scrollback.removeAll() }
                 }
+                Toggle("Terminali ekran kartıyla çiz", isOn: $store.preferences.metalRenderer)
+                    .help("Claude çalışırken terminal sürekli yenilenir. Ekran kartıyla (Metal) çizim işlemci kullanımını azaltır; yazı görünümü az da olsa değişebilir.")
             } header: {
                 Text("Terminal")
             } footer: {
