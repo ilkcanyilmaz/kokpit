@@ -234,6 +234,9 @@ struct Preferences: Codable, Equatable, Sendable {
     /// Claude dahili tarayıcıda yerel sunucu dışındaki sitelerde de JavaScript çalıştırabilsin mi. Varsayılan kapalı: betik,
     /// oturum açık bir sitede kullanıcının adına istek gönderebilir ve sayfanın sakladığı verileri okuyabilir.
     var claudeRunsPageScripts = false
+    /// ⇧⌘P Kokpit'i yeniden başlatsın mı (VS Code'daki "Reload Window" kısayolu). Varsayılan kapalı: kısayol başka bir
+    /// alışkanlıkla çakışabilir; komut kapalıyken de menüde ve komut paletinde durur.
+    var relaunchShortcut = false
 }
 
 extension Preferences {
@@ -260,7 +263,8 @@ extension Preferences {
             remoteAccess: try container.decodeIfPresent(Bool.self, forKey: .remoteAccess) ?? defaults.remoteAccess,
             claudeView: try container.decodeIfPresent(SessionViewMode.self, forKey: .claudeView) ?? defaults.claudeView,
             promptSuggestions: try container.decodeIfPresent(Bool.self, forKey: .promptSuggestions) ?? defaults.promptSuggestions,
-            claudeRunsPageScripts: try container.decodeIfPresent(Bool.self, forKey: .claudeRunsPageScripts) ?? defaults.claudeRunsPageScripts
+            claudeRunsPageScripts: try container.decodeIfPresent(Bool.self, forKey: .claudeRunsPageScripts) ?? defaults.claudeRunsPageScripts,
+            relaunchShortcut: try container.decodeIfPresent(Bool.self, forKey: .relaunchShortcut) ?? defaults.relaunchShortcut
         )
     }
 }

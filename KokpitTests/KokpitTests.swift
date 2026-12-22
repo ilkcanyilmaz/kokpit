@@ -92,6 +92,16 @@ struct WorkspaceStoreTests {
         #expect(store.accounts.first { $0.id == other }?.folders == nil)
     }
 
+    @Test func yenidenBaslatmaKisayoluVarsayilandaKapali() throws {
+        #expect(Preferences().relaunchShortcut == false)
+        let old = try JSONDecoder().decode(Preferences.self, from: Data(#"{"fontSize":14}"#.utf8))
+        #expect(old.relaunchShortcut == false)
+        var on = Preferences()
+        on.relaunchShortcut = true
+        let reread = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(on))
+        #expect(reread.relaunchShortcut)
+    }
+
     @Test func eskiHesapKaydiKuralsizAcilir() throws {
         let json = #"{"id":"6F1C9B2E-1D2A-4E55-9B0B-6A3E2B1C0D9F","name":"İş","configDir":"/h/.claude-is","tint":"teal"}"#
         let account = try JSONDecoder().decode(Account.self, from: Data(json.utf8))
