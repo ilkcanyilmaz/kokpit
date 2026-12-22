@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct PaletteView: View {
@@ -126,7 +127,12 @@ struct PaletteView: View {
             .padding(.vertical, 30)
             .padding(.horizontal, 16)
         }
-        .onAppear { isFocused = true }
+        .onAppear {
+            // Terminal AppKit görünümüdür ve ⌘K'ya basılırken ilk yanıtlayıcıdır. Alan pencereye yerleşmeden gelen odak isteği
+            // boşa gider ve yazılanlar terminalde kalır: terminal odağı bırakır, alan bir sonraki turda odaklanır.
+            NSApp.keyWindow?.makeFirstResponder(nil)
+            DispatchQueue.main.async { isFocused = true }
+        }
         .onChange(of: query) {
             selectedID = nil
             // Önceki aramanın sonuçları yeni sorguya aitmiş gibi görünmesin.
