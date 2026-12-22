@@ -10,6 +10,11 @@ struct PairingView: View {
     @State private var isScanning = false
     @State private var failure: String?
     @State private var manual = false
+    /// Eşleştirme istenen Mac (adres ya da ad) ve Mac'te onay beklenip beklenmediği.
+    @State private var requesting: String?
+    @State private var isAsking = false
+    @State private var macName = ""
+    @State private var requestFailure: String?
     @FocusState private var focused: Bool
     @State private var scanAvailable = DataScannerViewController.isSupported && DataScannerViewController.isAvailable
     @Environment(\.scenePhase) private var phase
@@ -24,6 +29,7 @@ struct PairingView: View {
                     }
                     .padding(.top, 16)
                     Text(isAdding ? "Başka bir Mac ekle" : "Mac’inle eşleştir").font(.largeTitle.bold())
+                    nearby
                     VStack(alignment: .leading, spacing: 16) {
                         step("network", "Mac ve iPhone’u aynı Tailscale ağına bağla.")
                         NavigationLink {
@@ -110,6 +116,82 @@ struct PairingView: View {
                     .navigationTitle("Mac’teki kodu tara").navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { isScanning = false } } }
                 }
+            }
+        }
+    }
+
+    /// Ağdaki Mac'ler: birine dokununca Mac'ten eşleştirme istenir, Mac'te onaylanınca eklenir.
+    private var nearby: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Ağdaki Mac’ler").font(.headline)
+            let macs = fleet.nearbyMacs
+            if macs.isEmpty {
+                Text(fleet.tailnet.isRunning || !fleet.clients.isEmpty
+                     ? "Ağda eşleşmemiş Mac bulunamadı."
+                     : "Uygulamadaki Tailscale açıkken ya da bir Mac eşleştikten sonra ağdaki Mac’ler burada listelenir.")
+                    .font(.footnote).foregroundStyle(Surface.muted)
+            }
+            ForEach(macs, id: \.host) { mac in
+                Button { request(mac.host) } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "laptopcomputer").foregroundStyle(Surface.accent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(mac.name).fontWeight(.semibold)
+                            Text(mac.dnsName.isEmpty ? mac.host : "\(mac.dnsName) · \(mac.host)")
+                                .font(.caption).foregroundStyle(Surface.muted)
+                        }
+                        Spacer()
+                        if requesting == mac.host { progress } else { Text("Bağlan").fontWeight(.semibold).foregroundStyle(Surface.accent) }
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 54).card()
+                }
+                .buttonStyle(.plain).disabled(requesting != nil)
+            }
+            HStack {
+                TextField("Mac’in Tailscale adı", text: $macName)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .submitLabel(.go).onSubmit { request(macName) }
+                if let requesting, !macs.contains(where: { $0.host == requesting }) { progress } else {
+                    Button("Bağlan") { request(macName) }
+                        .fontWeight(.semibold)
+                        .disabled(macName.trimmingCharacters(in: .whitespaces).isEmpty || requesting != nil)
+                }
+            }
+            .padding(.horizontal, 14).frame(minHeight: 48).card()
+            if requesting != nil {
+                Text(isAsking ? "Mac’te çıkan pencerede **İzin Ver**’e bas." : "Mac’e bağlanılıyor…")
+                    .font(.footnote).foregroundStyle(Surface.muted)
+            }
+            if let requestFailure {
+                Label(requestFailure, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Surface.waiting)
+            }
+        }
+    }
+
+    private var progress: some View {
+        HStack(spacing: 6) {
+            ProgressView()
+            Text(isAsking ? "Mac’te onayla" : "Bağlanılıyor").font(.caption).foregroundStyle(Surface.muted)
+        }
+    }
+
+    private func request(_ target: String) {
+        let host = target.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard requesting == nil, !host.isEmpty, !host.contains("/"), !host.contains(" ") else { return }
+        focused = false
+        requestFailure = nil
+        requesting = host
+        isAsking = false
+        Task {
+            let outcome = await fleet.requestPairing(host: host) { isAsking = true }
+            requesting = nil
+            isAsking = false
+            switch outcome {
+            case .approved:
+                macName = ""
+                if isAdding { dismiss() }
+            case .declined(let reason), .unreachable(let reason):
+                requestFailure = reason
             }
         }
     }

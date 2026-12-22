@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Observation
 import UIKit
 
@@ -60,6 +61,32 @@ final class MacFleet {
 
     func contains(_ pairing: RemotePairing) -> Bool {
         clients.contains { $0.pairing == pairing }
+    }
+
+    /// Ağda görülen ama henüz eşleşmemiş Mac'ler: gömülü Tailscale'in listesi ve bağlı Mac'lerin bildirdikleri.
+    var nearbyMacs: [RemotePeer] {
+        let paired = Set(clients.compactMap { $0.pairing?.host })
+        var seen = Set<String>()
+        return (tailnet.peers + clients.flatMap(\.nearby)).filter { !paired.contains($0.host) && seen.insert($0.host).inserted }
+    }
+
+    /// Mac'ten QR kodsuz eşleştirme ister; Mac'te onaylanırsa Mac eklenir. `host` Tailscale adresi ya da adıdır.
+    func requestPairing(host: String, onAsking: @escaping @MainActor () -> Void) async -> PairingRequester.Outcome {
+        clients.forEach { $0.refreshNearby() }
+        var proxy: ProxyConfiguration?
+        if tailnet.isEnabled {
+            guard tailnet.isRunning, let found = await tailnet.proxy() else {
+                return .unreachable("Uygulamadaki Tailscale henüz ağa bağlı değil.")
+            }
+            proxy = found
+        }
+        let requester = PairingRequester()
+        let outcome = await requester.request(host: host, proxy: proxy, onAsking: onAsking)
+        if case .approved(let pairing) = outcome {
+            if contains(pairing) { return outcome }
+            guard pair(pairing) else { return .declined("Eşleştirme Anahtar Zinciri’ne kaydedilemedi.") }
+        }
+        return outcome
     }
 
     func remove(_ client: RemoteClient) {

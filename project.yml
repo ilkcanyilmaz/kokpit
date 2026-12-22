@@ -90,7 +90,7 @@ targets:
     type: app-extension
     platform: iOS
     # Ortak kodun yalnızca bağlantı ve renk kısmı; terminal (SwiftTerm) eklentiye girmez.
-    sources: [KokpitShare, MobileShared, Shared/RemoteProtocol.swift, Shared/RemoteSocket.swift, Shared/Appearance.swift]
+    sources: [KokpitShare, MobileShared, Shared/RemoteProtocol.swift, Shared/RemoteSocket.swift, Shared/PairingRequest.swift, Shared/Appearance.swift]
     info:
       path: KokpitShare/Info.plist
       properties:

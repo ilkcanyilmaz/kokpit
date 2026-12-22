@@ -25,6 +25,8 @@ final class RemoteClient {
     private(set) var phase = Phase.idle
     private(set) var snapshot = RemoteSnapshot()
     private(set) var pairing: RemotePairing?
+    /// Bu Mac'in Tailscale'ine göre ağdaki diğer Mac'ler; eşleştirme ekranında önerilir.
+    private(set) var nearby: [RemotePeer] = []
     var notice: String?
     /// Uygulamanın içindeki Tailscale; açıksa bağlantı onun üzerinden kurulur. Bütün Mac'ler aynı düğümü kullanır.
     let tailnet: Tailnet
@@ -110,8 +112,14 @@ final class RemoteClient {
         handlers.removeAll()
         fits.removeAll()
         notice = nil
+        nearby = []
         snapshot = RemoteSnapshot()
         phase = .idle
+    }
+
+    /// Ağdaki Mac'leri yeniden sorar.
+    func refreshNearby() {
+        send(.listMacs)
     }
 
     /// Uygulama öne geldi. Gömülü Tailscale açıkken arka planda kalan bağlantıya güvenilmez:
@@ -256,6 +264,7 @@ final class RemoteClient {
                 if let fit = fits[session] { send(.fit(session: session, cols: fit.cols, rows: fit.rows)) }
             }
             for session in feeds.keys { send(.follow(session: session, on: true)) }
+            send(.listMacs)
             onConnected?()
         case .denied(let reason):
             phase = .denied(reason)
@@ -276,6 +285,8 @@ final class RemoteClient {
             notice = "Mac uykuya geçiyor. Mac uyandığında bağlantı kendiliğinden yeniden kurulur."
         case .attached(let id, let error):
             finishAttach(id, error.map(AttachmentSender.Outcome.rejected) ?? .sent)
+        case .macs(let macs):
+            nearby = macs
         }
     }
 

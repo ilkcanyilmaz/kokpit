@@ -16,25 +16,53 @@ enum RemoteNetwork {
 
     static func tailscaleAddress() async -> String? {
         await Task.detached(priority: .utility) {
-            let paths = ["/Applications/Tailscale.app/Contents/MacOS/Tailscale",
-                         "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale"]
-            guard let path = paths.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { return nil }
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: path)
-            process.arguments = ["status", "--json", "--peers=false"]
-            let pipe = Pipe()
-            process.standardOutput = pipe
-            process.standardError = FileHandle.nullDevice
-            process.standardInput = FileHandle.nullDevice
-            do { try process.run() } catch { return nil }
-            DispatchQueue.global().asyncAfter(deadline: .now() + 4) {
-                if process.isRunning { process.terminate() }
-            }
-            let status = pipe.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            guard process.terminationStatus == 0 else { return nil }
+            guard let status = tailscale(["status", "--json", "--peers=false"]) else { return nil }
             return verifiedAddress(status: status, tunnelAddresses: tunnelAddresses())
         }.value
+    }
+
+    /// Ağdaki diğer çevrimiçi Mac'ler; telefon eşleştirme listesinde gösterir.
+    static func macPeers() async -> [RemotePeer] {
+        await Task.detached(priority: .utility) {
+            tailscale(["status", "--json"]).map(RemotePeer.macs(inStatus:)) ?? []
+        }.value
+    }
+
+    /// Tailscale'e göre bu adresteki cihazın adı ("iphone-12"); bilinmiyorsa `nil`.
+    static func deviceName(at address: String) async -> String? {
+        guard isTailscale(address) else { return nil }
+        return await Task.detached(priority: .utility) {
+            guard let data = tailscale(["whois", "--json", address]) else { return nil }
+            return deviceName(whois: data)
+        }.value
+    }
+
+    static func deviceName(whois data: Data) -> String? {
+        guard let info = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let node = info["Node"] as? [String: Any] else { return nil }
+        let computed = (node["ComputedName"] as? String) ?? (node["Name"] as? String)?.split(separator: ".").first.map(String.init)
+        return computed.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// Tailscale komut satırı aracını çalıştırır; 4 saniyede bitmezse durdurur.
+    private nonisolated static func tailscale(_ arguments: [String]) -> Data? {
+        let paths = ["/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+                     "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale"]
+        guard let path = paths.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { return nil }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = arguments
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        do { try process.run() } catch { return nil }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 4) {
+            if process.isRunning { process.terminate() }
+        }
+        let output = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return process.terminationStatus == 0 ? output : nil
     }
 
     private static func tunnelAddresses() -> Set<String> {
@@ -110,6 +138,8 @@ final class RemoteAccess {
     private let tokenURL: URL
     private let tapBase: String
     private var server: RemoteServer?
+    private var desk: PairingDesk?
+    private let approver: PairingDesk.Approver
     private var tap: TerminalTap?
     private var watcher: Task<Void, Never>?
     private let addressProvider: @Sendable () async -> String?
@@ -122,8 +152,10 @@ final class RemoteAccess {
     var port: UInt16 = RemoteProtocol.defaultPort
 
     init(store: WorkspaceStore, usage: UsageMonitor, workspace: URL, temporary: URL, sleepLock: SleepLock? = nil,
-         addressProvider: @escaping @Sendable () async -> String? = { await RemoteNetwork.tailscaleAddress() }) {
+         addressProvider: @escaping @Sendable () async -> String? = { await RemoteNetwork.tailscaleAddress() },
+         approver: @escaping PairingDesk.Approver = PairingDesk.ask) {
         self.addressProvider = addressProvider
+        self.approver = approver
         self.store = store
         self.usage = usage
         self.sleepLock = sleepLock
@@ -172,7 +204,10 @@ final class RemoteAccess {
 
     private func updateAddress(_ address: String?) {
         guard let token, store.preferences.remoteAccess else { stop(); return }
-        if let address, tailscale == address, server?.isListening(on: address) == true { return }
+        if let address, tailscale == address, server?.isListening(on: address) == true {
+            applyPairingRequests()
+            return
+        }
         disconnect()
         guard let address, RemoteNetwork.isTailscale(address) else {
             failure = "Tailscale doğrulanamadı. Mac’te Tailscale ve komut satırı aracını kontrol et."
@@ -187,6 +222,7 @@ final class RemoteAccess {
         tailscale = address
         addresses = [address]
         self.server = server
+        applyPairingRequests()
         let tap = TerminalTap(base: tapBase) { [weak server] sessionID, data in
             // Parçalar sırayla işlenmek zorundadır; ana kuyruk sırayı korur.
             DispatchQueue.main.async { MainActor.assumeIsolated { server?.output(sessionID, data) } }
@@ -203,6 +239,23 @@ final class RemoteAccess {
             view.setHostLogging(directory: tap.directory(for: sessionID))
         }
         server.observe()
+    }
+
+    /// Eşleştirme isteği dinleyicisini tercihe göre açar ya da kapatır.
+    func applyPairingRequests() {
+        guard store.preferences.remoteAccess, store.preferences.pairingRequests, let token, let address = tailscale, server != nil else {
+            desk?.stop()
+            desk = nil
+            return
+        }
+        if desk?.isListening == true { return }
+        desk?.stop()
+        let desk = PairingDesk(grant: PairingRequest.Grant(host: address, port: port, token: token), approver: approver)
+        do { try desk.listen(host: address, port: PairingRequest.port(for: port)) } catch {
+            self.desk = nil
+            return
+        }
+        self.desk = desk
     }
 
     /// Sekme kapandı: yakalanan çıktısı silinir.
@@ -225,6 +278,8 @@ final class RemoteAccess {
             tap.stop()
             self.tap = nil
         }
+        desk?.stop()
+        desk = nil
         server?.stop()
         server = nil
         addresses = []

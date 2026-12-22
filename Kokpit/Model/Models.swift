@@ -226,6 +226,9 @@ struct Preferences: Codable, Equatable, Sendable {
     var editor = Editor.system
     /// Telefondaki Kokpit uygulaması bu Mac'e bağlanabilsin mi. Varsayılan kapalı: açıkken eşleşen telefon bu Mac'te komut çalıştırabilir.
     var remoteAccess = false
+    /// Tailscale ağındaki telefonlar QR kod olmadan eşleştirme isteyebilsin mi; her istek Mac'te onaylanır. Varsayılan
+    /// kapalı: açıkken ağdaki herkes bu Mac'e onay penceresi açtırabilir.
+    var pairingRequests = false
     /// Görünümü hiç seçilmemiş Claude sekmelerinin açıldığı görünüm.
     var claudeView = SessionViewMode.terminal
     /// Claude sekmeleri, Claude Code'un sonraki istem önerisi açık olarak başlatılsın mı. Açıkken Claude Code her turdan
@@ -264,6 +267,7 @@ extension Preferences {
             showsMenuBarIcon: try container.decodeIfPresent(Bool.self, forKey: .showsMenuBarIcon) ?? defaults.showsMenuBarIcon,
             editor: try container.decodeIfPresent(Editor.self, forKey: .editor) ?? defaults.editor,
             remoteAccess: try container.decodeIfPresent(Bool.self, forKey: .remoteAccess) ?? defaults.remoteAccess,
+            pairingRequests: try container.decodeIfPresent(Bool.self, forKey: .pairingRequests) ?? defaults.pairingRequests,
             claudeView: try container.decodeIfPresent(SessionViewMode.self, forKey: .claudeView) ?? defaults.claudeView,
             promptSuggestions: try container.decodeIfPresent(Bool.self, forKey: .promptSuggestions) ?? defaults.promptSuggestions,
             claudeRunsPageScripts: try container.decodeIfPresent(Bool.self, forKey: .claudeRunsPageScripts) ?? defaults.claudeRunsPageScripts,

@@ -160,6 +160,8 @@ enum ClientMessage: Codable, Equatable, Sendable {
     /// Telefondan paylaşılan dosya (çoğunlukla ekran görüntüsü). Mac dosyayı kaydeder ve yolunu sekmenin istem satırına
     /// yazar; istem gönderilmez. `session` yoksa Mac'te o an seçili sekme. Yanıt `ServerMessage.attached`.
     case attach(id: UUID, session: UUID?, name: String, data: Data)
+    /// Tailscale ağındaki diğer Mac'ler istenir; telefon onları eşleştirme listesinde gösterir. Yanıt `ServerMessage.macs`.
+    case listMacs
 }
 
 enum ServerMessage: Codable, Equatable, Sendable {
@@ -178,6 +180,8 @@ enum ServerMessage: Codable, Equatable, Sendable {
     case sleeping
     /// `attach` isteğinin sonucu: `error` yoksa dosya sekmeye eklendi.
     case attached(id: UUID, error: String?)
+    /// `listMacs` yanıtı: bu Mac'in Tailscale'ine göre ağdaki diğer çevrimiçi Mac'ler.
+    case macs([RemotePeer])
 }
 
 enum RemoteCoding {

@@ -50,6 +50,8 @@ final class RemoteServer {
     @ObservationIgnored private var fitOrder = 0
     @ObservationIgnored private var activity: (any NSObjectProtocol)?
     @ObservationIgnored private let macName = Host.current().localizedName ?? "Mac"
+    /// Ağdaki diğer Mac'ler; testlerde sahtesi verilir.
+    @ObservationIgnored var peers: @Sendable () async -> [RemotePeer] = { await RemoteNetwork.macPeers() }
     static let departureGrace = Duration.seconds(8)
     /// Bir telefona gönderilmeyi bekleyen bayt bunu aşarsa terminal çıktısı atlanır.
     static let backlogLimit = 768 * 1024
@@ -350,6 +352,12 @@ final class RemoteServer {
             goToSleep(for: client)
         case .attach(let id, let session, let name, let data):
             attach(data, name: name, to: session ?? store.activeSession?.id, request: id, from: client)
+        case .listMacs:
+            Task { [weak self, weak client, peers] in
+                let macs = await peers()
+                guard let self, let client, !self.isStopped, self.clients[ObjectIdentifier(client)] === client else { return }
+                self.send(.macs(macs), to: client)
+            }
         }
     }
 
