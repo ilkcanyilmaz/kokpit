@@ -202,10 +202,9 @@ struct StatusIcon: View {
         case .idle:
             EmptyView()
         case .working:
-            Image(systemName: "circle.dotted")
-                .font(.system(size: 14, weight: .bold))
-                .symbolEffect(.rotate, options: .repeat(.continuous), isActive: !reduceMotion)
-                .foregroundStyle(Surface.working)
+            SpinningSymbol(name: "circle.dotted", pointSize: 14, color: Surface.working, spins: !reduceMotion)
+                .fixedSize()
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Çalışıyor")
         case .waiting:
             Glyph("waiting", 16)

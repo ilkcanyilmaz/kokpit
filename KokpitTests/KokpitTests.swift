@@ -108,6 +108,16 @@ struct WorkspaceStoreTests {
         #expect(reread.metalRenderer)
     }
 
+    @MainActor @Test func calisiyorSimgesiCoreAnimationIleDoner() {
+        let view = SpinnerView()
+        view.configure(name: "circle.dotted", pointSize: 14, color: .systemBlue, spins: true)
+        #expect(view.intrinsicContentSize.width > 0 && view.intrinsicContentSize.height > 0)
+        // Dönüş katmandaki sonsuz bir animasyondur; SwiftUI her karede yeniden çizmez.
+        #expect(view.isSpinning)
+        view.configure(name: "circle.dotted", pointSize: 14, color: .systemBlue, spins: false)
+        #expect(!view.isSpinning)
+    }
+
     @MainActor @Test func ekranKartiTercihiPencereyeGirinceUygulanir() throws {
         let view = KokpitTerminalView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         view.wantsMetal = true
