@@ -38,6 +38,8 @@ targets:
         SWIFT_VERSION: "6.0"
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: app.kokpit.dev
+        # Arayüz Türkçe: AppKit menüleri ve Sparkle pencereleri de sistem dilinden bağımsız Türkçe görünür.
+        DEVELOPMENT_LANGUAGE: tr
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         CODE_SIGN_IDENTITY: "-"
@@ -55,7 +57,7 @@ targets:
           ENABLE_HARDENED_RUNTIME: YES
           KOKPIT_UPDATE_FEED: https://github.com/ilkcanyilmaz/kokpit/releases/latest/download/appcast.xml
           # Sparkle'ın açık EdDSA anahtarı (generate_keys). Gizli değildir; özel anahtar yalnızca sürüm yapanın Keychain'inde durur.
-          KOKPIT_UPDATE_KEY: ""
+          KOKPIT_UPDATE_KEY: "4I/BIhBbcYUSHiAWMWxQEkp1ymBhjWSDPzb6lCRlgB0="
   KokpitMobile:
     type: application
     platform: iOS

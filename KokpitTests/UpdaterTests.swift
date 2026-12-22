@@ -29,4 +29,12 @@ struct UpdaterTests {
         #expect(config.feed.absoluteString == feed)
         #expect(config.publicKey == key)
     }
+
+    /// Geliştirme dili İngilizce kalırsa Sparkle'ın pencereleri Türkçe bir Mac'te bile İngilizce açılır.
+    @Test func guncellemePencereleriTurkce() throws {
+        #expect(Bundle.main.preferredLocalizations.first == "tr")
+        let sparkle = try #require(Bundle(identifier: "org.sparkle-project.Sparkle"))
+        #expect(sparkle.preferredLocalizations.first == "tr")
+        #expect(sparkle.localizedString(forKey: "Cancel", value: nil, table: "Sparkle") == "Vazgeç")
+    }
 }
