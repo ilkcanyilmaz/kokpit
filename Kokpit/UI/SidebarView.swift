@@ -156,6 +156,8 @@ struct SidebarView: View {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).lineLimit(1)
+                        .contentTransition(.identity)
+                        .animation(nil, value: title)
                     if differentAccount {
                         HStack(spacing: 5) {
                             Circle().fill(account.tint.color).frame(width: 6, height: 6)
