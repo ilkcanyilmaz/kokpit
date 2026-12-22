@@ -693,6 +693,7 @@ private struct TabBar: View {
             .task(id: "\(project.id)|\(project.path)|\(project.sessions.map(\.id))|\(store.accounts.map(\.id))|\(refreshTick)") {
                 await loadRecent()
             }
+            .onChange(of: project.id) { recent = [] }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 refreshTick += 1
             }
@@ -733,9 +734,12 @@ private struct TabBar: View {
         let path = project.path
         let open = Set(store.projects.flatMap(\.sessions).map { store.conversationID(of: $0) })
         let home = FileManager.default.homeDirectoryForCurrentUser
-        recent = await Task.detached {
+        let found = await Task.detached {
             HistoryReader.recent(projectPath: path, accounts: accounts, excluding: open, home: home)
         }.value
+        // Okuma sürerken proje ya da sekmeler değiştiyse sonuç atılır; yoksa eski projenin listesi yenisinin yerine geçebilir.
+        guard !Task.isCancelled else { return }
+        recent = found
     }
 
     private var tabs: some View {

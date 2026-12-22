@@ -459,13 +459,14 @@ struct HistoryTests {
         let now = Date(timeIntervalSince1970: 1_000_000)
         let item = RecentConversation(conversationID: "a", title: String(repeating: "x", count: 80), modified: now.addingTimeInterval(-7200),
                                       account: UUID(), accountName: "İş")
-        let plain = item.menuTitle(showsAccount: false, now: now)
-        #expect(plain.hasPrefix(String(repeating: "x", count: 59) + "… · "))
-        #expect(!plain.hasSuffix("İş"))
-        #expect(item.menuTitle(showsAccount: true, now: now).hasSuffix(" · İş"))
+        let long = String(repeating: "x", count: 59) + "…"
+        #expect(item.menuTitle(showsAccount: false, now: now) == "\(long) · 2 sa. önce")
+        #expect(item.menuTitle(showsAccount: true, now: now) == "\(long) · 2 sa. önce · İş")
         var short = item
         short.title = "Kısa başlık"
-        #expect(short.menuTitle(showsAccount: false, now: now).hasPrefix("Kısa başlık · "))
+        short.modified = now.addingTimeInterval(-86_400)
+        // Sistem dili ne olursa olsun Türkçe.
+        #expect(short.menuTitle(showsAccount: false, now: now) == "Kısa başlık · dün")
     }
 
     @Test func terminalBasligindakiDonenSimgeAtilir() {
