@@ -46,6 +46,7 @@ sample project shown here.* [View stills](#inside-the-workspace)
 - **Work in parallel.** Open a task in its own Git worktree with **⇧⌘T**. Use **⌘K** to find an open tab, a previous conversation or a saved prompt.
 - **Keep accounts distinct.** Choose a default Claude account per project or a different account for a tab. Colored indicators identify the account in use.
 - **Preview a change.** Open the browser with **⌘B**. Select an element to send its context to Claude, or take back control of the page.
+- **Try it on a phone.** Open an iOS simulator or Android emulator in the side panel with **+**. **Çalıştır** runs the project's own command, and Claude can tap, type and take screenshots on the device. iOS needs Xcode; Android needs Android Studio with a virtual device.
 - **Pick up where you left off.** Reopen project tabs and resume Claude conversations. Shell tabs start new processes. Optional saved output is read-only.
 
 ## On your iPhone

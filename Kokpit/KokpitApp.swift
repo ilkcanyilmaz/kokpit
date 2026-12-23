@@ -8,6 +8,10 @@ struct KokpitApp: App {
     @State private var services = AppServices()
     private var store: WorkspaceStore { services.store }
 
+    private var sideContext: SideContext {
+        SideContext(store: store, browsers: services.browsers, turns: services.turns, devices: services.devices)
+    }
+
     private var colorScheme: ColorScheme? {
         switch store.preferences.appearance {
         case .system: nil
@@ -25,7 +29,7 @@ struct KokpitApp: App {
 
     var body: some Scene {
         Window("Kokpit", id: "main") {
-            ContentView(store: store, browsers: services.browsers, usage: services.usage, turns: services.turns, sleep: services.sleep)
+            ContentView(store: store, browsers: services.browsers, usage: services.usage, turns: services.turns, sleep: services.sleep, devices: services.devices)
                 .environment(\.locale, Locale(identifier: "tr"))
                 .frame(minWidth: 760, minHeight: 440)
                 .modifier(HelpLauncher())
@@ -58,20 +62,35 @@ struct KokpitApp: App {
                     .keyboardShortcut("g", modifiers: [.command, .shift])
             }
             CommandGroup(after: .toolbar) {
-                Button("Tarayıcı") { store.togglePanel(.browser) }
-                    .keyboardShortcut("b")
-                    .disabled(store.selectedProject == nil)
-                Button("Değişiklikler") { store.togglePanel(.changes) }
-                    .keyboardShortcut("d")
-                Button("Tasarım") { store.togglePanel(.design) }
-                    .keyboardShortcut("e", modifiers: [.command, .shift])
-                    .disabled(store.selectedProject == nil)
-                Button("Git Geçmişi") { store.toggleHistory() }
-                    .keyboardShortcut("y")
-                    .disabled(store.selectedProject == nil)
-                Button("Sekmeleri Yan Yana Göster") { store.toggleSplit() }
-                    .keyboardShortcut("\\")
-                    .disabled((store.selectedProject?.sessions.count ?? 0) < 2)
+                Group {
+                    Button("Tarayıcı") { store.toggleSideTab(.browser) }
+                        .keyboardShortcut("b")
+                    Button("Değişiklikler") { store.toggleSideTab(.changes) }
+                        .keyboardShortcut("d")
+                    Button("iOS Simülatörü") { store.toggleSideTab(.device(.ios)) }
+                        .keyboardShortcut("i", modifiers: [.command, .shift])
+                    Button("Android Emülatörü") { store.toggleSideTab(.device(.android)) }
+                        .keyboardShortcut("a", modifiers: [.command, .shift])
+                    Button("Tasarım") { store.toggleSideTab(.design) }
+                        .keyboardShortcut("e", modifiers: [.command, .shift])
+                    Button("Oturumu Yan Panele Al ya da Geri Getir") { store.toggleSideSession() }
+                        .keyboardShortcut("\\")
+                    Divider()
+                    let side = store.selectedProject.map { store.side(of: $0) }
+                    Button(side?.isShrunk == true ? "Yan Paneli Aç" : "Yan Paneli Küçült") { store.toggleSide() }
+                        .keyboardShortcut("b", modifiers: [.command, .option])
+                    Button(store.selectedProject.map { store.isSideExpanded($0) } == true ? "Oturumu Göster" : "Yan Paneli Genişlet") { store.toggleSideExpanded() }
+                        .keyboardShortcut(.return, modifiers: [.command, .shift])
+                    Button("Yan Sekmeyi Yeni Pencereye Taşı") {
+                        guard let project = store.selectedProject, let chip = sideContext.chips(of: project).first(where: { sideContext.isActive($0, in: project) }) else { return }
+                        sideContext.detach(chip, in: project)
+                    }
+                    .keyboardShortcut("o", modifiers: [.command, .option])
+                    Divider()
+                    Button("Git Alanı") { store.toggleHistory() }
+                        .keyboardShortcut("y")
+                }
+                .disabled(store.selectedProject == nil)
                 Divider()
                 Button("Yazıyı Büyüt") { store.preferences.fontSize += 1 }
                     .keyboardShortcut("+")
@@ -111,6 +130,21 @@ struct KokpitApp: App {
             }
         }
 
+        // Yan panelden ayrılan sekmeler. Uygulama kapanınca hepsi panele döner; bu yüzden pencereler geri yüklenmez.
+        WindowGroup("Yan sekme", id: "side", for: WorkspaceStore.SideWindow.self) { $window in
+            if let window {
+                SideWindowView(context: sideContext, window: window)
+                    .environment(\.locale, Locale(identifier: "tr"))
+                    .frame(minWidth: 360, minHeight: 320)
+                    .tint(Surface.accent)
+                    .preferredColorScheme(colorScheme)
+            }
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 640, height: 780)
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
+
         Window("Kokpit Yardımı", id: "help") {
             HelpView()
                 .environment(\.locale, Locale(identifier: "tr"))
@@ -122,6 +156,7 @@ struct KokpitApp: App {
         Settings {
             TabView(selection: $settingsTab) {
                 Tab("Genel", image: "kp-settings", value: SettingsTab.general.rawValue) { GeneralSettingsView(store: store, updater: services.updater) }
+                Tab("Yan panel", systemImage: "sidebar.right", value: SettingsTab.side.rawValue) { SidePanelSettingsView(store: store) }
                 Tab("Hesaplar", image: "kp-accounts", value: SettingsTab.accounts.rawValue) { AccountsSettingsView(store: store) }
                 Tab("İstemler", image: "kp-prompts", value: SettingsTab.prompts.rawValue) { PromptsSettingsView(store: store) }
                 Tab("Tarayıcı", image: "kp-browser", value: SettingsTab.browser.rawValue) { BrowserSettingsView(store: store) }

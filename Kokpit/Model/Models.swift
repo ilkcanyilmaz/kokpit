@@ -94,13 +94,18 @@ struct Project: Identifiable, Codable, Hashable, Sendable {
     var selectedSessionID: Session.ID?
     /// Bu projede yeni sekmelerin açılacağı hesap. `nil`: varsayılan hesap.
     var accountID: Account.ID?
+    /// Yan panelin sekmeleri ve durumu. `nil`: proje bu panelle henüz açılmadı.
+    var side: SidePanelState?
+    /// Eski sürümün tek yan paneli; ilk açılışta `side`a taşınır.
     var sidePanel: SidePanel?
     /// Tarayıcıda seçili sekmenin adresi.
     var browserURL: String?
     /// Tarayıcıda açık bütün sekmelerin adresleri, sırasıyla.
     var browserTabURLs: [String]?
-    /// Etkin sekmenin yanında gösterilen ikinci sekme.
+    /// Eski sürümün yan yana gösterdiği sekme; ilk açılışta `side`a taşınır.
     var splitSessionID: Session.ID?
+    /// Çalıştır düğmesinin elle yazılan komutları (`DevicePlatform.rawValue` → komut). `nil`: projede bulunan komut kullanılır.
+    var runCommands: [String: String]?
     /// Altta Git geçmişi paneli açık mı.
     var showsHistory: Bool?
     /// Kenar çubuğunda sekmeleri gizli mi. `nil`: açık.
@@ -193,10 +198,146 @@ enum ClaudeOption {
     }
 }
 
+/// Eski çalışma alanı dosyalarındaki yan panel.
 enum SidePanel: String, Codable, Sendable {
     case browser
     case changes
     case design
+
+    var tab: SideTab {
+        switch self {
+        case .browser: .browser
+        case .changes: .changes
+        case .design: .design
+        }
+    }
+}
+
+enum DevicePlatform: String, Codable, CaseIterable, Sendable {
+    case ios, android
+
+    var label: String { self == .ios ? "iOS simülatörü" : "Android emülatörü" }
+}
+
+/// Yan panelin bir sekmesi. Tarayıcı tek sekme olarak saklanır; açık sayfalarının her biri şeritte ayrı görünür.
+enum SideTab: Hashable, Sendable {
+    case changes, browser, device(DevicePlatform), design
+    /// Yana alınmış terminal ya da Claude oturumu.
+    case session(Session.ID)
+
+    var rawValue: String {
+        switch self {
+        case .changes: "changes"
+        case .browser: "browser"
+        case .device(let platform): platform.rawValue
+        case .design: "design"
+        case .session(let id): "session:\(id.uuidString)"
+        }
+    }
+
+    init?(rawValue: String) {
+        switch rawValue {
+        case "changes": self = .changes
+        case "browser": self = .browser
+        case "design": self = .design
+        default:
+            if let platform = DevicePlatform(rawValue: rawValue) {
+                self = .device(platform)
+            } else if rawValue.hasPrefix("session:"), let id = UUID(uuidString: String(rawValue.dropFirst(8))) {
+                self = .session(id)
+            } else {
+                return nil
+            }
+        }
+    }
+
+    /// Seçim ekranında ve + menüsünde önerilenler, sırasıyla. Terminal burada yer almaz: her seçişte yenisi açılır.
+    static let choices: [SideTab] = [.changes, .browser, .device(.ios), .device(.android), .design]
+
+    var title: String {
+        switch self {
+        case .changes: "Değişiklikler"
+        case .browser: "Tarayıcı"
+        case .device(let platform): platform.label
+        case .design: "Tasarım"
+        case .session: "Terminal"
+        }
+    }
+
+    var sessionID: Session.ID? { if case .session(let id) = self { id } else { nil } }
+}
+
+extension SideTab: Codable {
+    init(from decoder: any Decoder) throws {
+        let text = try decoder.singleValueContainer().decode(String.self)
+        guard let tab = SideTab(rawValue: text) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Bilinmeyen yan sekme: \(text)"))
+        }
+        self = tab
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+}
+
+/// Bir projenin yan paneli: açık sekmeler, seçili olan ve panelin küçültülmüş olup olmadığı.
+struct SidePanelState: Codable, Hashable, Sendable {
+    var tabs: [SideTab] = []
+    var active: SideTab?
+    var isShrunk = false
+
+    init(tabs: [SideTab] = [], active: SideTab? = nil, isShrunk: Bool = false) {
+        self.tabs = tabs
+        self.active = active
+        self.isShrunk = isShrunk
+    }
+
+    private enum CodingKeys: String, CodingKey { case tabs, active, isShrunk }
+
+    /// Daha yeni bir sürümün yazdığı bilinmeyen sekme bütün çalışma alanını okunamaz yapmasın diye atlanır.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        tabs = (try container.decodeIfPresent([String].self, forKey: .tabs) ?? []).compactMap(SideTab.init)
+        active = try container.decodeIfPresent(String.self, forKey: .active).flatMap(SideTab.init)
+        isShrunk = try container.decodeIfPresent(Bool.self, forKey: .isShrunk) ?? false
+    }
+
+    /// Sekmeyi (yoksa sona ekleyerek) seçer ve paneli açar.
+    mutating func open(_ tab: SideTab) {
+        if !tabs.contains(tab) { tabs.append(tab) }
+        active = tab
+        isShrunk = false
+    }
+
+    /// Sekmeyi çıkarır; seçiliyse yanındaki seçilir.
+    mutating func remove(_ tab: SideTab) {
+        guard let index = tabs.firstIndex(of: tab) else { return }
+        tabs.remove(at: index)
+        if active == tab { active = tabs.isEmpty ? nil : tabs[min(index, tabs.count - 1)] }
+    }
+}
+
+/// Proje açılınca yan panelin hali.
+enum SidePanelStart: String, Codable, CaseIterable, Sendable {
+    case remember, open, shrunk
+
+    var label: String {
+        switch self {
+        case .remember: "Bıraktığım gibi"
+        case .open: "Hep açık"
+        case .shrunk: "Hep küçültülmüş"
+        }
+    }
+
+    var help: String {
+        switch self {
+        case .remember: "Yeni projede açık gelir, sonra projedeki son hâlini hatırlar."
+        case .open: "Her projede terminalin yanında açık gelir."
+        case .shrunk: "Sağda yalnızca sekme simgeleri görünür."
+        }
+    }
 }
 
 struct Preferences: Codable, Equatable, Sendable {
@@ -243,6 +384,10 @@ struct Preferences: Codable, Equatable, Sendable {
     /// Terminaller ekran kartıyla (Metal) çizilsin mi. Claude çalışırken ekran sürekli yenilenir; işlemciyle çizim bunu
     /// pahalı yapar. Varsayılan kapalı: çizim farklı bir yoldan yapılır ve yazı görünümü az da olsa değişebilir.
     var metalRenderer = false
+    /// Proje açılınca yan panelin hali.
+    var sidePanelStart = SidePanelStart.remember
+    /// Yeni projede yan panelde ilk gelen sekme. `nil`: seçim ekranı.
+    var firstSideTab: SideTab?
 }
 
 extension Preferences {
@@ -272,7 +417,9 @@ extension Preferences {
             promptSuggestions: try container.decodeIfPresent(Bool.self, forKey: .promptSuggestions) ?? defaults.promptSuggestions,
             claudeRunsPageScripts: try container.decodeIfPresent(Bool.self, forKey: .claudeRunsPageScripts) ?? defaults.claudeRunsPageScripts,
             relaunchShortcut: try container.decodeIfPresent(Bool.self, forKey: .relaunchShortcut) ?? defaults.relaunchShortcut,
-            metalRenderer: try container.decodeIfPresent(Bool.self, forKey: .metalRenderer) ?? defaults.metalRenderer
+            metalRenderer: try container.decodeIfPresent(Bool.self, forKey: .metalRenderer) ?? defaults.metalRenderer,
+            sidePanelStart: (try? container.decodeIfPresent(SidePanelStart.self, forKey: .sidePanelStart)) ?? defaults.sidePanelStart,
+            firstSideTab: (try? container.decodeIfPresent(SideTab.self, forKey: .firstSideTab)) ?? nil
         )
     }
 }

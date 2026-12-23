@@ -74,7 +74,7 @@ struct TerminalPane: NSViewRepresentable {
         Coordinator(onTitle: onTitle, onExit: onExit)
     }
 
-    func makeNSView(context: Context) -> KokpitTerminalView {
+    func makeNSView(context: Context) -> TerminalHost {
         let view = KokpitTerminalView(frame: .zero)
         view.processDelegate = context.coordinator
         view.font = .monospacedSystemFont(ofSize: fontSize, weight: .regular)
@@ -121,7 +121,7 @@ struct TerminalPane: NSViewRepresentable {
                 view?.send(txt: command.replacingOccurrences(of: "\n", with: " ") + "\r")
             }
         }
-        return view
+        return TerminalHost(view)
     }
 
     private func applyTheme(to view: KokpitTerminalView, dark: Bool, coordinator: Coordinator) {
@@ -131,7 +131,8 @@ struct TerminalPane: NSViewRepresentable {
         coordinator.isDark = dark
     }
 
-    func updateNSView(_ view: KokpitTerminalView, context: Context) {
+    func updateNSView(_ host: TerminalHost, context: Context) {
+        let view = host.terminal
         let coordinator = context.coordinator
         coordinator.onTitle = onTitle
         coordinator.onExit = onExit
@@ -176,7 +177,8 @@ struct TerminalPane: NSViewRepresentable {
         }
     }
 
-    static func dismantleNSView(_ view: KokpitTerminalView, coordinator: Coordinator) {
+    static func dismantleNSView(_ host: TerminalHost, coordinator: Coordinator) {
+        let view = host.terminal
         if let id = views.first(where: { $0.value === view })?.key {
             views[id] = nil
             sizes[id] = nil
@@ -221,11 +223,75 @@ struct TerminalPane: NSViewRepresentable {
     }
 }
 
+/// Terminalin SwiftUI ağacındaki yuvası. Süreç yuvaya bağlıdır; terminal görünümünün kendisi, oturum ayrı pencereye
+/// alınınca oradaki `TerminalGuest`e geçer ve pencere kapanınca geri döner. Böylece taşınırken süreç sonlanmaz.
+final class TerminalHost: NSView {
+    let terminal: KokpitTerminalView
+
+    init(_ terminal: KokpitTerminalView) {
+        self.terminal = terminal
+        super.init(frame: .zero)
+        terminal.home = self
+        adopt()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func adopt() {
+        terminal.frame = bounds
+        terminal.autoresizingMask = [.width, .height]
+        addSubview(terminal)
+    }
+
+    override func layout() {
+        super.layout()
+        if terminal.superview === self { terminal.frame = bounds }
+    }
+}
+
+/// Ayrı pencerede bir oturumun terminalini gösterir; terminalin yuvası ana pencerede kalır.
+struct TerminalGuest: NSViewRepresentable {
+    let sessionID: Session.ID
+
+    final class Container: NSView {
+        weak var terminal: KokpitTerminalView?
+
+        override func layout() {
+            super.layout()
+            if let terminal, terminal.superview === self { terminal.frame = bounds }
+        }
+
+        func take(_ view: KokpitTerminalView?) {
+            guard let view, view.superview !== self else { return }
+            terminal = view
+            view.frame = bounds
+            addSubview(view)
+            DispatchQueue.main.async { [weak view] in view?.window?.makeFirstResponder(view) }
+        }
+    }
+
+    func makeNSView(context: Context) -> Container {
+        let container = Container()
+        container.take(TerminalPane.views[sessionID])
+        return container
+    }
+
+    func updateNSView(_ container: Container, context: Context) { container.take(TerminalPane.views[sessionID]) }
+
+    static func dismantleNSView(_ container: Container, coordinator: ()) {
+        guard let terminal = container.terminal, terminal.superview === container else { return }
+        terminal.home?.adopt()
+    }
+}
+
 /// Yerel adresleri (localhost) dahili tarayıcıya yönlendiren terminal görünümü; diğer bağlantılar kütüphanenin
 /// kendi denetiminden geçip sistemde açılır.
 final class KokpitTerminalView: LocalProcessTerminalView {
     var onLocalLink: ((URL) -> Void)?
     var onFileLink: ((FileLink) -> Void)?
+    /// Ana penceredeki yuvası.
+    weak var home: TerminalHost?
     /// Göreli dosya yollarının çözüleceği klasör.
     var directory = ""
 

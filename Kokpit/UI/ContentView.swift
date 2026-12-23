@@ -7,16 +7,21 @@ struct ContentView: View {
     let usage: UsageMonitor
     let turns: TurnLog
     let sleep: SleepLock
+    let devices: DeviceHub
+    @State private var columns = NavigationSplitViewVisibility.automatic
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             SidebarView(store: store, usage: usage)
                 .navigationSplitViewColumnWidth(min: 216, ideal: 254, max: 360)
         } detail: {
             ZStack {
                 // Proje görünümü Genel bakış açıkken de ağaçta kalır; yoksa terminallerin süreçleri sonlanırdı.
                 if let project = store.selectedProject {
-                    ProjectView(store: store, browsers: browsers, usage: usage, turns: turns, project: project)
+                    ProjectView(context: SideContext(store: store, browsers: browsers, turns: turns, devices: devices), usage: usage, sleep: sleep, project: project,
+                                isSidebarHidden: columns == .detailOnly)
                         .opacity(store.showsOverview ? 0 : 1)
                         .allowsHitTesting(!store.showsOverview)
                         .accessibilityHidden(store.showsOverview)
@@ -30,9 +35,11 @@ struct ContentView: View {
             }
             .navigationTitle(store.showsOverview ? "Genel bakış" : store.selectedProject?.name ?? "Kokpit")
             .navigationSubtitle(store.showsOverview ? "" : store.selectedProject?.path.abbreviatingHome ?? "")
-            // Uyku kilidi projeden bağımsızdır; Genel bakışta ve proje seçili değilken de görünür.
+            // Projede uyku kilidi oturum başlığında durur; Genel bakışta ve proje seçili değilken araç çubuğunda.
             .toolbar {
-                ToolbarItem(placement: .primaryAction) { SleepLockButton(lock: sleep) }
+                if store.showsOverview || store.selectedProject == nil {
+                    ToolbarItem(placement: .primaryAction) { SleepLockButton(lock: sleep) }
+                }
             }
         }
         .overlay {
@@ -54,6 +61,10 @@ struct ContentView: View {
             }
         }
         .onChange(of: store.projects.map(\.id)) { _, ids in browsers.prune(keeping: ids) }
+        .onChange(of: store.sideWindows) { old, new in
+            for window in new where !old.contains(window) { openWindow(id: "side", value: window) }
+            for window in old where !new.contains(window) { dismissWindow(id: "side", value: window) }
+        }
         .fileImporter(isPresented: $store.isPickingProject, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { store.addProject(at: url) }
         }
@@ -195,16 +206,15 @@ private struct WorktreeSheet: View {
 }
 
 private struct ProjectView: View {
-    let store: WorkspaceStore
-    let browsers: BrowserHub
+    let context: SideContext
     let usage: UsageMonitor
-    let turns: TurnLog
+    let sleep: SleepLock
     let project: Project
-    @AppStorage("sidePanelWidth") private var panelWidth = 520.0
-    /// Panel genişletilmeden önceki genişlik.
-    @AppStorage("sidePanelNarrowWidth") private var narrowPanelWidth = 520.0
-    private static let expandedPanelWidth = 10_000.0
+    let isSidebarHidden: Bool
+    @AppStorage("sidePanelShare") private var sideShare = 0.5
     @State private var availableHeight: CGFloat = 720
+    /// Başlık, sekme çubuğu ve uyarıların toplam yüksekliği; ana terminal bunun altında başlar.
+    @State private var topHeight: CGFloat = 95
     @AppStorage("historyHeight") private var historyHeight = 300.0
     /// Kapatılan geçiş önerileri (sekme ve neden başına); uygulama yeniden açılınca öneri yine görünür.
     @State private var dismissedAdvice: Set<String> = []
@@ -213,16 +223,8 @@ private struct ProjectView: View {
     @State private var accountChange: Account.ID?
     @State private var skipsRestartWarning = false
 
-    private var isPanelExpanded: Bool { panelWidth >= Self.expandedPanelWidth }
-
-    private func togglePanelWidth() {
-        if isPanelExpanded {
-            panelWidth = narrowPanelWidth
-        } else {
-            narrowPanelWidth = panelWidth
-            panelWidth = Self.expandedPanelWidth
-        }
-    }
+    private var store: WorkspaceStore { context.store }
+    private var browsers: BrowserHub { context.browsers }
 
     /// Projenin hesabını değiştirir. Başka hesapla açık Claude sekmesi varsa onları da geçirir; önce (kapatılmadıysa) sorar.
     /// - `always`: kullanıcı açık sekmeleri geçirmeyi menüden kendisi istedi; ayar kapalı olsa da geçirilir.
@@ -260,91 +262,57 @@ private struct ProjectView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TabBar(store: store, project: project)
-            if let session = store.activeSession, case .waiting(let message) = store.status(of: session.id) {
-                HStack(spacing: 8) {
-                    StatusIcon(status: .waiting(message))
-                    Text(message.map { "Bu oturum yanıtını bekliyor: \($0)" } ?? "Bu oturum yanıtını bekliyor.")
-                        .lineLimit(2)
-                    Spacer(minLength: 0)
-                }
-                .font(.callout)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(Surface.waiting.opacity(0.12), in: .rect(cornerRadius: 8))
-                .padding(.top, 6)
-                .padding(.horizontal, 10)
-                .padding(.bottom, 6)
-            }
-            if let session = store.activeSession, let target = store.pendingSwitches[session.id] {
-                PendingSwitchBanner(store: store, session: session, target: store.account(target))
-            }
-            if let advice {
-                SwitchBanner(store: store, session: advice.session, suggestion: advice.suggestion, now: usage.refreshedAt,
-                             resumeDue: AutoResume.due(for: advice.session, store: store, usage: usage)) {
-                    // Geçildi: eski sekmede öneri bir daha çıkmaz.
-                    dismissedAdvice.formUnion(["\(advice.session.id)|hit", "\(advice.session.id)|near"])
-                } onDismiss: {
-                    dismissedAdvice.insert(Self.adviceKey(advice.session, advice.suggestion.reason))
-                }
-            }
             GeometryReader { geometry in
-                HStack(spacing: 0) {
-                    terminals
-                    if let panel = project.sidePanel {
-                        ResizeHandle(width: $panelWidth)
-                        Group {
-                            switch panel {
-                            case .browser:
-                                BrowserPane(store: store, tabs: browsers.tabs(for: project, account: store.account(for: project)) { urls, selected in
-                                    store.setBrowserTabs(urls, selected: selected, for: project.id)
-                                }, isExpanded: isPanelExpanded, onExpand: togglePanelWidth) {
-                                    store.togglePanel(.browser)
-                                }
-                            case .changes:
-                                ChangesTab(store: store, turns: turns, project: project, session: store.activeSession,
-                                           isExpanded: isPanelExpanded, onExpand: togglePanelWidth)
-                            case .design:
-                                DesignPane(store: store, directory: store.activeSession.map { store.directory(of: $0, in: project) } ?? project.path)
-                            }
-                        }
-                        .id(project.id)
-                        .frame(width: min(max(panelWidth, 320), max(geometry.size.width - 280, 320)))
-                        // Yan panel, terminal zemininin üstünde duran yuvarlak köşeli bir içerik kartıdır.
-                        .clipShape(RoundedRectangle(cornerRadius: Surface.panelRadius, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: Surface.panelRadius, style: .continuous).strokeBorder(.separator))
-                        .padding(.trailing, 10)
-                        .padding(.bottom, 6)
+                let total = geometry.size.width, height = geometry.size.height
+                let isShrunk = store.side(of: project).isShrunk, isExpanded = store.isSideExpanded(project)
+                let sideWidth = SideLayout.sideWidth(total: total, share: sideShare, isShrunk: isShrunk, isExpanded: isExpanded)
+                // Panel genişleyince ana terminal eski boyutunda kalır; her açılıp kapanışta satırları yeniden dizilmesin.
+                let mainWidth = isExpanded ? total - SideLayout.open(total: total, share: sideShare) : total - sideWidth
+                ZStack(alignment: .topLeading) {
+                    VStack(spacing: 0) {
+                        header
+                        Divider()
+                        TabBar(store: store, project: project)
+                        banners
+                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topHeight = $0 }
+                    .frame(width: mainWidth)
+                    .opacity(isExpanded ? 0 : 1)
+                    .allowsHitTesting(!isExpanded)
+                    .accessibilityHidden(isExpanded)
+                    if store.activeSession == nil, !isExpanded {
+                        LaunchView(store: store, project: project)
+                            .frame(width: mainWidth, height: max(height - topHeight, 0))
+                            .offset(y: topHeight)
+                    }
+                    SidePanelView(context: context, project: project, leadingInset: headerInset)
+                        // Alan içeriğe yetmezse alttan kırpılır; başlık hep görünür.
+                        .frame(width: sideWidth, height: height, alignment: .top)
+                        .clipped()
+                        .offset(x: total - sideWidth)
+                    terminals(main: CGRect(x: 0, y: topHeight, width: mainWidth, height: max(height - topHeight, 0)),
+                              side: CGRect(x: total - sideWidth, y: SideLayout.headerHeight + 1, width: sideWidth,
+                                           height: max(height - SideLayout.headerHeight - 1 - (isExpanded && store.activeSession?.kind == .claude ? 51 : 0), 0)),
+                              isExpanded: isExpanded)
+                    if !isExpanded {
+                        SideHandle(share: $sideShare, total: total, isEnabled: !isShrunk)
+                            .frame(height: height)
+                            .offset(x: total - sideWidth)
                     }
                 }
             }
             if project.showsHistory == true {
                 HeightHandle(height: $historyHeight)
-                GitTab(store: store, directory: store.activeSession.map { store.directory(of: $0, in: project) } ?? project.path,
-                            isWorking: store.activeSession.map { store.status(of: $0.id) == .working } ?? false)
+                GitTab(store: store, project: project, directory: activeDirectory,
+                       isWorking: store.activeSession.map { store.status(of: $0.id) == .working } ?? false, revision: branch.revision)
                     .id(project.id)
                     .frame(height: min(max(historyHeight, 160), max(160, availableHeight * 0.62)))
-                    .clipShape(RoundedRectangle(cornerRadius: Surface.panelRadius, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: Surface.panelRadius, style: .continuous).strokeBorder(.separator))
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 6)
             }
-            let account = store.activeSession.map { store.account($0.accountID) }
-            StatusBar(
-                session: store.activeSession,
-                account: account,
-                identity: account.flatMap { usage.identities[$0.id] },
-                stats: store.activeSession.flatMap { usage.sessions[$0.id] },
-                choice: store.activeSession.flatMap { store.choices[$0.id] },
-                defaults: account.flatMap { usage.defaults[$0.id] },
-                canChange: store.activeSession.map { store.canSendCommand(to: $0.id) } ?? false,
-                setModel: { model in if let session = store.activeSession { store.setModel(model, for: session.id) } },
-                setEffort: { effort in if let session = store.activeSession { store.setEffort(effort, for: session.id) } },
-                directory: store.activeSession.map { store.directory(of: $0, in: project) } ?? project.path
-            )
+            BottomBar(store: store, usage: usage, watcher: branch, project: project, directory: activeDirectory)
         }
-        // Terminal zemini başlık çubuğunun ve kenar çubuğunun altına kadar uzanır; denetimler onun üstünde yüzer.
+        // Terminal zemini başlık çubuğunun altına kadar uzanır; başlık satırları onun yerinde çizilir.
         .background { Surface.terminal.ignoresSafeArea() }
+        .ignoresSafeArea(.container, edges: .top)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { availableHeight = $0 }
         .toolbarBackgroundVisibility(store.showsOverview ? .automatic : .hidden, for: .windowToolbar)
         // Model ve token sayıları sekme seçilince ve Claude her tur bitirdiğinde yeniden okunur.
@@ -354,7 +322,7 @@ private struct ProjectView: View {
                                        directory: store.directory(of: session, in: project),
                                        configDir: store.account(session.accountID).configDir)
         }
-        .onChange(of: store.splitSession?.id, initial: true) { _, id in
+        .onChange(of: store.sideSession?.id, initial: true) { _, id in
             if let id { store.ensureStarted(id) }
         }
         .toolbar(removing: store.showsOverview ? nil : .title)
@@ -398,97 +366,120 @@ private struct ProjectView: View {
                                              busy: moving.count { !store.canContinueElsewhere($0.id) }))
         }
         .dialogSuppressionToggle("Bir daha sorma; hep böyle yap", isSuppressed: $skipsRestartWarning)
-        .alert("Dala geçilemedi", isPresented: Binding { branch.failure != nil } set: { if !$0 { branch.failure = nil } }) {
+        .alert(branch.failure?.title ?? "", isPresented: Binding { branch.failure != nil } set: { if !$0 { branch.failure = nil } }) {
             Button("Tamam", role: .cancel) {}
         } message: {
-            Text(branch.failure ?? "")
+            Text(branch.failure?.message ?? "")
         }
-        .toolbar {
-            if !store.showsOverview {
-                // Başlık elle çizilir ki dal göstergesi adın solunda değil sağında dursun.
-                ToolbarItem(placement: .navigation) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(project.name).font(.headline).lineLimit(1)
-                        Text(project.path.abbreviatingHome).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
-                    }
-                    .frame(maxWidth: 240, alignment: .leading)
-                    .padding(.horizontal, 6)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
-                }
-                .sharedBackgroundVisibility(.hidden)
-                if let head = branch.head {
-                    ToolbarItem(placement: .navigation) {
-                        BranchIndicator(watcher: branch, head: head, directory: activeDirectory,
-                                        isWorking: store.activeSession.map { store.status(of: $0.id) == .working } ?? false) {
-                            if project.showsHistory != true { store.toggleHistory() }
-                        }
-                    }
-                }
-                ToolbarSpacer(.flexible)
-                ToolbarItemGroup(placement: .primaryAction) {
-                    SplitMenu(store: store, project: project)
-                    Toggle(isOn: Binding { project.sidePanel == .browser } set: { _ in store.togglePanel(.browser) }) {
-                        Label("Tarayıcı", image: "kp-browser")
-                    }
-                    .tip("Tarayıcı", shortcut: "⌘B", "Yan panelde yerleşik tarayıcıyı açar; Claude da sayfaları burada gezip deneyebilir.")
-                    Toggle(isOn: Binding { project.sidePanel == .changes } set: { _ in store.togglePanel(.changes) }) {
-                        Label("Değişiklikler", image: "kp-changes")
-                    }
-                    .tip("Değişiklikler", shortcut: "⌘D", "Değişen dosyaları ve farklarını gösterir; buradan commit edebilir ya da son turu geri alabilirsin.")
-                    Toggle(isOn: Binding { project.sidePanel == .design } set: { _ in store.togglePanel(.design) }) {
-                        Label("Tasarım", image: "kp-design")
-                    }
-                    .tip("Tasarım", shortcut: "⇧⌘E", "Projedeki tasarım dosyalarını önizler; Claude'dan yeni tasarım ya da değişiklik istersin.")
-                    Toggle(isOn: Binding { project.showsHistory == true } set: { _ in store.toggleHistory() }) {
-                        Label("Git geçmişi", image: "kp-history")
-                    }
-                    .tip("Git geçmişi", shortcut: "⌘Y", "Altta dalları ve commit'leri gösterir; çekme, gönderme ve birleştirme de buradadır.")
-                }
-                ToolbarSpacer(.fixed, placement: .primaryAction)
-                ToolbarItem(placement: .primaryAction) {
-                    let account = store.account(for: project)
-                    Menu {
-                        Picker("Projenin hesabı", selection: Binding { account.id } set: { chooseAccount($0) }) {
-                            ForEach(store.accounts) { Text($0.name).tag($0.id) }
-                        }
-                        .pickerStyle(.inline)
-                        let behind = store.sessionsToMove(in: project.id, to: account.id).count
-                        if behind > 0 {
-                            Button("Başka hesapla açık \(behind) sekmeyi de \(account.name) hesabına geçir") { chooseAccount(account.id, always: true) }
-                        }
-                        Divider()
-                        SettingsLink { Text("Hesapları yönet…") }
-                    } label: {
-                        Label {
-                            Text(account.name)
-                        } icon: {
-                            Glyph("account", 17).foregroundStyle(account.tint.color)
-                        }
-                        .labelStyle(.titleAndIcon)
-                    }
-                    .tip("Hesap: \(account.name)", "Bu projenin kullandığı Claude hesabı. Değiştirince açık Claude sekmeleri de yeni hesapla yeniden başlayabilir.")
-                }
-                ToolbarSpacer(.fixed, placement: .primaryAction)
-                ToolbarItem(placement: .primaryAction) {
-                    Button { store.isPaletteOpen = true } label: { Label("Komut Paleti", image: "kp-search") }
-                        .tip("Komut paleti", shortcut: "⌘K", "Sekmelerde, projelerde ve geçmiş konuşmalarda arar; komut çalıştırır.")
-                }
+    }
+
+    /// Kenar çubuğu kapalıyken pencere düğmeleri ve kenar çubuğu düğmesi başlığın soluna gelir.
+    private var headerInset: CGFloat { isSidebarHidden ? 146 : 0 }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(project.name).font(.headline).lineLimit(1)
+                Text(project.path.abbreviatingHome).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+            }
+            .help(project.path)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 4)
+            SleepLockButton(lock: sleep, showsTitle: false)
+                .buttonStyle(HeaderButtonStyle())
+            accountMenu
+            Button { store.isPaletteOpen = true } label: { Glyph("search", 15).accessibilityLabel("Komut paleti") }
+                .buttonStyle(HeaderButtonStyle())
+                .tip("Komut paleti", shortcut: "⌘K", "Sekmelerde, projelerde ve geçmiş konuşmalarda arar; komut çalıştırır.")
+        }
+        .padding(.leading, 16 + headerInset)
+        .padding(.trailing, 12)
+        .frame(height: SideLayout.headerHeight)
+        .background(Surface.panel)
+    }
+
+    private var accountMenu: some View {
+        let account = store.account(for: project)
+        return Menu {
+            Picker("Projenin hesabı", selection: Binding { account.id } set: { chooseAccount($0) }) {
+                ForEach(store.accounts) { Text($0.name).tag($0.id) }
+            }
+            .pickerStyle(.inline)
+            let behind = store.sessionsToMove(in: project.id, to: account.id).count
+            if behind > 0 {
+                Button("Başka hesapla açık \(behind) sekmeyi de \(account.name) hesabına geçir") { chooseAccount(account.id, always: true) }
+            }
+            Divider()
+            SettingsLink { Text("Hesapları yönet…") }
+        } label: {
+            HStack(spacing: 6) {
+                Glyph("account", 15).foregroundStyle(account.tint.color)
+                Text(account.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: 120).fixedSize()
+            }
+        }
+        .menuStyle(.button)
+        .buttonStyle(HeaderButtonStyle())
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .tip("Hesap: \(account.name)", "Bu projenin kullandığı Claude hesabı. Değiştirince açık Claude sekmeleri de yeni hesapla yeniden başlayabilir.")
+        .accessibilityLabel("Hesap: \(account.name)")
+    }
+
+    @ViewBuilder private var banners: some View {
+        if let session = store.activeSession, case .waiting(let message) = store.status(of: session.id) {
+            HStack(spacing: 8) {
+                StatusIcon(status: .waiting(message))
+                Text(message.map { "Bu oturum yanıtını bekliyor: \($0)" } ?? "Bu oturum yanıtını bekliyor.")
+                    .lineLimit(2)
+                Spacer(minLength: 0)
+            }
+            .font(.callout)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(Surface.waiting.opacity(0.12))
+        }
+        if let session = store.activeSession, let target = store.pendingSwitches[session.id] {
+            PendingSwitchBanner(store: store, session: session, target: store.account(target))
+        }
+        if let advice {
+            SwitchBanner(store: store, session: advice.session, suggestion: advice.suggestion, now: usage.refreshedAt,
+                         resumeDue: AutoResume.due(for: advice.session, store: store, usage: usage)) {
+                // Geçildi: eski sekmede öneri bir daha çıkmaz.
+                dismissedAdvice.formUnion(["\(advice.session.id)|hit", "\(advice.session.id)|near"])
+            } onDismiss: {
+                dismissedAdvice.insert(Self.adviceKey(advice.session, advice.suggestion.reason))
             }
         }
     }
 
+    /// Localhost bağlantısını yan paneldeki tarayıcıda açar. Sayfa zaten açıksa o seçilir; değilse seçili sayfa boşsa
+    /// orada, doluysa yeni sayfada açılır.
+    private func openLocal(_ url: URL, in project: Project) {
+        let tabs = browsers.tabs(for: project, store: store)
+        if let open = tabs.tabs.first(where: { $0.currentURL == url.absoluteString }) {
+            tabs.select(open.id)
+        } else if let page = tabs.panelPage, page.currentURL == nil {
+            tabs.select(page.id)
+            page.open(url.absoluteString)
+        } else {
+            tabs.newTab(url: url.absoluteString)
+        }
+        store.openSideTab(.browser, for: project.id)
+    }
+
     /// Bütün başlatılmış terminaller tek bir listede ve hep ağaçta durur: görünmeyenler gizlenir, yan yana görünümde
     /// yalnızca konumları değişir. Bir terminali başka bir kaba taşımak sürecini sonlandırırdı.
-    private var terminals: some View {
-        GeometryReader { geometry in
-            let split = store.splitSession
-            let half = max((geometry.size.width - 1) / 2, 0)
-            let width = split == nil ? geometry.size.width : half
-            ZStack(alignment: .topLeading) {
+    private func terminals(main: CGRect, side: CGRect, isExpanded: Bool) -> some View {
+            let aside = store.sideSession
+            let focusesSide = aside != nil && (isExpanded || store.focusedSideSession == aside?.id)
+            return ZStack(alignment: .topLeading) {
                 ForEach(store.liveSessions) { live in
-                    let isActive = live.session.id == store.activeSession?.id
-                    let isSplit = live.session.id == split?.id
+                    let isMain = live.session.id == store.activeSession?.id
+                    let isSide = live.session.id == aside?.id
+                    let isDetached = store.isDetached(.session(live.session.id), in: live.project.id)
+                    let isShown = (isMain && !isExpanded || isSide) && store.view(of: live.session) == .terminal
+                    let area = isSide ? side : main
                     let directory = store.directory(of: live.session, in: live.project)
                     TerminalPane(
                         sessionID: live.session.id,
@@ -508,25 +499,12 @@ private struct ProjectView: View {
                         keepScrollback: store.preferences.keepScrollback,
                         usesMetal: store.preferences.metalRenderer,
                         promptSuggestions: store.preferences.promptSuggestions,
-                        onLocalLink: { url in
-                            store.setSidePanel(.browser, for: live.project.id)
-                            let tabs = browsers.tabs(for: live.project, account: store.account(for: live.project)) {
-                                store.setBrowserTabs($0, selected: $1, for: live.project.id)
-                            }
-                            // Sayfa zaten bir sekmede açıksa o seçilir; değilse seçili sekme boşsa orada, doluysa yeni sekmede açılır.
-                            if let open = tabs.tabs.first(where: { $0.currentURL == url.absoluteString }) {
-                                tabs.select(open.id)
-                            } else if tabs.selected.currentURL == nil {
-                                tabs.selected.open(url.absoluteString)
-                            } else {
-                                tabs.newTab(url: url.absoluteString)
-                            }
-                        },
+                        onLocalLink: { openLocal($0, in: live.project) },
                         initialPrompt: store.initialPrompts[live.session.id],
                         onFileLink: { $0.open(with: store.preferences.editor) },
                         // Palet ya da Genel bakış açıkken terminal klavye odağını almaz; kapanınca geri alır.
-                        isActive: isActive && !store.isPaletteOpen && !store.showsOverview && store.view(of: live.session) == .terminal,
-                        isVisible: (isActive || isSplit) && store.view(of: live.session) == .terminal,
+                        isActive: isShown && isSide == focusesSide && !store.isPaletteOpen && !store.showsOverview,
+                        isVisible: isShown || isDetached,
                         focusToken: store.focusToken,
                         pendingInput: store.inputRequests[live.session.id],
                         onInputConsumed: { store.consumeInput(for: live.session.id, $0.id) },
@@ -537,114 +515,79 @@ private struct ProjectView: View {
                     .modifier(RemoteFitFrame(fit: store.appliedRemoteFit(for: live.session.id), isWatched: store.remoteFits[live.session.id] != nil,
                                              setIgnored: { store.setRemoteFitIgnored($0, for: live.session.id) },
                                              cell: TerminalPane.cellSize(of: live.session.id),
-                                             limit: CGSize(width: width - 24, height: geometry.size.height - 12)))
+                                             limit: CGSize(width: area.width - 24, height: area.height - 12)))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .frame(width: width, height: geometry.size.height, alignment: .topLeading)
-                    .offset(x: isSplit ? half + 1 : 0)
+                    .frame(width: area.width, height: area.height, alignment: .topLeading)
+                    .background(isShown && isSide ? Surface.terminal : .clear)
+                    .offset(x: area.minX, y: area.minY)
                     // Konuşma görünümünde terminal gizlenir ama ağaçta kalır: kaldırılsaydı sekmedeki süreç sonlanırdı.
-                    .opacity((isActive || isSplit) && store.view(of: live.session) == .terminal ? 1 : 0)
-                    .allowsHitTesting((isActive || isSplit) && store.view(of: live.session) == .terminal)
-                    .accessibilityHidden(!((isActive || isSplit) && store.view(of: live.session) == .terminal))
+                    .opacity(isShown ? 1 : 0)
+                    .allowsHitTesting(isShown)
+                    .accessibilityHidden(!isShown)
                 }
-                ForEach(store.liveSessions.filter { ($0.session.id == store.activeSession?.id || $0.session.id == split?.id) && store.view(of: $0.session) == .chat }) { live in
-                    ConversationPane(store: store, session: live.session, isFocused: live.session.id == store.activeSession?.id)
-                        .frame(width: width, height: geometry.size.height)
-                        .offset(x: split != nil && live.session.id != store.activeSession?.id ? half + 1 : 0)
-                }
-                if split != nil {
-                    Rectangle().fill(.separator).frame(width: 1, height: geometry.size.height).offset(x: half)
-                }
-                if let session = store.activeSession, let exit = store.exits[session.id] {
-                    ExitOverlay(exit: exit, restart: { store.restart(session.id) }, close: { store.closeSession(session.id) })
-                        .frame(width: width, height: geometry.size.height)
-                }
-                if project.sessions.isEmpty {
-                    LaunchView(store: store, project: project)
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                }
+                if let session = store.activeSession, !isExpanded { overlay(of: session, in: main, isFocused: !focusesSide) }
+                if let aside { overlay(of: aside, in: side, isFocused: focusesSide) }
             }
+    }
+
+    /// Oturumun konuşma görünümü ve bittiğinde çıkan bildirimi.
+    @ViewBuilder private func overlay(of session: Session, in area: CGRect, isFocused: Bool) -> some View {
+        if store.view(of: session) == .chat {
+            ConversationPane(store: store, session: session, isFocused: isFocused)
+                .id(session.id)
+                .frame(width: area.width, height: area.height)
+                .offset(x: area.minX, y: area.minY)
         }
-        .frame(minWidth: 200)
+        if let exit = store.exits[session.id] {
+            ExitOverlay(exit: exit, restart: { store.restart(session.id) }, close: { store.closeSession(session.id) })
+                .frame(width: area.width, height: area.height)
+                .offset(x: area.minX, y: area.minY)
+        }
     }
 }
 
-/// Yan panelin genişliğini sürükleyerek değiştirir.
-/// Yan yana görünüm düğmesi. Tıklayınca açar ya da kapatır; basılı tutunca yana hangi sekmenin geleceği seçilir.
-struct SplitMenu: View {
-    let store: WorkspaceStore
-    let project: Project
-
-    /// Menü satırı: sekmenin adı ve boşta değilse durumu.
-    static func title(_ name: String, status: SessionStatus) -> String {
-        switch status {
-        case .idle: name
-        case .working: "\(name) · çalışıyor"
-        case .waiting: "\(name) · yanıt bekliyor"
-        case .done: "\(name) · bitti"
-        }
-    }
-
-    static func help(sessionCount: Int, isSplit: Bool) -> String {
-        if sessionCount < 2 { return "Yan yana göstermek için ikinci bir sekme aç (+)" }
-        return isSplit ? "Yan yana görünümü kapatır. Yandaki sekmeyi değiştirmek için basılı tut." : "İki sekmeyi aynı anda gösterir. Hangi sekmenin yana geleceğini seçmek için basılı tut."
-    }
-
-    var body: some View {
-        let split = store.splitSession
-        Menu {
-            Section("Yanda gösterilecek sekme") {
-                ForEach(project.sessions.filter { $0.id != project.selectedSessionID }) { session in
-                    Toggle(Self.title(store.title(for: session), status: store.status(of: session.id)),
-                           isOn: Binding { split?.id == session.id } set: { isOn in
-                               if isOn { store.showInSplit(session.id) } else { store.toggleSplit() }
-                           })
-                }
-            }
-            if let split {
-                Divider()
-                Button("Sekmelerin yerini değiştir", systemImage: "arrow.left.arrow.right") { store.selectSession(split.id, in: project.id) }
-                Button("Yan yana görünümü kapat", systemImage: "rectangle") { store.toggleSplit() }
-            }
-        } label: {
-            Label("Yan yana", image: "kp-split")
-                .foregroundStyle(split == nil ? Color.primary : Surface.accent)
-        } primaryAction: {
-            store.toggleSplit()
-        }
-        .menuIndicator(.hidden)
-        .disabled(project.sessions.count < 2)
-        .tip("Yan yana", shortcut: "⌘\\", Self.help(sessionCount: project.sessions.count, isSplit: split != nil))
-        .accessibilityValue(split == nil ? "kapalı" : "açık")
+/// Oturum başlığındaki düğmeler: araç çubuğu düğmeleri gibi, yuvarlak zeminli.
+private struct HeaderButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(.medium))
+            .padding(.horizontal, 9)
+            .frame(minWidth: 30, minHeight: 30)
+            .background(Surface.raised.opacity(configuration.isPressed ? 0.6 : 1), in: .capsule)
+            .contentShape(.capsule)
     }
 }
 
-private struct ResizeHandle: View {
-    @Binding var width: Double
+/// Ana alan ile yan panel arasındaki çizgi; sürükleyince panelin payı değişir, çift tıklayınca yarıya döner.
+private struct SideHandle: View {
+    @Binding var share: Double
+    let total: CGFloat
+    let isEnabled: Bool
     @State private var start: Double?
-    @State private var isHovering = false
 
     var body: some View {
-        Color.clear
-            .frame(width: 10)
+        Rectangle().fill(.separator).frame(width: 1)
             .overlay {
-                Capsule().fill(.tertiary).frame(width: 3, height: 36).opacity(isHovering ? 1 : 0)
-                Color.clear
-                    .frame(width: 10)
-                    .contentShape(Rectangle())
-                    .gesture(
-                        DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                            .onChanged { value in
-                                let base = start ?? width
-                                start = base
-                                width = min(max(base - value.translation.width, 320), 1200)
-                            }
-                            .onEnded { _ in start = nil }
-                    )
-                    .onHover { isInside in
-                        isHovering = isInside
-                        if isInside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
-                    }
+                if isEnabled {
+                    Color.clear
+                        .frame(width: 9)
+                        .contentShape(Rectangle())
+                        .gesture(
+                            DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                                .onChanged { value in
+                                    let base = start ?? SideLayout.open(total: total, share: share)
+                                    start = base
+                                    guard total > 0 else { return }
+                                    share = SideLayout.open(total: total, share: (base - value.translation.width) / total) / total
+                                }
+                                .onEnded { _ in start = nil }
+                        )
+                        .onTapGesture(count: 2) { share = 0.5 }
+                        .onHover { isInside in
+                            if isInside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
+                        }
+                }
             }
             .accessibilityHidden(true)
     }
@@ -658,9 +601,12 @@ private struct TabBar: View {
     @State private var recent: [RecentConversation] = []
     @State private var refreshTick = 0
 
+    /// Yan panele alınan oturumlar kendi sekmesinde, yandadır.
+    private var sessions: [Session] { store.mainSessions(of: project) }
+
     var body: some View {
         HStack(spacing: 8) {
-            if !project.sessions.isEmpty {
+            if !sessions.isEmpty {
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) { tabs }
                         .onChange(of: project.selectedSessionID, initial: true) { _, id in
@@ -704,7 +650,7 @@ private struct TabBar: View {
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 refreshTick += 1
             }
-            if project.sessions.isEmpty { Spacer(minLength: 0) }
+            if sessions.isEmpty { Spacer(minLength: 0) }
             if let session = store.activeSession, session.kind == .claude {
                 Picker("Görünüm", selection: Binding { store.view(of: session) } set: { store.setView($0, for: session.id) }) {
                     ForEach(SessionViewMode.allCases, id: \.self) { Text($0.label).tag($0) }
@@ -752,7 +698,7 @@ private struct TabBar: View {
 
     private var tabs: some View {
         HStack(spacing: 2) {
-            ForEach(project.sessions) { tab($0).id($0.id) }
+            ForEach(sessions) { tab($0).id($0.id) }
         }
         .padding(3)
     }
@@ -812,8 +758,8 @@ private struct TabBar: View {
         .onTapGesture { store.selectSession(session.id, in: project.id) }
         .onHover { hovered = $0 ? session.id : (hovered == session.id ? nil : hovered) }
         .contextMenu {
-            if !isActive {
-                Button("Yanda göster") { store.showInSplit(session.id) }
+            if sessions.count > 1 {
+                Button("Yan panele al") { store.moveToSide(session.id) }
             }
             if session.kind == .shell {
                 Button(session.startupCommand == nil ? "Açılış komutu ekle…" : "Açılış komutunu düzenle…") { store.sessionEditingStartup = session.id }
@@ -841,7 +787,7 @@ private struct TabBar: View {
     }
 }
 
-private struct ExitOverlay: View {
+struct ExitOverlay: View {
     let exit: WorkspaceStore.Exit
     let restart: () -> Void
     let close: () -> Void
@@ -870,115 +816,6 @@ private struct ExitOverlay: View {
             .glassEffect(.regular, in: .capsule)
             .padding(12)
         }
-    }
-}
-
-private struct StatusBar: View {
-    let session: Session?
-    let account: Account?
-    let identity: AccountIdentity?
-    let stats: SessionStats?
-    let choice: SessionChoice?
-    let defaults: SessionChoice?
-    let canChange: Bool
-    let setModel: (String) -> Void
-    let setEffort: (String) -> Void
-    let directory: String
-
-    /// Öncelik: kullanıcının az önce seçtiği, sonra Claude'un son yanıtında kullanılan, sonra hesabın varsayılanı.
-    private var model: String? { choice?.model ?? stats?.model ?? defaults?.model }
-    private var effort: String? { choice?.effort ?? stats?.effort ?? defaults?.effort }
-    private var lockedHelp: String { "Claude bu sekmede giriş satırındayken değiştirilebilir: açılırken, çalışırken ya da yanıt beklerken değil." }
-
-    private var rule: some View { Divider().frame(height: 14).accessibilityHidden(true) }
-
-    /// Bilgi çubuğunda komutlar öncelikli, uzun yollar gerektiğinde kısalır.
-    var body: some View {
-        HStack(spacing: 10) {
-            if let account {
-                HStack(spacing: 6) {
-                    Circle().fill(account.tint.color).frame(width: 8, height: 8).accessibilityHidden(true)
-                    Text(account.name).fontWeight(.medium).foregroundStyle(.primary).lineLimit(1).help(account.name)
-                    // Giriş yapılan hesap Claude Code'un kendi kaydından okunur; kayıt yoksa bunu söyler.
-                    if let email = identity?.email {
-                        Text(([email] + [identity?.plan].compactMap { $0 }).joined(separator: " · ")).lineLimit(1).truncationMode(.middle).help(email).layoutPriority(-0.5)
-                    } else {
-                        Text("giriş yapılmamış").help("Bu hesabın klasöründe Claude Code girişi bulunamadı. Sekmede /login çalıştır.")
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(account.name) hesabı, \(identity?.email ?? "giriş yapılmamış")")
-            }
-            if let session {
-                rule
-                if session.kind == .claude {
-                    Menu {
-                        Picker("Model", selection: Binding { model.map(alias) ?? "" } set: { setModel($0) }) {
-                            ForEach(ClaudeOption.models, id: \.self) { Text(ClaudeOption.modelLabel($0)).tag($0) }
-                        }
-                        .pickerStyle(.inline)
-                    } label: {
-                        Label { Text(model.map(ClaudeOption.modelLabel) ?? "Model") } icon: { Glyph("agent", 15) }
-                            .labelStyle(.titleAndIcon)
-                    }
-                    .menuStyle(.borderlessButton)
-                    .tint(canChange ? Surface.accent : .secondary)
-                    .fixedSize()
-                    .disabled(!canChange)
-                    .help(canChange ? "Modeli değiştir: sekmeye /model komutunu gönderir" : lockedHelp)
-                    .accessibilityLabel("Model")
-                    Menu {
-                        Picker("Efor", selection: Binding { effort ?? "" } set: { setEffort($0) }) {
-                            ForEach(ClaudeOption.efforts, id: \.self) { Text(ClaudeOption.effortLabel($0).capitalized(with: Locale(identifier: "tr"))).tag($0) }
-                        }
-                        .pickerStyle(.inline)
-                    } label: {
-                        Label { Text(effort.map { "Efor: \(ClaudeOption.effortLabel($0))" } ?? "Efor") } icon: { Glyph("gauge", 15) }
-                            .labelStyle(.titleAndIcon)
-                    }
-                    .menuStyle(.borderlessButton)
-                    .tint(canChange ? Surface.accent : .secondary)
-                    .fixedSize()
-                    .disabled(!canChange)
-                    .help(canChange ? "Eforu değiştir: sekmeye /effort komutunu gönderir" : lockedHelp)
-                    .accessibilityLabel("Efor")
-                } else {
-                    Label("Terminal", image: "kp-terminal")
-                }
-            }
-            Spacer(minLength: 8)
-            if let branch = session?.branch {
-                Label(branch, image: "kp-branch").lineLimit(1)
-                rule
-            }
-            Text(directory.abbreviatingHome)
-                .font(.system(size: 11, design: .monospaced))
-                .lineLimit(1)
-                .truncationMode(.head)
-                .help(directory)
-                .layoutPriority(-1)
-            if session?.kind == .claude, let stats {
-                rule
-                Text("bağlam \(stats.context.compactTokens)")
-                    .help("Son yanıtta modele giden token sayısı")
-                rule
-                Text("oturum \(stats.total.processed.compactTokens) token")
-                    .help("Bu konuşmada işlenen toplam token: \(stats.total.output.compactTokens) çıktı; önbellekten okunanlar sayılmaz")
-            }
-        }
-        .monospacedDigit()
-        .font(.callout)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 14)
-        .frame(height: 34)
-        .lineLimit(1)
-        .background(Surface.panel)
-        .overlay(alignment: .top) { Divider() }
-    }
-
-    /// "claude-opus-5-5" → "opus"; menüde seçili satırı işaretlemek için.
-    private func alias(_ model: String) -> String {
-        ClaudeOption.models.first { model.lowercased().contains($0) } ?? model
     }
 }
 

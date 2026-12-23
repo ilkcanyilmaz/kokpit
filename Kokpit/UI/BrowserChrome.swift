@@ -1,98 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// Tarayıcının sekme şeridi: site simgesi ve başlık, + ile yeni sekme, sağda paneli genişletme ve kapatma.
-struct BrowserTabStrip: View {
-    let tabs: BrowserTabs
-    let isExpanded: Bool
-    let onExpand: () -> Void
-    let onClose: () -> Void
-    @State private var width = 0.0
-
-    /// Sekmeler yer varken geniş durur, çoğaldıkça daralır; sığmayınca şerit kaydırılır.
-    private var tabWidth: Double { min(240, max(112, (width - 110) / Double(max(tabs.tabs.count, 1)) - 4)) }
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal) {
-                    HStack(spacing: 4) {
-                        ForEach(tabs.tabs) { tab in
-                            BrowserTab(tab: tab, isSelected: tab.id == tabs.selectedID, width: tabWidth) { tabs.select(tab.id) } onClose: { tabs.close(tab.id) }
-                                .id(tab.id)
-                        }
-                        ChromeButton(symbol: "plus", label: "Yeni tarayıcı sekmesi") { tabs.newTab() }
-                            .disabled(tabs.tabs.count >= BrowserTabs.limit)
-                    }
-                }
-                .scrollIndicators(.hidden)
-                .onChange(of: tabs.selectedID) { _, id in proxy.scrollTo(id) }
-            }
-            ChromeButton(symbol: isExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                         label: isExpanded ? "Paneli eski genişliğine döndür" : "Paneli genişlet", action: onExpand)
-            PanelCloseButton(title: "Tarayıcıyı kapat (⌘B)", close: onClose)
-        }
-        .padding(.horizontal, 8)
-        .frame(height: 40)
-        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
-    }
-}
-
-private struct BrowserTab: View {
-    let tab: BrowserController
-    let isSelected: Bool
-    let width: Double
-    let onSelect: () -> Void
-    let onClose: () -> Void
-    @State private var isHovered = false
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Button(action: onSelect) {
-                HStack(spacing: 7) {
-                    Group {
-                        if tab.isLoading {
-                            ProgressView().controlSize(.mini)
-                        } else if let icon = tab.icon {
-                            Image(nsImage: icon).resizable().scaledToFit()
-                                .clipShape(.rect(cornerRadius: 3))
-                                .padding(scheme == .dark ? 1.5 : 0)
-                                // Siyah simgeler koyu şeritte kaybolmasın.
-                                .background(.white.opacity(scheme == .dark ? 0.9 : 0), in: .rect(cornerRadius: 4))
-                        } else {
-                            Glyph("browser", 15).foregroundStyle(.secondary)
-                        }
-                    }
-                    .frame(width: 16, height: 16)
-                    .accessibilityHidden(true)
-                    Text(tab.displayTitle).lineLimit(1).foregroundStyle(isSelected ? .primary : .secondary)
-                    Spacer(minLength: 0)
-                }
-                .frame(maxHeight: .infinity)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
-            Button(action: onClose) {
-                Glyph("close", 12).frame(width: 18, height: 18).contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .opacity(isSelected || isHovered ? 1 : 0)
-            .help("Tarayıcı sekmesini kapat")
-            .accessibilityLabel("\(tab.displayTitle) sekmesini kapat")
-        }
-        .font(.callout)
-        .padding(.leading, 10)
-        .padding(.trailing, 6)
-        .frame(width: width, height: 28)
-        .background(.primary.opacity(isSelected ? 0.1 : isHovered ? 0.05 : 0), in: .rect(cornerRadius: 9))
-        .onHover { isHovered = $0 }
-        .help(tab.currentURL ?? tab.displayTitle)
-    }
-}
-
 /// Çerçevesiz, üzerine gelince dolgusu beliren yuvarlak düğme.
 struct ChromeButton: View {
     let symbol: String
@@ -246,5 +154,5 @@ struct BrowserImportBanner: View {
 }
 
 enum SettingsTab: String {
-    case general, accounts, prompts, browser, phone
+    case general, side, accounts, prompts, browser, phone
 }

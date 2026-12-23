@@ -24,24 +24,81 @@ final class BranchWatcher {
     private(set) var head: HeadLabel?
     private(set) var branches: [GitRef] = []
     private(set) var isSwitching = false
-    var failure: String?
+    /// Commit edilmemiş dosya sayısı.
+    private(set) var dirty = 0
+    /// Dal, uzak dala göre durum ya da dosya sayısı değişince artar; Git alanı buna bakarak yenilenir.
+    private(set) var revision = 0
+    /// Süren çekme ya da gönderme.
+    private(set) var activity: String?
+    var failure: (title: String, message: String)?
+
+    /// Uzak dala göre gönderilmemiş ve alınmamış commit sayıları.
+    var ahead: Int { Self.count("↑", in: track) }
+    var behind: Int { Self.count("↓", in: track) }
+    private var track: String { branches.first(where: \.isHead)?.track ?? "" }
+
+    /// `↑2 ↓4` → 2 ya da 4; yoksa 0.
+    static func count(_ mark: Character, in track: String) -> Int {
+        track.split(separator: " ").first { $0.first == mark }.flatMap { Int($0.dropFirst()) } ?? 0
+    }
 
     /// Klasör değişene (görev iptal edilene) kadar iki saniyede bir yeniden okur.
     func watch(_ directory: String) async {
         head = nil
         branches = []
+        dirty = 0
+        var turn = 0
         while !Task.isCancelled {
-            await reload(directory)
+            // Dosya durumu büyük depolarda pahalıdır; dal bilgisinden seyrek okunur.
+            await reload(directory, countsFiles: turn % 3 == 0)
+            turn += 1
             try? await Task.sleep(for: .seconds(2))
         }
     }
 
-    func reload(_ directory: String) async {
+    func reload(_ directory: String, countsFiles: Bool = true) async {
         let label = await GitService.headLabel(in: directory)
         let refs = label == nil ? [] : await GitService.refs(in: directory).filter { $0.kind == .local }
+        let files = label != nil && countsFiles ? await GitService.changes(in: directory).files.count : nil
         guard !Task.isCancelled else { return }
+        let isNew = head != label || branches != refs || files.map { $0 != dirty } ?? false
         if head != label { head = label }
         if branches != refs { branches = refs }
+        if let files, dirty != files { dirty = files }
+        if isNew { revision += 1 }
+    }
+
+    /// Alt çubuktaki çekme ve gönderme. Çakışma çıkarsa `true` döner; Git alanı açılıp oradan çözülür.
+    func sync(_ action: HistoryModel.RemoteAction, in directory: String) async -> Bool {
+        guard activity == nil else { return false }
+        defer { activity = nil }
+        var hasConflict = false
+        do {
+            switch action {
+            case .fetch:
+                activity = "Uzak depo okunuyor…"
+                try await GitService.fetch(in: directory)
+            case .pull(let strategy):
+                activity = "Çekiliyor…"
+                try await GitService.pull(strategy, in: directory)
+            case .push:
+                activity = "Gönderiliyor…"
+                try await GitService.push(in: directory)
+            }
+        } catch {
+            hasConflict = await GitService.conflictState(in: directory) != nil
+            if !hasConflict {
+                let title = switch action {
+                case .fetch: "Uzak depo okunamadı"
+                case .pull: "Çekilemedi"
+                case .push: "Gönderilemedi"
+                }
+                failure = (title, error.message)
+            }
+        }
+        await reload(directory)
+        revision += 1
+        return hasConflict
     }
 
     func switchTo(_ ref: GitRef, in directory: String) async {
@@ -50,13 +107,13 @@ final class BranchWatcher {
         defer { isSwitching = false }
         let trees = await GitService.worktrees(in: directory)
         if let tree = trees.first(where: { !$0.isCurrent && $0.branch == ref.name }) {
-            failure = "\(ref.name) dalı \(tree.name) çalışma kopyasında açık; aynı dal iki yerde açılamaz."
+            failure = ("Dala geçilemedi", "\(ref.name) dalı \(tree.name) çalışma kopyasında açık; aynı dal iki yerde açılamaz.")
             return
         }
         do throws(GitFailure) {
             try await GitService.switchBranch(to: ref, existing: branches, in: directory)
         } catch {
-            failure = error.message
+            failure = ("Dala geçilemedi", error.message)
         }
         await reload(directory)
     }
@@ -88,14 +145,18 @@ struct BranchIndicator: View {
                 NSPasteboard.general.setString(head.name, forType: .string)
             }
         } label: {
-            Label { Text(head.name).font(.callout.monospaced()) } icon: {
-                if head.isDetached { Image(systemName: "number") } else { Glyph("branch", 16) }
+            HStack(spacing: 5) {
+                Group { if head.isDetached { Image(systemName: "number") } else { Glyph("branch", 15) } }.foregroundStyle(Surface.accent)
+                Text(head.name).foregroundStyle(.primary).lineLimit(1).truncationMode(.middle).frame(maxWidth: 220).fixedSize()
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
             }
-                .labelStyle(.titleAndIcon)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: 260)
+            .frame(height: 27)
+            .contentShape(Rectangle())
         }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
         .tip(head.isDetached ? "Dal üzerinde değil: \(head.name)" : "Dal: \(head.name)", "Yerel dalları listeler ve seçtiğine geçer.")
         .accessibilityLabel(head.isDetached ? "Dal yok, commit \(head.name)" : "Geçerli dal \(head.name)")
     }

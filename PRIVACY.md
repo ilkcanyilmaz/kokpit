@@ -34,6 +34,8 @@ Kokpit’in tarayıcı verileri hesap başına ayrılır. Aynı hesabı kullanan
 
 Claude'un tarayıcı araçları açık sayfayı senin oturumunla kullanır: okur, tıklar, yazar. Parola, tek kullanımlık kod ve kart alanlarının değeri araç çıktısında gizlenir; ekran görüntüsü ve sayfa metni süzülmez. Dosya yükleme aracı yalnızca proje klasöründeki, gizli olmayan dosyaları kabul eder. JavaScript aracı localhost dışında başta kapalıdır; **Ayarlar → Tarayıcı** bölümünde açarsan Claude, oturum açtığın sitelerde senin adına istek gönderebilir ve sitenin sakladığı verileri okuyabilir.
 
+Claude'un cihaz araçları yan paneldeki iOS simülatörünün ya da Android emülatörünün ekranını görür, dokunur ve yazar. Ekran görüntüsündeki kişisel bilgiler süzülmez. Yazılan metin cihazın panosundan geçebilir. Cihaz sekmesindeki **Durdur** düğmesi bu erişimi kapatır.
+
 **Ayarlar → Tarayıcı** bölümünde hedef hesabı ve siteleri kontrol et. Site seçimi alt alan adlarını gruplayabilir. Aktarılan çerezler oturum açma yetkisi verebilir. Chrome aktarımı sırasında geçici bir veritabanı kopyası oluşturulur ve işlem sonunda silinmeye çalışılır. Safari için Tam Disk Erişimi verirsen bu izin terminal komutlarını da etkileyebilir. Aktarımdan sonra gerekmiyorsa izni kaldır.
 
 **Aktarılanları sil** yeni aktarımlarda alan adı, yol ve çerez adı eşleşen kayıtları siler. Aynı kimlikle yenilenen çerez de silinir. Eski sürümlerde yalnızca site adları kaydedildiği için onayda belirtilen eski sitelerdeki tüm çerezler silinir. Bu işlem kaynak tarayıcıyı, diğer hesapları veya sitelerin yerel depolamasını temizlemez. Oturumu kesin olarak sonlandırmak için ilgili hizmetten çıkış yap.

@@ -197,14 +197,9 @@ struct PaletteView: View {
         case .setAccount: "account"
         case .settings: "settings"
         case .insertPrompt: "prompts"
-        case .togglePanel(let panel):
-            switch panel {
-            case .browser: "browser"
-            case .changes: "changes"
-            case .design: "design"
-            }
+        case .toggleSideTab(let tab): tab.glyph
         case .newWorktree: "branch"
-        case .toggleSplit: "split"
+        case .toggleSideSession: "split"
         case .relaunch: "refresh"
         }
     }
@@ -266,11 +261,14 @@ struct PaletteView: View {
             items.append(PaletteItem(id: "c-claude", group: .commands, title: "Yeni Claude sekmesi", subtitle: project.name, hint: "⌘T", action: .newSession(.claude)))
             items.append(PaletteItem(id: "c-shell", group: .commands, title: "Yeni terminal sekmesi", subtitle: project.name, hint: "⌥⌘T", action: .newSession(.shell)))
             items.append(PaletteItem(id: "c-worktree", group: .commands, title: "Yeni görev", subtitle: "ayrı worktree ve dal açar, istemi Claude'a gönderir", hint: "⇧⌘T", action: .newWorktree))
-            items.append(PaletteItem(id: "c-browser", group: .commands, title: project.sidePanel == .browser ? "Tarayıcıyı kapat" : "Tarayıcıyı aç", subtitle: project.name, hint: "⌘B", action: .togglePanel(.browser)))
-            items.append(PaletteItem(id: "c-changes", group: .commands, title: project.sidePanel == .changes ? "Değişiklikleri kapat" : "Değişiklikleri göster", subtitle: project.name, hint: "⌘D", action: .togglePanel(.changes)))
-            items.append(PaletteItem(id: "c-design", group: .commands, title: project.sidePanel == .design ? "Tasarımı kapat" : "Tasarımı göster", subtitle: project.name, hint: "⇧⌘E", action: .togglePanel(.design)))
-            if project.sessions.count > 1 {
-                items.append(PaletteItem(id: "c-split", group: .commands, title: store.splitSession == nil ? "Sekmeleri yan yana göster" : "Yan yana görünümü kapat", subtitle: project.name, hint: "⌘\\", action: .toggleSplit))
+            let visible = store.visibleSideTab(of: project)
+            for tab in SideTab.choices {
+                items.append(PaletteItem(id: "c-\(tab.rawValue)", group: .commands, title: visible == tab ? "\(tab.title): yan paneli küçült" : "\(tab.title): yan panelde aç",
+                                         subtitle: project.name, hint: tab.shortcut ?? "", action: .toggleSideTab(tab)))
+            }
+            if store.sideSession != nil || store.mainSessions(of: project).count > 1 {
+                items.append(PaletteItem(id: "c-split", group: .commands, title: store.sideSession == nil ? "Oturumu yan panele al" : "Yandaki oturumu ana alana al",
+                                         subtitle: project.name, hint: "⌘\\", action: .toggleSideSession))
             }
             let current = store.account(for: project).id
             for account in store.accounts where account.id != current {
@@ -341,9 +339,9 @@ struct PaletteView: View {
         case .setAccount(let id): if let project = store.selectedProject { store.setAccount(id, for: project.id) }
         case .settings: openSettings()
         case .insertPrompt(let text): store.requestInput(text)
-        case .togglePanel(let panel): store.togglePanel(panel)
+        case .toggleSideTab(let tab): store.toggleSideTab(tab)
         case .newWorktree: store.isNamingWorktree = true
-        case .toggleSplit: store.toggleSplit()
+        case .toggleSideSession: store.toggleSideSession()
         // Palet kapandıktan sonra çalışır; çıkış uyarısı paletin üstünde açılmasın.
         case .relaunch: DispatchQueue.main.async { Relaunch.request() }
         }

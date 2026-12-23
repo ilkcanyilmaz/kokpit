@@ -7,7 +7,6 @@ struct ChangesPane: View {
     let project: Project
     let session: Session?
     var isExpanded = false
-    var onExpand: () -> Void = {}
     /// Proje kökü depo olmadığında seçilen alt depo; verilirse oturumun klasörü yerine buna bakılır.
     var repository: String? = nil
 
@@ -57,6 +56,9 @@ struct ChangesPane: View {
     /// Commit dışında bırakılan dosyalar; varsayılan olarak hepsi seçilidir.
     @State private var excluded: Set<String> = []
     @State private var width: CGFloat = 520
+    @State private var height: CGFloat = 700
+    /// Git alanı açıkken panel alçalır; açıklamalar gizlenir, dosya listesi kısalır.
+    private var isShort: Bool { height < 560 }
     @AppStorage("changesSideBySide") private var isSideBySide = true
     private let marks = ReviewMarks.shared
 
@@ -87,36 +89,53 @@ struct ChangesPane: View {
 
     private func time(of turn: Turn) -> String { turn.date.formatted(date: .omitted, time: .shortened) }
 
+    /// Genişletilmiş panelde solda kapsam ve dosyalar, sağda bütün farklar alt alta durur.
+    private var isStacked: Bool { isExpanded && isWide }
+
     var body: some View {
         let files = model.changeSet.files
         VStack(spacing: 0) {
-            header
-            if model.changeSet.isRepository {
-                scopeBar
-                Divider()
-            } else {
-                Divider()
-            }
-            if !model.changeSet.isRepository {
-                ContentUnavailableView {
-                    Label { Text(model.isLoading ? "Okunuyor…" : "Git deposu bulunamadı") } icon: { Glyph("folder", 32) }
-                } description: {
-                    Text(directory.abbreviatingHome).lineLimit(2).truncationMode(.middle)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if files.isEmpty {
-                emptyState
-            } else if isWide {
+            if isStacked, model.changeSet.isRepository, !files.isEmpty {
                 HStack(spacing: 0) {
-                    fileList(files).frame(width: 320)
+                    VStack(spacing: 0) {
+                        header
+                        scopeBar
+                        Divider()
+                        fileList(files)
+                    }
+                    .frame(width: 380)
                     Divider()
-                    filePage(files)
+                    stackedPages(files)
                 }
             } else {
-                VStack(spacing: 0) {
-                    fileList(files).frame(height: min(CGFloat(files.count) * 28 + 44, 212))
+                header
+                if model.changeSet.isRepository {
+                    scopeBar
                     Divider()
-                    filePage(files)
+                } else {
+                    Divider()
+                }
+                if !model.changeSet.isRepository {
+                    ContentUnavailableView {
+                        Label { Text(model.isLoading ? "Okunuyor…" : "Git deposu bulunamadı") } icon: { Glyph("folder", 32) }
+                    } description: {
+                        Text(directory.abbreviatingHome).lineLimit(2).truncationMode(.middle)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if files.isEmpty {
+                    emptyState
+                } else if isWide {
+                    HStack(spacing: 0) {
+                        fileList(files).frame(width: 320)
+                        Divider()
+                        filePage(files)
+                    }
+                } else {
+                    VStack(spacing: 0) {
+                        fileList(files).frame(height: min(CGFloat(files.count) * 28 + 44, max(100, min(212, height * 0.3))))
+                        Divider()
+                        filePage(files)
+                    }
                 }
             }
             if let text = model.errorMessage ?? notice {
@@ -142,8 +161,13 @@ struct ChangesPane: View {
             }
         }
         .background(Surface.panel)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { width = $0.width; height = $0.height }
         .task(id: refreshKey) { await reload() }
+        .onChange(of: store.requestedChanges[project.id], initial: true) { _, path in
+            guard path != nil, let path = store.takeRequestedChange(for: project.id) else { return }
+            kind = .uncommitted
+            model.selectedPath = path
+        }
         .onChange(of: directory) { expireUndo() }
         .onChange(of: isWorking) { if isWorking { expireUndo() } }
         // PR durumu ağdan sorulur; yalnızca klasör ya da dal değişince ve Claude bir turu bitirince yenilenir.
@@ -179,12 +203,7 @@ struct ChangesPane: View {
                 .font(.headline).lineLimit(1).layoutPriority(1)
             if worktree != nil { chip("worktree", symbol: "square.on.square").lineLimit(1) }
             Spacer(minLength: 0)
-            Button(action: onExpand) {
-                Label(isExpanded ? "Daralt" : "Genişlet",
-                      systemImage: isExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                    .labelStyle(CompactLabel(showsTitle: width >= 440))
-            }
-            .help(isExpanded ? "Paneli eski genişliğine döndür" : "Paneli genişlet; eski ve yeni hali yan yana gösterir")
+            if isStacked { layoutPicker }
             Button {
                 Task {
                     await reload()
@@ -193,20 +212,19 @@ struct ChangesPane: View {
             } label: { Glyph("refresh", 15) }
                 .help("Değişiklikleri yeniden oku")
                 .accessibilityLabel("Yenile")
-            PanelCloseButton(title: "Değişiklikleri kapat (⌘D)") { store.togglePanel(.changes) }
         }
         .font(.callout)
         .padding(10)
     }
 
-    private struct CompactLabel: LabelStyle {
-        let showsTitle: Bool
-        func makeBody(configuration: Configuration) -> some View {
-            HStack(spacing: 5) {
-                configuration.icon
-                if showsTitle { configuration.title }
-            }
+    private var layoutPicker: some View {
+        Picker("Fark görünümü", selection: $isSideBySide) {
+            Text("Yan yana").tag(true)
+            Text("Tek sütun").tag(false)
         }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
     }
 
     private var scopeBar: some View {
@@ -227,7 +245,7 @@ struct ChangesPane: View {
                 Glyph("branch", 15).foregroundStyle(Surface.accent).padding(.top, 1)
                 VStack(alignment: .leading, spacing: 2) {
                     scopeSentence.fixedSize(horizontal: false, vertical: true)
-                    Text(scopeNote).font(.caption).foregroundStyle(Surface.muted).fixedSize(horizontal: false, vertical: true)
+                    if !isShort { Text(scopeNote).font(.caption).foregroundStyle(Surface.muted).fixedSize(horizontal: false, vertical: true) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
@@ -384,7 +402,7 @@ struct ChangesPane: View {
             }
             Text(file.change.title)
                 .font(.caption)
-                .foregroundStyle(color(of: file.change))
+                .foregroundStyle(file.change.tint)
                 .frame(width: 48, alignment: .leading)
             Text(file.name).font(.callout).lineLimit(1).truncationMode(.middle).layoutPriority(1)
             Text(file.folder).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
@@ -407,14 +425,6 @@ struct ChangesPane: View {
         .help(file.oldPath.map { "\($0) → \(file.path)" } ?? file.path)
     }
 
-    private func color(of change: ChangedFile.Change) -> Color {
-        switch change {
-        case .added: Surface.done
-        case .deleted, .conflicted: Surface.removed
-        case .modified, .renamed: Surface.waiting
-        }
-    }
-
     @ViewBuilder
     private func filePage(_ files: [ChangedFile]) -> some View {
         if let index = model.selectedIndex {
@@ -427,15 +437,7 @@ struct ChangesPane: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .help(file.path)
-                    if isWide {
-                        Picker("Fark görünümü", selection: $isSideBySide) {
-                            Text("Yan yana").tag(true)
-                            Text("Tek sütun").tag(false)
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .fixedSize()
-                    }
+                    if isWide { layoutPicker }
                     HStack(spacing: 4) {
                         pageButton("chevron.left", "Önceki dosya") { model.selectedPath = files[(index + files.count - 1) % files.count].path }
                         Text("\(index + 1) / \(files.count)").font(.caption).monospacedDigit().fixedSize()
@@ -456,6 +458,25 @@ struct ChangesPane: View {
             }
         } else {
             Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func stackedPages(_ files: [ChangedFile]) -> some View {
+        ScrollViewReader { reader in
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(files) { file in
+                        StackedDiff(file: file, summary: summary(of: file), stamp: "\(refreshKey)|\(stamp(file))", isSeen: Binding { isSeen(file) } set: { isOn in
+                            marks.set(markKey(file), stamp: isOn ? stamp(file) : nil)
+                        }, isSplit: isSideBySide, model: model, store: store)
+                        .id(file.path)
+                    }
+                }
+            }
+            .background(Surface.terminal)
+            .onChange(of: model.selectedPath) { _, path in
+                if let path { reader.scrollTo(path, anchor: .top) }
+            }
         }
     }
 
@@ -715,6 +736,46 @@ struct ChangesPane: View {
             }
             isBusy = false
             await reload()
+        }
+    }
+}
+
+/// Genişletilmiş paneldeki bir dosya: başlığı ve farkının tamamı.
+private struct StackedDiff: View {
+    let file: ChangedFile
+    let summary: String
+    /// Dosyanın içeriği ya da kapsam değişince yeniden okunur.
+    let stamp: String
+    @Binding var isSeen: Bool
+    let isSplit: Bool
+    let model: ChangesModel
+    let store: WorkspaceStore
+    @State private var page: DiffPage?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text(file.name).font(.headline).lineLimit(1)
+                Text(summary).font(.caption).foregroundStyle(Surface.muted).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 8)
+                Toggle("İncelendi", isOn: $isSeen).toggleStyle(.checkbox).font(.caption)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 38)
+            .background(Surface.panel)
+            .overlay(alignment: .bottom) { Divider() }
+            .help(file.path)
+            DiffPageView(file: file, page: page, isSplit: isSplit, canSend: store.activeSession != nil, scrolls: false) {
+                await model.content(of: file.path)
+            } send: { text in
+                store.requestInput("`\(file.path)` dosyasındaki şu satır hakkında:\n\(text)\n")
+            }
+            .frame(minHeight: 60)
+            Divider()
+        }
+        .task(id: stamp) {
+            let loaded = await model.page(for: file)
+            if !Task.isCancelled { page = loaded }
         }
     }
 }

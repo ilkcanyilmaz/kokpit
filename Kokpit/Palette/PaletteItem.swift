@@ -26,9 +26,9 @@ struct PaletteItem: Identifiable, Equatable, Sendable {
         case setAccount(Account.ID)
         case settings
         case insertPrompt(String)
-        case togglePanel(SidePanel)
+        case toggleSideTab(SideTab)
         case newWorktree
-        case toggleSplit
+        case toggleSideSession
         case relaunch
     }
 

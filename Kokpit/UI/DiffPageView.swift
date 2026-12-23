@@ -6,6 +6,8 @@ struct DiffPageView: View {
     let page: DiffPage?
     let isSplit: Bool
     let canSend: Bool
+    /// Kapalıyken kaydırmayı dıştaki görünüm yapar.
+    var scrolls = true
     /// Dosyanın tamamını okur; gizlenen değişmemiş satırlar için.
     let content: () async -> [String]?
     let send: (String) -> Void
@@ -20,28 +22,32 @@ struct DiffPageView: View {
             if let page, page.path == file.path {
                 if page.sections.isEmpty {
                     ContentUnavailableView("Gösterilecek satır yok", systemImage: "doc", description: Text(emptyReason))
+                } else if scrolls {
+                    ScrollView { sections(page) }
+                        // Dosya değişince baştan başlanır.
+                        .id(file.path)
                 } else {
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 0) {
-                            ForEach(page.sections) { section in
-                                gap(before: section)
-                                header(section)
-                                rows(section.rows)
-                            }
-                        }
-                        .padding(.bottom, 14)
-                    }
-                    // Dosya değişince baştan başlanır.
-                    .id(file.path)
+                    sections(page)
                 }
             } else {
                 Color.clear
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: scrolls ? .infinity : nil)
         .background(Surface.terminal)
         // Dosya değişince ya da yeniden okununca satır numaraları kaymış olabilir.
         .onChange(of: page) { opened = [:] }
+    }
+
+    private func sections(_ page: DiffPage) -> some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(page.sections) { section in
+                gap(before: section)
+                header(section)
+                rows(section.rows)
+            }
+        }
+        .padding(.bottom, 14)
     }
 
     private var emptyReason: String {

@@ -865,6 +865,10 @@ final class HistoryModel {
     private(set) var isSwitching = false
     private(set) var stashes: [GitStash] = []
     private(set) var worktrees: [GitWorktree] = []
+    /// Commit edilmemiş dosyalar; listenin ilk satırı ve commit formu bunları gösterir.
+    private(set) var uncommitted: [ChangedFile] = []
+    /// Hiçbir uzak dalda olmayan commit'ler. Uzak depo yoksa boştur.
+    private(set) var unpushed: Set<GitCommit.ID> = []
     /// Yarım kalmış işlem ve çakışan dosyalar.
     private(set) var conflict: ConflictState?
     /// Son dal değiştirmenin sonucu; kullanıcı kapatana ya da yeni bir işlem yapana kadar görünür.
@@ -897,8 +901,63 @@ final class HistoryModel {
             scope = .head
             selectedID = nil
             detail = nil
+            uncommitted = []
         }
         await reload()
+    }
+
+    /// Commit edilmemiş dosyalar satırı yalnızca üzerinde olunan dalın geçmişinde ve arama yokken görünür.
+    var showsWorkingCopy: Bool {
+        guard !uncommitted.isEmpty, trimmedFilter.isEmpty else { return false }
+        if case .ref(let full) = scope { return refs.first { $0.full == full }?.isHead == true }
+        return true
+    }
+
+    private static func readUncommitted(in directory: String) async -> [ChangedFile] {
+        await GitService.countingUntracked(GitService.changes(in: directory).files, in: directory)
+    }
+
+    func refreshUncommitted() async {
+        let directory = directory
+        let files = await Self.readUncommitted(in: directory)
+        if directory == self.directory, !Task.isCancelled, files != uncommitted { uncommitted = files }
+    }
+
+    /// Seçili dosyaları commit eder, istenirse dalı gönderir. Commit oluştuysa `true` döner.
+    func commit(_ paths: [String], message: String, andPush: Bool) async -> Bool {
+        guard !isSwitching else { return false }
+        isSwitching = true
+        defer { isSwitching = false }
+        notice = nil
+        let shown = Set(uncommitted.map(\.path))
+        await refreshUncommitted()
+        // Kullanıcının görmediği bir dosya commit'e girmesin.
+        guard Set(uncommitted.map(\.path)) == shown else {
+            notice = "Dosyalar bu arada değişti; listeye bakıp yeniden dene."
+            return false
+        }
+        do {
+            if paths.count == shown.count {
+                try await GitService.commitAll(message: message, in: directory)
+            } else {
+                try await GitService.commit(message: message, files: paths, in: directory)
+            }
+        } catch {
+            notice = "Commit edilemedi: \(error.message)"
+            return false
+        }
+        if andPush {
+            do {
+                _ = try await GitService.push(in: directory)
+                notice = "Commit edildi ve gönderildi."
+            } catch {
+                notice = "Commit edildi ama gönderilemedi: \(error.message)"
+            }
+        } else {
+            notice = "Commit edildi."
+        }
+        await reload()
+        return true
     }
 
     func reload() async {
@@ -911,13 +970,18 @@ final class HistoryModel {
         async let conflicts = GitService.conflictState(in: directory)
         async let stashList = GitService.stashes(in: directory)
         async let trees = GitService.worktrees(in: directory)
+        async let files = Self.readUncommitted(in: directory)
+        async let ahead = GitService.run(["rev-list", "--max-count=\(limit)", "HEAD", "--not", "--remotes"], in: directory)
         let (loadedRefs, loaded, loadedConflict, loadedStashes, loadedTrees) = await (refs, log, conflicts, stashList, trees)
+        let (loadedFiles, loadedAhead) = await (files, ahead)
         // İptal edilen yenilemenin git süreçleri yarıda kesilir; boş sonucu "depo değil" diye gösterilmez.
         guard directory == self.directory, scope == self.scope, !Task.isCancelled else { return }
         isRepository = inside.ok
         conflict = loadedConflict
         stashes = loadedStashes
         worktrees = loadedTrees
+        uncommitted = loadedFiles
+        unpushed = loadedAhead.ok && loadedRefs.contains { $0.kind == .remote } ? Set(loadedAhead.stdout.split(whereSeparator: \.isNewline).map(String.init)) : []
         self.refs = loadedRefs
         let all = loaded ?? []
         hasMore = all.count > limit

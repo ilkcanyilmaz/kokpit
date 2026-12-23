@@ -37,8 +37,11 @@ enum RepoPalette {
 /// Git sekmesi. Klasör depoysa tek depo görünümü; değilse ve altında depolar varsa hepsini birlikte gösteren görünüm.
 struct GitTab: View {
     let store: WorkspaceStore
+    let project: Project
     let directory: String
     let isWorking: Bool
+    /// Alt çubuğun gördüğü dal ve dosya değişiklikleri; artınca geçmiş yenilenir.
+    let revision: Int
     @State private var scan = RepoScan()
     /// Tek başına açılan alt depo; `nil`: bütün depolar birlikte.
     @State private var focused: GitRepo.ID?
@@ -51,7 +54,7 @@ struct GitTab: View {
                     bar
                     Divider()
                     if let repo = scan.repos.first(where: { $0.id == focused }) {
-                        HistoryPane(store: store, directory: repo.path, isWorking: isWorking).id(repo.id)
+                        HistoryPane(store: store, project: project, directory: repo.path, isWorking: isWorking, revision: revision).id(repo.id)
                     } else {
                         MultiRepoPane(store: store, model: model, repos: scan.repos, isWorking: isWorking) { focused = $0.id }
                     }
@@ -60,7 +63,7 @@ struct GitTab: View {
             } else if scan.directory == directory, scan.isRepository == nil {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(Surface.panel)
             } else {
-                HistoryPane(store: store, directory: scan.directory == directory ? scan.root : directory, isWorking: isWorking)
+                HistoryPane(store: store, project: project, directory: scan.directory == directory ? scan.root : directory, isWorking: isWorking, revision: revision)
             }
         }
         .task(id: directory) { await scan.scan(directory) }
@@ -384,7 +387,6 @@ struct ChangesTab: View {
     let project: Project
     let session: Session?
     var isExpanded = false
-    var onExpand: () -> Void = {}
     @State private var scan = RepoScan()
     @State private var focused: GitRepo.ID?
     @State private var counts: [GitRepo.ID: Int] = [:]
@@ -412,12 +414,12 @@ struct ChangesTab: View {
                     .padding(.vertical, 6)
                     Divider()
                     if let repo = scan.repos.first(where: { $0.id == focused }) {
-                        ChangesPane(store: store, turns: turns, project: project, session: session, isExpanded: isExpanded, onExpand: onExpand, repository: repo.path).id(repo.id)
+                        ChangesPane(store: store, turns: turns, project: project, session: session, isExpanded: isExpanded, repository: repo.path).id(repo.id)
                     }
                 }
                 .background(Surface.panel)
             } else {
-                ChangesPane(store: store, turns: turns, project: project, session: session, isExpanded: isExpanded, onExpand: onExpand,
+                ChangesPane(store: store, turns: turns, project: project, session: session, isExpanded: isExpanded,
                             repository: scan.directory == directory && scan.root != directory ? scan.root : nil)
             }
         }

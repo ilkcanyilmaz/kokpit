@@ -4,9 +4,7 @@ import WebKit
 struct BrowserPane: View {
     let store: WorkspaceStore
     let tabs: BrowserTabs
-    var isExpanded = false
-    var onExpand: () -> Void = {}
-    var onClose: () -> Void = {}
+    let page: BrowserController
     @State private var isAddressInvalid = false
     @State private var width = 600.0
     @AppStorage("settingsTab") private var settingsTab = SettingsTab.general.rawValue
@@ -19,7 +17,7 @@ struct BrowserPane: View {
 
     /// Sayfadan bir şeyi etkin Claude sekmesine yazan menü.
     private var askMenu: some View {
-        let controller = tabs.selected
+        let controller = page
         return Menu {
             Button("Öğe seç ve gönder", systemImage: "cursorarrow.rays") {
                 controller.pickElement { element in store.requestInput(element.prompt(address: controller.addressText)) }
@@ -56,7 +54,7 @@ struct BrowserPane: View {
     }
 
     private var moreMenu: some View {
-        let controller = tabs.selected
+        let controller = page
         return Menu {
             Button("Adresi kopyala", systemImage: "link") {
                 NSPasteboard.general.clearContents()
@@ -85,10 +83,8 @@ struct BrowserPane: View {
     }
 
     var body: some View {
-        @Bindable var controller = tabs.selected
+        @Bindable var controller = page
         VStack(spacing: 0) {
-            BrowserTabStrip(tabs: tabs, isExpanded: isExpanded, onExpand: onExpand, onClose: onClose)
-            Divider()
             HStack(spacing: 8) {
                 HStack(spacing: 0) {
                     ChromeButton(symbol: "arrow.left", label: "Önceki sayfa") { controller.webView.goBack() }
@@ -185,7 +181,7 @@ struct BrowserPane: View {
         }
         .background(Surface.panel)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
-        .onChange(of: tabs.selectedID) { isAddressInvalid = false }
+        .onChange(of: page.id) { isAddressInvalid = false }
         .onChange(of: isEditingAddress) { tabs.tabs.forEach { $0.isEditingAddress = isEditingAddress } }
     }
 }

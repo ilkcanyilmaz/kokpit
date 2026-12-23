@@ -538,6 +538,13 @@ final class BrowserTabs {
     @ObservationIgnored let account: Account
     /// Açık adresler ve seçili sekmenin adresi değişince çağrılır (kaldığı yerden açılış için).
     @ObservationIgnored var onChange: (([String], String?) -> Void)?
+    /// Sayfa kapanınca (kullanıcı ya da sayfanın kendisi kapattı) çağrılır; ayrı penceresi varsa o da kapansın diye.
+    @ObservationIgnored var onPageClosed: ((BrowserController.ID) -> Void)?
+    /// Sayfanın kendisi yeni bir sayfa açınca çağrılır; yan panel onu göstersin diye.
+    @ObservationIgnored var onPageOpened: (() -> Void)?
+    /// Ayrı penceredeki sayfalar. Sekme takımında kalırlar; yalnızca yan panelin şeridinde görünmezler.
+    private(set) var detached: Set<BrowserController.ID> = []
+    private var panelID: BrowserController.ID?
 
     @ObservationIgnored private let dataStore: WKWebsiteDataStore?
     /// Açılır pencereyi hangi sekmenin açtığı; pencere kendini kapatınca oraya dönülür.
@@ -558,6 +565,20 @@ final class BrowserTabs {
     }
 
     var selected: BrowserController { tabs.first { $0.id == selectedID } ?? tabs[0] }
+
+    /// Yan panelin şeridindeki sayfalar.
+    var docked: [BrowserController] { tabs.filter { !detached.contains($0.id) } }
+
+    /// Yan panelde görünen sayfa: seçili sayfa ayrı penceredeyse panelde en son bakılan. Hepsi ayrı penceredeyse `nil`.
+    var panelPage: BrowserController? {
+        let docked = docked
+        return docked.first { $0.id == selectedID } ?? docked.first { $0.id == panelID } ?? docked.last
+    }
+
+    func setDetached(_ isDetached: Bool, _ id: BrowserController.ID) {
+        guard tabs.contains(where: { $0.id == id }) else { return }
+        if isDetached { detached.insert(id) } else { detached.remove(id) }
+    }
 
     /// Seçili sekmenin yanında yeni bir sekme açar ve onu seçer. Sınır doluysa adres seçili sekmede açılır.
     @discardableResult
@@ -585,6 +606,7 @@ final class BrowserTabs {
         openers[tab.id] = opener
         insert(tab)
         select(tab.id)
+        onPageOpened?()
         return tab
     }
 
@@ -592,6 +614,7 @@ final class BrowserTabs {
         guard id != selectedID, tabs.contains(where: { $0.id == id }) else { return }
         selected.cancelPicking()
         selectedID = id
+        if !detached.contains(id) { panelID = id }
         notify()
     }
 
@@ -605,6 +628,8 @@ final class BrowserTabs {
         guard let index = tabs.firstIndex(where: { $0.id == id }) else { return }
         tabs[index].teardown()
         tabs.remove(at: index)
+        detached.remove(id)
+        onPageClosed?(id)
         if tabs.isEmpty {
             let tab = BrowserController(account: account, dataStore: dataStore)
             wire(tab)
@@ -641,6 +666,7 @@ final class BrowserTabs {
 
 /// Proje başına bir sekme takımı; paneller kapansa da sayfa durumu yaşar.
 @MainActor
+@Observable
 final class BrowserHub {
     private var all: [Project.ID: (account: Account.ID, tabs: BrowserTabs)] = [:]
 
@@ -649,6 +675,17 @@ final class BrowserHub {
     /// Kaldırılan projelerin sayfalarını kapatır.
     func prune(keeping ids: [Project.ID]) {
         for id in all.keys where !ids.contains(id) { all.removeValue(forKey: id)?.tabs.teardown() }
+    }
+
+    /// Projenin sekmeleri, depoya bağlanmış olarak: açık adresler saklanır, kapanan sayfanın penceresi kaldırılır.
+    func tabs(for project: Project, store: WorkspaceStore) -> BrowserTabs {
+        let id = project.id
+        let tabs = tabs(for: project, account: store.account(for: project)) { [weak store] in store?.setBrowserTabs($0, selected: $1, for: id) }
+        if tabs.onPageClosed == nil {
+            tabs.onPageClosed = { [weak store] in store?.forgetSidePage($0) }
+            tabs.onPageOpened = { [weak store] in store?.openSideTab(.browser, for: id) }
+        }
+        return tabs
     }
 
     func tabs(for project: Project, account: Account, onChange: @escaping ([String], String?) -> Void) -> BrowserTabs {

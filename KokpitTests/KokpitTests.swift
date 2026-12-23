@@ -803,7 +803,8 @@ struct MCPProtocolTests {
 
         let list = try #require(await respond(["jsonrpc": "2.0", "id": 2, "method": "tools/list"]))
         let tools = try #require((list["result"] as? [String: Any])?["tools"] as? [[String: Any]])
-        #expect(tools.compactMap { $0["name"] as? String } == ["navigate", "read_page", "screenshot", "click", "type_text", "console_messages",
+        #expect(tools.compactMap { $0["name"] as? String } == ["device_open", "device_screenshot", "device_tap", "device_swipe", "device_type", "device_press",
+                                                              "navigate", "read_page", "screenshot", "click", "type_text", "console_messages",
                                                               "snapshot", "press_key", "scroll", "select_option", "upload_file", "wait_for", "evaluate_js"])
     }
 
@@ -966,42 +967,44 @@ struct PanelStoreTests {
         return (WorkspaceStore(fileURL: file), file)
     }
 
-    @Test func yanPanelAcilirKapanirVeHatirlanir() throws {
+    @Test func yanPanelAcilirKuculurVeHatirlanir() throws {
         let (store, file) = makeStore()
         let projectID = store.addProject(at: URL(filePath: "/tmp/ornek"))
-        store.togglePanel(.browser)
-        #expect(store.selectedProject?.sidePanel == .browser)
-        store.togglePanel(.changes)
-        #expect(store.selectedProject?.sidePanel == .changes)
+        // Yeni projede panel açıktır ve seçim ekranını gösterir.
+        #expect(try store.side(of: #require(store.selectedProject)) == SidePanelState())
+        store.toggleSideTab(.browser)
+        store.toggleSideTab(.changes)
         store.setBrowserURL("http://localhost:3000/", for: projectID)
 
         let reopened = WorkspaceStore(fileURL: file)
-        #expect(reopened.selectedProject?.sidePanel == .changes)
+        #expect(try reopened.side(of: #require(reopened.selectedProject)) == SidePanelState(tabs: [.browser, .changes], active: .changes))
         #expect(reopened.selectedProject?.browserURL == "http://localhost:3000/")
-        reopened.togglePanel(.changes)
-        #expect(reopened.selectedProject?.sidePanel == nil)
+        // Görünen sekmenin kısayolu paneli küçültür, yeniden basınca aynı sekme açılır.
+        reopened.toggleSideTab(.changes)
+        #expect(reopened.selectedProject?.side?.isShrunk == true)
+        reopened.toggleSideTab(.changes)
+        #expect(try reopened.visibleSideTab(of: #require(reopened.selectedProject)) == .changes)
+        reopened.closeSideTab(.changes, for: projectID)
+        #expect(try reopened.visibleSideTab(of: #require(reopened.selectedProject)) == .browser)
     }
 
-    @Test func yanYanaGorunumVeSekmeDegisimi() throws {
+    @Test func sekmeYanaAlinirGeriVerilirVeKapanir() throws {
         let (store, _) = makeStore()
         store.addProject(at: URL(filePath: "/tmp/ornek"))
-        let a = try #require(store.addSession(.shell))
-        store.toggleSplit()
-        #expect(store.splitSession == nil)
-
-        let b = try #require(store.addSession(.shell))
-        let c = try #require(store.addSession(.shell))
+        let a = try #require(store.addSession(.shell)), b = try #require(store.addSession(.shell))
         let projectID = try #require(store.selectedProject?.id)
         store.selectSession(a, in: projectID)
-        store.toggleSplit()
-        #expect(store.splitSession?.id == b)
-        // Yandaki sekme seçilince ikisi yer değiştirir.
-        store.selectSession(b, in: projectID)
-        #expect(store.activeSession?.id == b)
-        #expect(store.splitSession?.id == a)
-        store.closeSession(a)
-        #expect(store.splitSession == nil)
-        _ = c
+        store.moveToSide(b)
+        #expect(store.sideSession?.id == b)
+        #expect(store.activeSession?.id == a)
+        #expect(try store.mainSessions(of: #require(store.selectedProject)).map(\.id) == [a])
+        store.returnToMain(b)
+        #expect(store.sideSession == nil)
+        #expect(try store.mainSessions(of: #require(store.selectedProject)).count == 2)
+        store.moveToSide(b)
+        store.closeSession(b)
+        #expect(store.sideSession == nil)
+        #expect(store.selectedProject?.side?.tabs.isEmpty == true)
     }
 
     @Test func calisanVeWorktreeliSekmeOnaysizKapanmaz() throws {
@@ -2108,34 +2111,9 @@ struct TaskLaunchTests {
         #expect(TaskName.derive(name: "", prompt: "  ") == "")
     }
 
-    @Test func sekmeYanaAlinirVeKonusmaKendiKlasorundeSurer() throws {
+    @Test func konusmaKendiKlasorundeSurer() throws {
         let store = WorkspaceStore(fileURL: FileManager.default.temporaryDirectory.appending(path: "kokpit-test-\(UUID().uuidString)/workspace.json"))
         store.addProject(at: URL(filePath: "/tmp/ornek"))
-        let first = try #require(store.addSession(.claude))
-        let second = try #require(store.addSession(.shell))
-        let third = try #require(store.addSession(.shell))
-        store.showInSplit(first)
-        #expect(store.splitSession?.id == first)
-        // Etkin sekme yana alınamaz.
-        store.showInSplit(third)
-        #expect(store.splitSession?.id == first)
-        store.showInSplit(second)
-        #expect(store.splitSession?.id == second)
-        // Yandaki sekme seçilince ikisi yer değiştirir (menüdeki "Sekmelerin yerini değiştir").
-        let projectID = try #require(store.selectedProject?.id)
-        store.selectSession(second, in: projectID)
-        #expect(store.activeSession?.id == second && store.splitSession?.id == third)
-        store.selectSession(third, in: projectID)
-        #expect(store.activeSession?.id == third && store.splitSession?.id == second)
-
-        // Düğmenin ipucu neden kapalı olduğunu söyler; menü satırı sekmenin durumunu taşır.
-        #expect(SplitMenu.help(sessionCount: 1, isSplit: false).contains("ikinci bir sekme aç"))
-        #expect(SplitMenu.help(sessionCount: 2, isSplit: false).hasPrefix("İki sekmeyi aynı anda gösterir"))
-        #expect(SplitMenu.help(sessionCount: 2, isSplit: true).hasPrefix("Yan yana görünümü kapat"))
-        #expect(SplitMenu.title("giriş hatası", status: .idle) == "giriş hatası")
-        #expect(SplitMenu.title("giriş hatası", status: .working) == "giriş hatası · çalışıyor")
-        #expect(SplitMenu.title("giriş hatası", status: .waiting(nil)) == "giriş hatası · yanıt bekliyor")
-
         let account = store.accounts[0].id
         let resumed = try #require(store.resumeConversation("11111111-2222-3333-4444-555555555555", at: "/tmp/baska", account: account))
         #expect(store.selectedProject?.path == "/tmp/baska")

@@ -13,10 +13,10 @@ enum HelpContent {
                 ]),
                 .init(title: "Pencerenin bölümleri", items: [
                     "**Kenar çubuğu:** Genel bakış, projeler ve sekmeleri, altta hesapların kullanım kartı.",
-                    "**Sekme çubuğu:** seçili projenin sekmeleri; sağında yan yana görünüm, Tarayıcı, Değişiklikler ve hesap seçici.",
-                    "**Yan paneller:** Tarayıcı (⌘B) ve Değişiklikler (⌘D) terminalin yanında açılır.",
-                    "**Git geçmişi** (⌘Y) pencerenin altında açılır.",
-                    "**Alt çubuk:** Claude sekmesinde hesap, model, efor ve token göstergeleri.",
+                    "**Sekme çubuğu:** seçili projenin sekmeleri. Üstündeki satırda projenin adı, hesap seçici ve arama durur.",
+                    "**Yan panel:** terminalin sağında açık gelir. Değişiklikler (⌘D), Tarayıcı (⌘B), iOS simülatörü (⇧⌘I), Android emülatörü (⇧⌘A), Tasarım (⇧⌘E) ve terminaller burada sekme olarak durur.",
+                    "**Git alanı** (⌘Y) pencerenin altında açılır: dallar, commit'ler ve commit etme.",
+                    "**Alt çubuk:** solda Git, dal, commit edilmemiş dosya sayısı, Çek ve Gönder; sağda model, efor ve hesap.",
                 ]),
                 .init(title: "Kaldığın yerden açılış", items: [
                     "Uygulamayı kapatıp açtığında projelerin, sekmelerin ve açık paneller geri gelir.",
@@ -29,10 +29,10 @@ enum HelpContent {
             sections: [
                 .init(title: "Sekme açmak ve kapatmak", items: [
                     "Sekme çubuğunda + ile Claude oturumu aç. Yanındaki ok terminal, yeni görev ve başka hesap seçeneklerini gösterir.",
-                    "Sekmeye sağ tıklayınca: **Yanda göster**, **Başka hesapla devam et**, **Sekmeyi kapat**.",
-                    "⌘W odağın bulunduğu sekmeyi kapatır; yan yana görünümde hangi terminaldeysen onu, tarayıcıdaysan tarayıcı sekmesini. Çalışan ya da seni bekleyen sekme kapanmadan önce sorulur.",
+                    "Sekmeye sağ tıklayınca: **Yan panele al**, **Başka hesapla devam et**, **Sekmeyi kapat**.",
+                    "⌘W odağın bulunduğu sekmeyi kapatır: ana alandaki ya da yan paneldeki terminali, tarayıcıdaysan tarayıcı sekmesini. Çalışan ya da seni bekleyen sekme kapanmadan önce sorulur.",
                     "Kenar çubuğunda projenin yanındaki oka tıklayınca altındaki sekmeler gizlenir. Gizliyken projenin yanındaki simge, sekmelerinden en çok ilgi isteyenin durumunu gösterir.",
-                    "Araç çubuğundaki bir simgenin adını ve ne işe yaradığını görmek için imleci üzerinde beklet.",
+                    "Bir simgenin adını ve ne işe yaradığını görmek için imleci üzerinde beklet.",
                     "Projeyi listeden kaldırmak açık sekmelerini kapatır; klasördeki dosyalara dokunulmaz.",
                 ]),
                 .init(title: "Oturum durumları", items: [
@@ -40,11 +40,13 @@ enum HelpContent {
                     "**Seni bekliyor:** izin ya da yanıt bekliyor. Bekleyen oturum sayısı Dock simgesinde rozet olarak görünür.",
                     "**Bitti:** tur tamamlandı, henüz bakmadın.",
                 ]),
-                .init(title: "Yan yana görünüm", items: [
-                    "⌘\\ iki sekmeyi yan yana gösterir: örneğin solda Claude, sağda çalışan sunucunun terminali.",
-                    "Araç çubuğundaki yan yana düğmesi tek tıklamayla açar ya da kapatır. Projede tek sekme varken soluktur: yan yana gösterecek ikinci bir sekme gerekir.",
-                    "Düğmeyi basılı tutunca projedeki öbür sekmeler adları ve durumlarıyla listelenir; seçtiğin yana gelir. Aynı menüde **Sekmelerin yerini değiştir** ve **Yan yana görünümü kapat** vardır.",
-                    "Sekmeye sağ tıklayıp **Yanda göster**'i seçmek de aynı işi görür. Aynı anda en çok iki sekme gösterilir.",
+                .init(title: "Yan panel", items: [
+                    "**+** yeni sekme ekler: Değişiklikler, Tarayıcı, iOS simülatörü, Android emülatörü, Tasarım ya da Terminal. Aradaki çizgiyi sürükleyince genişliği değişir.",
+                    "**Genişlet** (⇧⌘↩) paneli oturumun yerine yayar; altta Claude'a yazabileceğin bir satır kalır. **Oturumu göster** eski düzene döner.",
+                    "**Küçült** (⌥⌘B) paneli sağda ince bir simge şeridine indirir; simgeye tıklayınca sekme açılır.",
+                    "**Yeni pencereye taşı** (⌥⌘O) sekmeyi ayrı bir pencereye alır. Pencereyi kapatınca sekme panele döner.",
+                    "⌘\\ projedeki sıradaki sekmeyi yan panele alır ya da yandakini geri verir: örneğin solda Claude, sağda sunucunun terminali.",
+                    "Panelin proje açılınca nasıl geleceğini Ayarlar › Yan panel'den seçersin.",
                 ]),
                 .init(title: "Açılış komutu", items: [
                     "Bir terminal sekmesine sağ tıklayıp **Açılış komutu ekle…** de. Sekme her başladığında komut kendiliğinden çalışır.",
@@ -194,7 +196,7 @@ enum HelpContent {
                     "Panel değişen dosyaları durumu (değişti, yeni, silindi, taşındı) ve satır sayılarıyla listeler. Dosyalar tek tek gösterilir: listeden seç ya da oklarla gez.",
                     "**İncelendi, sonraki** dosyayı işaretler ve incelenmemiş sıradaki dosyaya geçer. Dosya sonradan değişirse işareti düşer. İşaretler uygulama kapanınca sıfırlanır.",
                     "Satırın içinde değişen parça ayrıca vurgulanır. Aradaki değişmeyen satırlar gizlidir; tıklayınca açılır.",
-                    "**Genişlet** paneli büyütür: dosyalar solda durur, dosyanın eski ve yeni hali yan yana görünür. **Tek sütun** ile alt alta görünüme dönersin.",
+                    "**Genişlet** paneli büyütür: dosyalar solda durur, bütün farklar sağda alt alta görünür. **Yan yana** her dosyanın eski ve yeni halini iki sütunda gösterir.",
                     "Bir fark satırına sağ tıklayıp **Bu satırı Claude'a gönder**'i seçince satır etkin sekmeye yazılır; yorumunu ekleyip Return'e basarsın.",
                 ]),
                 .init(title: "Kapsam: neye bakıyorsun?", items: [
@@ -278,13 +280,18 @@ enum HelpContent {
                     "Bir dala sağ tıklayıp **Bu dala geç**'i seç, ya da dalı seçip listenin üstündeki **Bu dala geç** düğmesine bas.",
                     "Uzak bir dalda **Yerel dal olarak al ve geç** aynı adlı yerel dalı oluşturur ve uzak dalı izlemesini sağlar; yerel dal zaten varsa ona geçilir.",
                     "Kaydedilmemiş değişikliklerin yeni dalda ezilecekse git geçişi reddeder ve hiçbir şey değişmez; nedeni listenin üstünde yazar. Zorlama yoktur.",
-                    "Pencerenin en üstünde, proje adının yanında üzerinde olduğun dal yazar; etkin sekme ayrı bir çalışma kopyasındaysa o kopyanın dalı görünür. Tıklayınca yerel dallar listelenir ve seçtiğine geçilir; Git geçmişi paneli kapalıyken de çalışır.",
+                    "Alt çubukta üzerinde olduğun dal yazar; etkin sekme ayrı bir çalışma kopyasındaysa o kopyanın dalı görünür. Tıklayınca yerel dallar listelenir ve seçtiğine geçilir; Git alanı kapalıyken de çalışır.",
                     "Claude çalışırken dal değiştirilemez. Etiketlere geçilmez.",
+                ]),
+                .init(title: "Commit etmek", items: [
+                    "Listenin ilk satırı commit edilmemiş dosyalardır. Seçince sağda dosyalar ve ileti alanı görünür; işaretini kaldırdığın dosya commit'e girmez.",
+                    "**Commit et ve gönder** commit'ten sonra dalı uzak depoya da gönderir ve önce onay ister.",
+                    "Dosyaya tıklayınca farkı yan panelde açılır. İçi boş noktalı commit'ler henüz gönderilmemiştir.",
                 ]),
                 .init(title: "Fetch, pull ve push", items: [
                     "**Fetch** uzak depodaki yenilikleri indirir; dosyalarına ve dallarına dokunmaz. Dalların yanındaki ↑ ve ↓ sayıları güncellenir.",
-                    "**Pull** üzerinde olduğun dalı uzak dalıyla günceller. Düğmeye basınca git ayarındaki yöntem kullanılır; yanındaki oktan **Merge ile güncelle** ya da **Rebase ile güncelle** seçilir.",
-                    "**Push** üzerinde olduğun dalı uzak depoya gönderir ve önce onay ister. Dal uzakta yoksa oluşturulur. Zorlama (force push) yoktur: uzak dal ilerideyse push reddedilir, önce pull yaparsın.",
+                    "**Çek** üzerinde olduğun dalı uzak dalıyla git ayarındaki yöntemle günceller. Yöntemi kendin seçmek için aramanın yanındaki ⋯ menüsünden **Merge ile çek** ya da **Rebase ile çek**'i kullan. Fetch de aynı menüdedir.",
+                    "**Gönder** üzerinde olduğun dalı uzak depoya gönderir ve önce onay ister. Dal uzakta yoksa oluşturulur. Zorlama (force push) yoktur: uzak dal ilerideyse gönderme reddedilir, önce çekersin.",
                     "Pull çakışma çıkarırsa Kokpit bunu bildirir ama çözmez; çakışmayı terminalde ya da Claude'la çözersin.",
                     "Kokpit git'i senin kurulu ayarlarınla çalıştırır. Parola ya da SSH parolası soran bir depoda işlem hata verir; o durumda terminalden yap. Uzak depo iki dakika yanıt vermezse işlem durdurulur.",
                     "Claude çalışırken bu düğmeler kapalıdır.",
@@ -395,6 +402,26 @@ enum HelpContent {
                 ]),
             ]),
         HelpTopic(
+            id: "cihazlar", title: "iOS ve Android", symbol: "iphone",
+            intro: "iOS simülatörünü ve Android emülatörünü yan panelde açar, uygulamanı orada dener, Claude'a da gösterirsin. ⇧⌘I ve ⇧⌘A ile açılır.",
+            sections: [
+                .init(title: "Cihazı kullanmak", items: [
+                    "Üstteki cihaz adından başka bir cihaz seçer, açar ya da kapatırsın. Kokpit'in açtığı cihazlar Kokpit kapanınca kapanır.",
+                    "Fareyle dokunur ve sürüklersin; ekrana tıkladıktan sonra klavyeyle yazarsın.",
+                    "Sağdaki düğmeler ana ekrana döner, cihazı çevirir, koyu görünüme geçer ve ekran görüntüsünü panoya kopyalar. Android'de sağ tık geri tuşudur.",
+                    "iOS için Xcode, Android için Android Studio ve en az bir sanal cihaz gerekir. Kokpit kendisi bir şey kurmaz.",
+                    "Android emülatörü Android Studio'dan açıldıysa ekranı burada görünmeyebilir; kapatıp Kokpit'ten başlat.",
+                ]),
+                .init(title: "Çalıştır", items: [
+                    "**Çalıştır** projenin kendi komutunu yan panelde bir terminalde başlatır. Komut proje dosyalarından bulunur; bulunamazsa sorulur.",
+                    "Komutu Ayarlar › Yan panel'den ya da düğmeye sağ tıklayıp değiştirirsin. `{cihaz}` yerine seçili cihazın kimliği yazılır.",
+                ]),
+                .init(title: "Claude ile", items: [
+                    "**Claude'a göster** ekran görüntüsünü Claude'un giriş satırına ekler; sorunu yazıp Return'e basarsın.",
+                    "Claude cihazı kendisi de açabilir, ekrana bakabilir, dokunabilir ve yazabilir. O sırada altta ne yaptığı yazar; **Durdur** ile izni kesersin.",
+                ]),
+            ]),
+        HelpTopic(
             id: "tarayici", title: "Tarayıcı", symbol: "globe",
             intro: "Terminalin yanında açılan bir tarayıcı: geliştirdiğin sayfayı görürsün, Claude da aynı sayfayı görüp kullanabilir. ⌘B ile açılır.",
             sections: [
@@ -404,10 +431,10 @@ enum HelpContent {
                     "Adres alanı sitenin adını gösterir; tıklayınca adresin tamamı düzenlenir.",
                     "**Konsol** bölümü açık sayfanın hata ve uyarılarını gösterir; başka sayfaya geçince temizlenir.",
                     "Panel sitelere bu Mac'teki Safari olarak görünür. Reklam ya da içerik engelleyici yoktur.",
-                    "Sağ üstteki oklar paneli genişletir ya da eski genişliğine döndürür. ⋯ menüsünde adresi kopyalama, varsayılan tarayıcıda açma ve çerez içe aktarma bulunur.",
+                    "⋯ menüsünde adresi kopyalama, varsayılan tarayıcıda açma ve çerez içe aktarma bulunur.",
                 ]),
                 .init(title: "Sekmeler", items: [
-                    "Üst şeritteki + düğmesi yeni bir tarayıcı sekmesi açar; sekmeye tıklayınca seçilir, × ile kapanır. Bir projede en çok 12 sekme açılır.",
+                    "Her sayfa yan panelin şeridinde ayrı bir sekmedir; + menüsünden **Tarayıcı** yeni sayfa açar, × kapatır. Bir projede en çok 12 sayfa açılır.",
                     "Yeni pencerede açılmak isteyen bağlantılar ve açılır pencereler yeni sekmede açılır; kendini kapatan pencere onu açan sekmeye döner. Terminalde tıkladığın localhost bağlantısı da, seçili sekme doluysa, yeni sekmede açılır.",
                     "Her projenin kendi sekmeleri vardır ve uygulamayı kapatıp açınca geri gelir. Çerezler hesaba bağlıdır: aynı hesabı kullanan projeler oturumları paylaşır.",
                 ]),
@@ -472,7 +499,7 @@ enum HelpContent {
             ]),
         HelpTopic(
             id: "ayarlar", title: "Ayarlar", symbol: "gearshape",
-            intro: "⌘, ile açılır. Beş bölümü vardır: Genel, Hesaplar, İstemler, Tarayıcı, Telefon.",
+            intro: "⌘, ile açılır. Altı bölümü vardır: Genel, Yan panel, Hesaplar, İstemler, Tarayıcı, Telefon.",
             sections: [
                 .init(title: "Genel", items: [
                     "**Görünüm:** koyu, açık ya da sistemle aynı.",
@@ -511,11 +538,16 @@ enum HelpContent {
                 .init(keys: "⌥⌘T", action: "Yeni terminal sekmesi"),
                 .init(keys: "⇧⌘T", action: "Yeni görev (ayrı worktree)"),
                 .init(keys: "⌘O", action: "Proje ekle"),
-                .init(keys: "⌘B", action: "Tarayıcı panelini aç ya da kapat"),
-                .init(keys: "⌘D", action: "Değişiklikler panelini aç ya da kapat"),
-                .init(keys: "⌘Y", action: "Git geçmişi panelini aç ya da kapat"),
-                .init(keys: "⇧⌘E", action: "Tasarım panelini aç ya da kapat"),
-                .init(keys: "⌘\\", action: "Sekmeleri yan yana göster"),
+                .init(keys: "⌘B", action: "Tarayıcı sekmesini aç ya da paneli küçült"),
+                .init(keys: "⌘D", action: "Değişiklikler sekmesini aç ya da paneli küçült"),
+                .init(keys: "⇧⌘I", action: "iOS simülatörünü aç ya da paneli küçült"),
+                .init(keys: "⇧⌘A", action: "Android emülatörünü aç ya da paneli küçült"),
+                .init(keys: "⌘Y", action: "Git alanını aç ya da kapat"),
+                .init(keys: "⇧⌘E", action: "Tasarım sekmesini aç ya da paneli küçült"),
+                .init(keys: "⌘\\", action: "Sekmeyi yan panele al ya da geri ver"),
+                .init(keys: "⌥⌘B", action: "Yan paneli küçült ya da aç"),
+                .init(keys: "⇧⌘↩", action: "Yan paneli genişlet ya da oturumu göster"),
+                .init(keys: "⌥⌘O", action: "Yan sekmeyi yeni pencereye taşı"),
                 .init(keys: "⌘1 … ⌘9", action: "Yeni sekmelerin hesabını değiştir"),
                 .init(keys: "⌘F", action: "Terminalde bul"),
                 .init(keys: "⌘G", action: "Sonrakini bul"),

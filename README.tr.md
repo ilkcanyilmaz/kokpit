@@ -44,6 +44,7 @@ web sayfası bu örnek projeye ait.*
 - **Paralel çalış.** **⇧⌘T** ile yeni görev için ayrı bir Git çalışma kopyası aç. **⌘K** ile açık sekmelerde, eski konuşmalarda ve kayıtlı istemlerde ara.
 - **Hesapları ayır.** Projeye varsayılan bir Claude hesabı ata. Aynı projede farklı bir hesapla sekme açıp hesapları renklerinden ayırt edebilirsin.
 - **Önizlemeyi paylaş.** **⌘B** ile tarayıcıyı aç. Bir sayfa öğesini seçip Claude’a gönder. İstediğin anda tarayıcının kontrolünü geri al.
+- **Telefonda dene.** Yan panelde **+** ile iOS simülatörünü ya da Android emülatörünü aç. **Çalıştır** projenin kendi komutunu çalıştırır; Claude cihazda dokunabilir, yazabilir ve ekran görüntüsü alabilir. iOS için Xcode, Android için sanal cihazı olan Android Studio gerekir.
 - **Kaldığın yere dön.** Proje sekmelerini yeniden açıp Claude konuşmalarını sürdürebilirsin. Kabuk sekmeleri yeni bir süreç başlatır. İsteğe bağlı kayıt, eski çıktıyı salt okunur olarak gösterir.
 
 <a id="iphoneda"></a>

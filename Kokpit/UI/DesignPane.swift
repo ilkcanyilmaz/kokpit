@@ -81,7 +81,6 @@ struct DesignPane: View {
                     .buttonStyle(.borderless)
                     .help(folder)
             }
-            PanelCloseButton(title: "Tasarımı kapat (⇧⌘E)") { store.togglePanel(.design) }
         }
         .padding(.horizontal, 12)
         .frame(height: 40)

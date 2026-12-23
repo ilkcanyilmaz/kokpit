@@ -48,6 +48,8 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+        # Xcode'un simülatör ekranını Kokpit'in içine taşıyan Objective-C köprüsü.
+        SWIFT_OBJC_BRIDGING_HEADER: Kokpit/Kokpit-Bridging-Header.h
         KOKPIT_UPDATE_FEED: ""
         KOKPIT_UPDATE_KEY: ""
       configs:

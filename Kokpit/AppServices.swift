@@ -6,6 +6,7 @@ import OSLog
 final class AppServices {
     let store: WorkspaceStore
     let browsers = BrowserHub()
+    let devices = DeviceHub()
     let usage = UsageMonitor()
     let turns = TurnLog()
     let sleep = SleepLock()
@@ -61,14 +62,18 @@ final class AppServices {
         }
         // Claude'un dahili tarayıcıyı kullanabilmesi için yerel MCP sunucusu. Kurulamazsa tarayıcı yalnızca elle kullanılır.
         let browsers = browsers
+        let devices = devices
         do {
             let server = try MCPServer(directory: directory) { sessionID, accountID, name, arguments in
                 guard let project = store.browserProject(for: sessionID, authorizedAccount: accountID) else {
                     return .failure("Tarayıcıya erişmek için proje ve Claude sekmesi aynı hesapta açık olmalı.")
                 }
-                let tabs = browsers.tabs(for: project, account: store.account(for: project)) { store.setBrowserTabs($0, selected: $1, for: project.id) }
+                if DeviceHub.toolNames.contains(name) {
+                    return await devices.runTool(name, arguments: arguments) { store.openSideTab(.device($0), for: project.id) }
+                }
+                let tabs = browsers.tabs(for: project, store: store)
                 // Yalnızca sayfa açılırken gösterilir; kullanıcının kapattığı panel her araç çağrısında geri gelmesin.
-                if name == "navigate" { store.setSidePanel(.browser, for: project.id) }
+                if name == "navigate" { store.openSideTab(.browser, for: project.id) }
                 tabs.allowsScripts = store.preferences.claudeRunsPageScripts
                 let session = project.sessions.first { $0.id == sessionID }
                 tabs.uploadRoots = Set([project.path] + [session.map { store.directory(of: $0, in: project) }].compactMap(\.self)).map { URL(filePath: $0) }
@@ -96,12 +101,12 @@ final class AppServices {
             }
             guard !store.showsOverview, let project = store.selectedProject else { return nil }
             let focus = window.firstResponder as? NSView
-            if project.sidePanel == .browser, let tabs = browsers.existing(for: project.id), focus?.isDescendant(of: tabs.selected.webView) == true {
-                tabs.close(tabs.selectedID)
+            if store.visibleSideTab(of: project) == .browser, let page = browsers.existing(for: project.id)?.panelPage, focus?.isDescendant(of: page.webView) == true {
+                SideContext(store: store, browsers: browsers, turns: turns, devices: devices).close(.page(page), in: project)
                 return nil
             }
-            // Yan yana görünümde odak hangi terminaldeyse o kapanır.
-            let focused = [store.splitSession, store.activeSession].compactMap(\.self).first { session in
+            // Yan panelde de bir oturum açıksa odak hangi terminaldeyse o kapanır.
+            let focused = [store.sideSession, store.activeSession].compactMap(\.self).first { session in
                 TerminalPane.views[session.id].map { focus?.isDescendant(of: $0) == true } ?? false
             }
             if let session = focused ?? store.activeSession { store.requestClose(session.id) }
@@ -127,8 +132,8 @@ final class AppServices {
             }
         }
         if let project = store.selectedProject {
-            if ProcessInfo.processInfo.arguments.contains("-browser") { store.setSidePanel(.browser, for: project.id) }
-            if ProcessInfo.processInfo.arguments.contains("-changes") { store.setSidePanel(.changes, for: project.id) }
+            if ProcessInfo.processInfo.arguments.contains("-browser") { store.openSideTab(.browser, for: project.id) }
+            if ProcessInfo.processInfo.arguments.contains("-changes") { store.openSideTab(.changes, for: project.id) }
         }
 
         remote.apply()
@@ -162,6 +167,7 @@ final class AppServices {
         let shutdown: @MainActor () -> Void = { [weak self] in
             remote.stop()
             self?.mcp?.stop()
+            devices.shutdown()
             saveScrollback()
         }
         // `kill` ile kapatılınca da çıktı kaydedilir; sonra uygulama olağan yoldan kapanır.

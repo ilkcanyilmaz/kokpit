@@ -505,18 +505,24 @@ final class ChangesModel {
 
     private func loadPage() async {
         guard let file = selectedFile else { return page = nil }
-        let directory = directory, range = range, scope = scope
+        let directory = directory, scope = scope
+        let loaded = await page(for: file)
+        if file.path == selectedPath, directory == self.directory, scope == self.scope { page = loaded }
+    }
+
+    /// Seçili olmayan bir dosyanın farkı; genişletilmiş panelde dosyalar alt alta gösterilir.
+    func page(for file: ChangedFile) async -> DiffPage {
+        let directory = directory
         let lines = if let range {
             await GitService.diff(of: file.path, from: range.from, to: range.to, in: directory)
         } else {
             await GitService.diff(of: file, since: scope == .branch ? base?.commit ?? "HEAD" : "HEAD", in: directory)
         }
-        let loaded = await Self.page(path: file.path, lines: lines)
-        if file.path == selectedPath, directory == self.directory, scope == self.scope { page = loaded }
+        return await Self.page(path: file.path, lines: lines)
     }
 
     /// Bölümleme ana iş parçacığının dışında yapılır; büyük farkta arayüz takılmasın.
-    private nonisolated static func page(path: String, lines: [DiffLine]) async -> DiffPage {
+    nonisolated static func page(path: String, lines: [DiffLine]) async -> DiffPage {
         DiffPage(path: path, sections: DiffSection.build(from: lines))
     }
 }

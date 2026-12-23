@@ -3,17 +3,16 @@ import SwiftUI
 /// Araç çubuğundaki uyku kilidi göstergesi: durumu adıyla gösterir, tıklanınca açıklamalı anahtarı açar.
 struct SleepLockButton: View {
     let lock: SleepLock
+    var showsTitle = true
     @State private var isShowingDetails = false
 
     var body: some View {
         Button { isShowingDetails.toggle() } label: {
-            Label {
-                Text(lock.isOn == true ? "Hep uyanık" : "Uyku normal")
-            } icon: {
+            HStack(spacing: 5) {
                 Image(systemName: lock.isOn == true ? "cup.and.saucer.fill" : "moon.zzz")
                     .foregroundStyle(lock.isOn == true ? Color.orange : Color.secondary)
+                if showsTitle { Text(lock.isOn == true ? "Hep uyanık" : "Uyku normal").fixedSize() }
             }
-            .labelStyle(.titleAndIcon)
         }
         .tip(lock.isOn == true ? "Mac hiç uyumuyor" : "Mac normal uyuyor", shortcut: "⌃⌥⌘U",
              "Uyku kilidi. Tıklayınca açıp kapatabilir, ne işe yaradığını görebilirsin.")

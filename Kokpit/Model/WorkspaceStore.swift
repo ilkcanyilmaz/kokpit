@@ -88,6 +88,8 @@ final class WorkspaceStore {
         if !state.accounts.contains(where: \.isDefault) {
             state.accounts.insert(Account(name: "Varsayılan"), at: 0)
         }
+        for index in state.projects.indices { migrateSide(at: index) }
+        if let id = state.selectedProjectID { applySideStart(to: id) }
         // Açılışta bütün sekmeler kaldığı yerden başlar: Claude sekmeleri konuşmalarına döner, terminaller klasörlerinde açılır.
         started = Set(state.projects.flatMap { $0.sessions.map(\.id) })
     }
@@ -146,16 +148,208 @@ final class WorkspaceStore {
         }
     }
 
-    func setSidePanel(_ panel: SidePanel?, for projectID: Project.ID) {
-        guard let index = state.projects.firstIndex(where: { $0.id == projectID }), state.projects[index].sidePanel != panel else { return }
-        state.projects[index].sidePanel = panel
+    /// Eski sürümün tek yan panelini ve yan yana sekmesini yan panel sekmelerine taşır.
+    private func migrateSide(at index: Int) {
+        let project = state.projects[index]
+        guard project.sidePanel != nil || project.splitSessionID != nil else { return }
+        if project.side == nil {
+            var side = SidePanelState()
+            if let split = project.splitSessionID, split != project.selectedSessionID, project.sessions.contains(where: { $0.id == split }) {
+                side.open(.session(split))
+            }
+            if let panel = project.sidePanel { side.open(panel.tab) }
+            state.projects[index].side = side
+        }
+        state.projects[index].sidePanel = nil
+        state.projects[index].splitSessionID = nil
+    }
+
+    /// Ayarda "hep açık" ya da "hep küçültülmüş" seçiliyse proje açılırken panel o hale gelir.
+    private func applySideStart(to projectID: Project.ID) {
+        guard preferences.sidePanelStart != .remember, let index = state.projects.firstIndex(where: { $0.id == projectID }) else { return }
+        var side = side(of: state.projects[index])
+        side.isShrunk = preferences.sidePanelStart == .shrunk
+        state.projects[index].side = side
+        expandedSides.remove(projectID)
+    }
+
+    // MARK: Yan panel
+
+    /// Ayrı pencereye alınmış bir yan sekme. Pencere kapanınca sekme panele döner; uygulama kapanınca da öyle.
+    struct SideWindow: Codable, Hashable, Identifiable, Sendable {
+        var projectID: Project.ID
+        var tab: SideTab
+        /// Tarayıcıda hangi sayfa.
+        var page: UUID?
+        var id: String { "\(projectID.uuidString)|\(tab.rawValue)|\(page?.uuidString ?? "")" }
+    }
+
+    private(set) var sideWindows: [SideWindow] = []
+    /// Yan paneli genişletilmiş projeler: panel oturumun yerini kaplar. Diske yazılmaz.
+    private(set) var expandedSides: Set<Project.ID> = []
+
+    /// Projenin yan paneli. Panel hiç açılmamışsa ayarlardaki başlangıç hali.
+    func side(of project: Project) -> SidePanelState {
+        if let side = project.side { return side }
+        let first = preferences.firstSideTab
+        return SidePanelState(tabs: first.map { [$0] } ?? [], active: first, isShrunk: preferences.sidePanelStart == .shrunk)
+    }
+
+    /// Panelin şeridinde görünen sekmeler; ayrı penceredekiler hariç. Tarayıcının sayfaları tek tek ayrılır, sekmesi kalır.
+    func dockedTabs(of project: Project) -> [SideTab] {
+        side(of: project).tabs.filter { !isDetached($0, in: project.id) }
+    }
+
+    func isDetached(_ tab: SideTab, in projectID: Project.ID) -> Bool {
+        sideWindows.contains { $0.projectID == projectID && $0.tab == tab && $0.page == nil }
+    }
+
+    func isSideExpanded(_ project: Project) -> Bool {
+        expandedSides.contains(project.id) && !side(of: project).isShrunk
+    }
+
+    /// Panelde o an görünen sekme; panel küçükse ya da seçim ekranı açıksa `nil`.
+    func visibleSideTab(of project: Project) -> SideTab? {
+        let side = side(of: project)
+        guard !side.isShrunk, let active = side.active, !isDetached(active, in: project.id) else { return nil }
+        return active
+    }
+
+    private func changeSide(of projectID: Project.ID, _ change: (inout SidePanelState) -> Void) {
+        guard let index = state.projects.firstIndex(where: { $0.id == projectID }) else { return }
+        let old = side(of: state.projects[index])
+        var side = old
+        change(&side)
+        if side.isShrunk { expandedSides.remove(projectID) }
+        guard side != old else { return }
+        state.projects[index].side = side
+        markSeenIfFrontmost()
         save()
     }
 
-    /// Aynı panel açıksa kapatır, değilse onu açar.
-    func togglePanel(_ panel: SidePanel) {
+    /// Sekmeyi açar ve gösterir. Ayrı penceredeyse orada kalır.
+    func openSideTab(_ tab: SideTab, for projectID: Project.ID) {
+        guard !isDetached(tab, in: projectID) else { return }
+        changeSide(of: projectID) { $0.open(tab) }
+        focusedSideSession = tab.sessionID
+        markSeenIfFrontmost()
+    }
+
+    /// Kısayollar: sekme görünüyorsa paneli küçültür, değilse sekmeyi açar.
+    func toggleSideTab(_ tab: SideTab) {
         guard let project = selectedProject else { return }
-        setSidePanel(project.sidePanel == panel ? nil : panel, for: project.id)
+        if visibleSideTab(of: project) == tab { setSideShrunk(true, for: project.id) } else { openSideTab(tab, for: project.id) }
+    }
+
+    /// Sekmeyi panelden çıkarır. Oturum sekmesi kapanmaz, ana alana döner; kapatmak için `requestClose` kullanılır.
+    func closeSideTab(_ tab: SideTab, for projectID: Project.ID) {
+        // Tarayıcının ayrı penceredeki sayfaları açık kalır.
+        sideWindows.removeAll { $0.projectID == projectID && $0.tab == tab && $0.page == nil }
+        changeSide(of: projectID) { $0.remove(tab) }
+        reselectActive(in: projectID)
+    }
+
+    func setSideShrunk(_ shrunk: Bool, for projectID: Project.ID) {
+        changeSide(of: projectID) { $0.isShrunk = shrunk }
+    }
+
+    func toggleSide() {
+        guard let project = selectedProject else { return }
+        setSideShrunk(!side(of: project).isShrunk, for: project.id)
+    }
+
+    /// Paneli oturumun yerini kaplayacak kadar genişletir ya da eski genişliğine döndürür.
+    func toggleSideExpanded() {
+        guard let project = selectedProject else { return }
+        if isSideExpanded(project) {
+            expandedSides.remove(project.id)
+        } else {
+            setSideShrunk(false, for: project.id)
+            expandedSides.insert(project.id)
+        }
+        markSeenIfFrontmost()
+    }
+
+    /// Sekmeyi ayrı pencereye alır. Panelde başka sekme kalmazsa panel küçülür.
+    func detachSideTab(_ tab: SideTab, page: UUID? = nil, for projectID: Project.ID, remainingPages: Int = 0) {
+        guard let project = state.projects.first(where: { $0.id == projectID }), side(of: project).tabs.contains(tab) else { return }
+        let window = SideWindow(projectID: projectID, tab: tab, page: page)
+        guard !sideWindows.contains(window) else { return }
+        sideWindows.append(window)
+        expandedSides.remove(projectID)
+        // Tarayıcının başka sayfası panelde kaldıysa sekmesi de kalır.
+        let docked = dockedTabs(of: project).filter { $0 != tab || (page != nil && remainingPages > 0) }
+        changeSide(of: projectID) { side in
+            if docked.isEmpty { side.isShrunk = true } else if !docked.contains(tab), side.active == tab { side.active = docked.last }
+        }
+        if let id = tab.sessionID { started.insert(id) }
+    }
+
+    /// Penceredeki sekmeyi panele geri alır ve seçer.
+    func dockSideWindow(_ window: SideWindow) {
+        guard let index = sideWindows.firstIndex(of: window) else { return }
+        sideWindows.remove(at: index)
+        changeSide(of: window.projectID) { $0.open(window.tab) }
+    }
+
+    /// Kapanan bir tarayıcı sayfasının penceresini kaldırır.
+    func forgetSidePage(_ page: UUID) {
+        sideWindows.removeAll { $0.page == page }
+    }
+
+    /// Geçmişte seçilen bir commit'in dosyası; Değişiklikler sekmesi kapatılana kadar bunun farkını gösterir.
+    struct CommitFile: Equatable, Sendable {
+        var file: ChangedFile
+        var detail: CommitDetail
+        var directory: String
+    }
+
+    private(set) var commitFiles: [Project.ID: CommitFile] = [:]
+
+    func showCommitFile(_ file: CommitFile?, for projectID: Project.ID) {
+        commitFiles[projectID] = file
+        if file != nil { openSideTab(.changes, for: projectID) }
+    }
+
+    /// Değişiklikler sekmesinde açılması istenen dosya; sekme okuyunca temizler.
+    private(set) var requestedChanges: [Project.ID: String] = [:]
+
+    func showChange(_ path: String, for projectID: Project.ID) {
+        commitFiles[projectID] = nil
+        requestedChanges[projectID] = path
+        openSideTab(.changes, for: projectID)
+    }
+
+    func takeRequestedChange(for projectID: Project.ID) -> String? { requestedChanges.removeValue(forKey: projectID) }
+
+    // MARK: Çalıştır komutu
+
+    func runCommand(_ platform: DevicePlatform, for project: Project) -> String? { project.runCommands?[platform.rawValue] }
+
+    /// Boş komut elle yazılanı siler; projede bulunan komuta dönülür.
+    func setRunCommand(_ command: String, _ platform: DevicePlatform, for projectID: Project.ID) {
+        guard let index = state.projects.firstIndex(where: { $0.id == projectID }) else { return }
+        let trimmed = command.trimmingCharacters(in: .whitespacesAndNewlines)
+        var commands = state.projects[index].runCommands ?? [:]
+        commands[platform.rawValue] = trimmed.isEmpty ? nil : trimmed
+        state.projects[index].runCommands = commands.isEmpty ? nil : commands
+        save()
+    }
+
+    /// Çalıştır düğmesinin açtığı terminaller. Diske yazılmaz.
+    private(set) var runSessions: [Project.ID: [DevicePlatform: Session.ID]] = [:]
+
+    /// Komutu yan panelde yeni bir terminalde çalıştırır; önceki çalıştırmanın terminali kapanır. Görünen sekme değişmez.
+    func run(_ command: String, on platform: DevicePlatform, in projectID: Project.ID) {
+        if let old = runSessions[projectID]?[platform], project(containing: old) != nil { closeSession(old) }
+        guard let id = addSideTerminal(to: projectID, selects: false) else { return }
+        runSessions[projectID, default: [:]][platform] = id
+        // Kabuk açılış dosyalarını okumadan yazılan komut kaybolabilir.
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.2))
+            guard let self, isRunning(id) else { return }
+            enqueue(InputRequest(text: command, submit: true), for: id)
+        }
     }
 
     /// Seçili projede Git geçmişi panelini açar ya da kapatır.
@@ -190,35 +384,70 @@ final class WorkspaceStore {
         state.projects.first { $0.sessions.contains { $0.id == sessionID } }
     }
 
-    // MARK: Yan yana görünüm
+    // MARK: Yandaki oturumlar
 
-    /// Seçili projede etkin sekmenin yanında gösterilen sekme.
-    var splitSession: Session? {
-        guard let project = selectedProject, let id = project.splitSessionID, id != project.selectedSessionID else { return nil }
+    /// Klavye odağını alacak yandaki oturum. `nil`: odak ana alandaki etkin oturumdadır.
+    private(set) var focusedSideSession: Session.ID?
+
+    /// Ana alandaki sekmeler: yan panele alınanlar hariç.
+    func mainSessions(of project: Project) -> [Session] {
+        let tabs = side(of: project).tabs
+        return project.sessions.filter { !tabs.contains(.session($0.id)) }
+    }
+
+    /// Seçili projede yan panelde o an görünen oturum.
+    var sideSession: Session? {
+        guard let project = selectedProject, let id = visibleSideTab(of: project)?.sessionID else { return nil }
         return project.sessions.first { $0.id == id }
     }
 
-    /// Yan yana görünümü kapatır; kapalıysa etkin sekmeden sonraki sekmeyi yana alır.
-    func toggleSplit() {
-        guard let index = state.projects.firstIndex(where: { $0.id == state.selectedProjectID }) else { return }
-        let project = state.projects[index]
-        if splitSession != nil {
-            state.projects[index].splitSessionID = nil
-        } else if let position = project.sessions.firstIndex(where: { $0.id == project.selectedSessionID }), project.sessions.count > 1 {
-            let other = project.sessions[(position + 1) % project.sessions.count]
-            state.projects[index].splitSessionID = other.id
-            started.insert(other.id)
-        }
-        markSeenIfFrontmost()
-        save()
+    /// Oturumu yan panele alır. Ana alanda en az bir oturum kalır.
+    func moveToSide(_ sessionID: Session.ID) {
+        guard let project = project(containing: sessionID) else { return }
+        let main = mainSessions(of: project)
+        guard main.contains(where: { $0.id == sessionID }), main.count > 1 else { return }
+        started.insert(sessionID)
+        openSideTab(.session(sessionID), for: project.id)
+        reselectActive(in: project.id, near: main.firstIndex { $0.id == sessionID } ?? 0)
     }
 
-    /// Verilen sekmeyi etkin sekmenin yanında gösterir. Etkin sekmenin kendisi yana alınamaz.
-    func showInSplit(_ sessionID: Session.ID) {
-        guard let index = state.projects.firstIndex(where: { $0.sessions.contains { $0.id == sessionID } }),
-              state.projects[index].selectedSessionID != sessionID else { return }
-        state.projects[index].splitSessionID = sessionID
-        started.insert(sessionID)
+    /// Yandaki oturumu ana alana alır ve seçer.
+    func returnToMain(_ sessionID: Session.ID) {
+        guard let project = project(containing: sessionID) else { return }
+        closeSideTab(.session(sessionID), for: project.id)
+        selectSession(sessionID, in: project.id)
+    }
+
+    /// ⌘\\: yanda bir oturum görünüyorsa ana alana döner; yoksa etkin sekmeden sonraki oturum yana alınır.
+    func toggleSideSession() {
+        guard let project = selectedProject else { return }
+        if let session = sideSession { return returnToMain(session.id) }
+        let main = mainSessions(of: project)
+        guard main.count > 1, let position = main.firstIndex(where: { $0.id == project.selectedSessionID }) else { return }
+        moveToSide(main[(position + 1) % main.count].id)
+    }
+
+    /// Yan panelde yeni bir terminal açar; ana alandaki seçim değişmez.
+    @discardableResult
+    func addSideTerminal(to projectID: Project.ID? = nil, selects: Bool = true) -> Session.ID? {
+        guard let index = state.projects.firstIndex(where: { $0.id == projectID ?? state.selectedProjectID }) else { return nil }
+        let session = Session(kind: .shell, accountID: account(for: state.projects[index]).id)
+        state.projects[index].sessions.append(session)
+        started.insert(session.id)
+        changeSide(of: state.projects[index].id) { side in
+            if selects { side.open(.session(session.id)) } else { side.tabs.append(.session(session.id)) }
+        }
+        if selects { focusedSideSession = session.id }
+        return session.id
+    }
+
+    /// Ana alanda seçili sekme kalmadıysa (kapandı ya da yana alındı) komşusunu seçer.
+    private func reselectActive(in projectID: Project.ID, near position: Int = 0) {
+        guard let index = state.projects.firstIndex(where: { $0.id == projectID }) else { return }
+        let main = mainSessions(of: state.projects[index])
+        guard !main.contains(where: { $0.id == state.projects[index].selectedSessionID }) else { return }
+        state.projects[index].selectedSessionID = main.isEmpty ? nil : main[min(position, main.count - 1)].id
+        startSelected()
         markSeenIfFrontmost()
         save()
     }
@@ -462,6 +691,10 @@ final class WorkspaceStore {
         guard let index = state.projects.firstIndex(where: { $0.id == id }) else { return }
         for session in state.projects[index].sessions { forget(session.id) }
         state.projects.remove(at: index)
+        sideWindows.removeAll { $0.projectID == id }
+        expandedSides.remove(id)
+        commitFiles[id] = nil
+        runSessions[id] = nil
         if state.selectedProjectID == id { state.selectedProjectID = state.projects.first?.id }
         startSelected()
         markSeenIfFrontmost()
@@ -470,6 +703,7 @@ final class WorkspaceStore {
 
     func selectProject(_ id: Project.ID) {
         guard state.projects.contains(where: { $0.id == id }) else { return }
+        if state.selectedProjectID != id { applySideStart(to: id) }
         state.selectedProjectID = id
         showsOverview = false
         startSelected()
@@ -516,6 +750,8 @@ final class WorkspaceStore {
             initialPrompts[session.id] = prompt
         }
         started.insert(session.id)
+        // Yeni oturum genişletilmiş panelin arkasında kalmasın.
+        expandedSides.remove(id)
         save()
         return session.id
     }
@@ -530,11 +766,14 @@ final class WorkspaceStore {
     func selectSession(_ sessionID: Session.ID, in projectID: Project.ID) {
         guard let index = state.projects.firstIndex(where: { $0.id == projectID }),
               state.projects[index].sessions.contains(where: { $0.id == sessionID }) else { return }
-        // Yandaki sekme seçilirse ikisi yer değiştirir; yan yana görünüm bozulmaz.
-        if state.projects[index].splitSessionID == sessionID {
-            state.projects[index].splitSessionID = state.projects[index].selectedSessionID
+        // Yandaki oturum yerinde gösterilir; ana alandaki seçim değişmez.
+        if side(of: state.projects[index]).tabs.contains(.session(sessionID)) {
+            openSideTab(.session(sessionID), for: projectID)
+        } else {
+            state.projects[index].selectedSessionID = sessionID
+            expandedSides.remove(projectID)
+            focusedSideSession = nil
         }
-        state.projects[index].selectedSessionID = sessionID
         // Başka yerden (genel bakış, bildirim, kısayol) gidilen sekme gizli kalmaz.
         state.projects[index].isCollapsed = nil
         state.selectedProjectID = projectID
@@ -547,15 +786,15 @@ final class WorkspaceStore {
     func closeSession(_ sessionID: Session.ID) {
         guard let index = state.projects.firstIndex(where: { $0.sessions.contains { $0.id == sessionID } }),
               let position = state.projects[index].sessions.firstIndex(where: { $0.id == sessionID }) else { return }
+        let mainPosition = mainSessions(of: state.projects[index]).firstIndex { $0.id == sessionID }
         state.projects[index].sessions.remove(at: position)
-        if state.projects[index].splitSessionID == sessionID { state.projects[index].splitSessionID = nil }
+        sideWindows.removeAll { $0.tab == .session(sessionID) }
+        changeSide(of: state.projects[index].id) { $0.remove(.session(sessionID)) }
         if sessionPendingClose == sessionID { sessionPendingClose = nil }
         forget(sessionID)
         if state.projects[index].selectedSessionID == sessionID {
-            let sessions = state.projects[index].sessions
-            state.projects[index].selectedSessionID = sessions.isEmpty ? nil : sessions[min(position, sessions.count - 1)].id
-            // Yandaki sekme öne geldiyse yan yana görünüm biter; sonra başka sekme seçilince kendiliğinden geri açılmasın.
-            if state.projects[index].splitSessionID == state.projects[index].selectedSessionID { state.projects[index].splitSessionID = nil }
+            let sessions = mainSessions(of: state.projects[index])
+            state.projects[index].selectedSessionID = sessions.isEmpty ? nil : sessions[min(mainPosition ?? 0, sessions.count - 1)].id
         }
         startSelected()
         markSeenIfFrontmost()
@@ -663,11 +902,15 @@ final class WorkspaceStore {
     }
 
     private func isFrontmost(_ sessionID: Session.ID) -> Bool {
-        isAppActive && !showsOverview && (activeSession?.id == sessionID || splitSession?.id == sessionID)
+        isAppActive && !showsOverview && (isShowingActive && activeSession?.id == sessionID || sideSession?.id == sessionID
+            || sideWindows.contains { $0.tab == .session(sessionID) })
     }
 
+    /// Yan panel genişletilmişken ana alandaki oturum ekranda değildir.
+    private var isShowingActive: Bool { selectedProject.map { !isSideExpanded($0) } ?? true }
+
     private func markSeenIfFrontmost() {
-        for session in [activeSession, splitSession].compactMap(\.self) where isFrontmost(session.id) {
+        for session in [activeSession, sideSession].compactMap(\.self) where isFrontmost(session.id) {
             if statuses[session.id] == .done { statuses[session.id] = .idle }
             onSeen?(session.id)
         }
@@ -713,6 +956,7 @@ final class WorkspaceStore {
         if !isOpen, let draft = draft?.trimmingCharacters(in: .whitespacesAndNewlines), !draft.isEmpty { drafts[new] = draft }
         if moveProject, account(for: project).id == old.id { setAccount(accountID, for: project.id) }
         let position = project.sessions.firstIndex { $0.id == sessionID }
+        let wasAside = side(of: project).tabs.contains(.session(sessionID))
         closeSession(sessionID)
         // Yeni sekme eskisinin yerine geçer; listenin sonuna düşmez. Konuşma zaten açıksa o sekmenin yeri korunur.
         if !isOpen, let position, let index = state.projects.firstIndex(where: { $0.id == project.id }),
@@ -720,7 +964,7 @@ final class WorkspaceStore {
             let moved = state.projects[index].sessions.remove(at: current)
             state.projects[index].sessions.insert(moved, at: min(position, state.projects[index].sessions.count))
         }
-        selectSession(new, in: project.id)
+        if wasAside { moveToSide(new) } else { selectSession(new, in: project.id) }
         return new
     }
 

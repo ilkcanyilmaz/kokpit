@@ -3,10 +3,14 @@ import SwiftUI
 /// Git geçmişi: solda dallar ve etiketler, ortada commit grafiği, sağda seçili commit'in ayrıntısı. Salt okunur.
 struct HistoryPane: View {
     let store: WorkspaceStore
+    let project: Project
     let directory: String
     let isWorking: Bool
+    /// Alt çubuğun gördüğü dal ve dosya değişiklikleri; artınca liste yenilenir.
+    let revision: Int
     @State private var model = HistoryModel()
-    @State private var shownFile: ChangedFile?
+    @State private var commitMessage = ""
+    @State private var excluded: Set<String> = []
     @FocusState private var listFocused: Bool
     @State private var confirmsPush = false
     @State private var confirmsAbort = false
@@ -99,7 +103,7 @@ struct HistoryPane: View {
     private enum CompactPane: String, CaseIterable {
         case branches = "Dallar"
         case commits = "Commit’ler"
-        case detail = "Ayrıntılar"
+        case detail = "Commit"
     }
 
     @State private var compactPane = CompactPane.commits
@@ -115,11 +119,6 @@ struct HistoryPane: View {
                 }
             } message: { item in
                 Text(item.message)
-            }
-            .sheet(item: $shownFile) { file in
-                if let detail = model.detail {
-                    CommitDiffSheet(file: file, detail: detail, directory: directory)
-                }
             }
     }
 
@@ -158,23 +157,17 @@ struct HistoryPane: View {
                     }
                 }
             } else {
-                VStack(spacing: 0) {
-                    HStack {
-                        Spacer()
-                        PanelCloseButton(title: "Git geçmişini kapat (⌘Y)") { store.toggleHistory() }
-                    }.padding(6)
-                    ContentUnavailableView {
-                        Label { Text("Git geçmişi yok") } icon: { Glyph("history", 28) }
-                    } description: {
-                        Text("Bu klasörde bir Git deposu bulunamadı.")
-                    }
-                    .frame(maxHeight: .infinity)
+                ContentUnavailableView {
+                    Label { Text("Git geçmişi yok") } icon: { Glyph("history", 28) }
+                } description: {
+                    Text("Bu klasörde bir Git deposu bulunamadı.")
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .background(Surface.panel)
         // Claude bir turu bitirince yeni commit'ler görünsün diye çalışma durumu da anahtarın parçası.
-        .task(id: "\(directory)|\(isWorking)") {
+        .task(id: "\(directory)|\(isWorking)|\(revision)") {
             await model.load(directory: directory)
             // Geliştirme argümanı `-firstcommit`: ilk commit'i seçer (ekran görüntüsü almak için).
             if CommandLine.arguments.contains("-firstcommit"), model.selectedID == nil { await model.select(model.commits.first?.id) }
@@ -237,9 +230,6 @@ struct HistoryPane: View {
                 .labelsHidden()
                 .fixedSize()
                 Spacer()
-                if compactPane != .commits {
-                    PanelCloseButton(title: "Git geçmişini kapat (⌘Y)") { store.toggleHistory() }
-                }
             }
             .padding(.horizontal, 10)
             .frame(height: 34)
@@ -570,24 +560,18 @@ struct HistoryPane: View {
                         .textFieldStyle(.plain)
                 }
                 .padding(.horizontal, 8)
-                .frame(minWidth: 90, maxWidth: 220)
-                .frame(height: 24)
+                .frame(minWidth: 90, maxWidth: .infinity)
+                .frame(height: 28)
                 .background(Surface.raised, in: .rect(cornerRadius: 6))
-                Text("Dal: \(scopeLabel)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if model.scope != .head { Text(scopeLabel).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 if let target = model.switchTarget {
                     Button("Bu dala geç") { Task { await model.switchBranch(to: target) } }
                         .controlSize(.small)
                         .disabled(isWorking || model.isSwitching)
                         .help(isWorking ? "Claude çalışırken dal değiştirilmez" : "Çalışma kopyasını \(target.name) dalına geçirir; kaydedilmemiş değişiklikler ezilecekse git reddeder")
                 }
-                Spacer(minLength: 0)
                 if model.isLoading || model.isSwitching { ProgressView().controlSize(.small) }
-                remoteControls
-                Button { Task { await model.reload() } } label: { Glyph("refresh", 15) }
-                    .buttonStyle(.borderless)
-                    .help("Listeyi yenile (uzak depoya gitmez)")
-                    .accessibilityLabel("Geçmişi yenile")
-                PanelCloseButton(title: "Git geçmişini kapat (⌘Y)") { store.toggleHistory() }
+                remoteMenu
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
@@ -606,13 +590,14 @@ struct HistoryPane: View {
             if let conflict = model.conflict { conflictSection(conflict) }
             Divider()
             let visible = model.visible
-            if visible.isEmpty {
+            if visible.isEmpty, !model.showsWorkingCopy {
                 ContentUnavailableView(model.commits.isEmpty ? "Commit yok" : "Eşleşen commit yok", systemImage: "clock")
                     .frame(maxHeight: .infinity)
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 0) {
+                            if model.showsWorkingCopy { workingCopyRow }
                             ForEach(visible, id: \.commit.id) { entry in
                                 commitRow(entry.commit, entry.row)
                             }
@@ -633,31 +618,30 @@ struct HistoryPane: View {
         }
     }
 
-    /// Fetch, pull ve push. Claude çalışırken ve başka bir işlem sürerken kapalıdır.
-    @ViewBuilder
-    private var remoteControls: some View {
-        let busy = isWorking || model.isSwitching
+    /// Uzak depo işlemleri ve yenileme. Claude çalışırken ve başka bir işlem sürerken uzak depo işlemleri kapalıdır.
+    private var remoteMenu: some View {
         let head = model.headBranch
-        HStack(spacing: 4) {
-            Button("Fetch") { Task { await model.perform(.fetch) } }
-                .help("Uzak depodaki yenilikleri indirir; dosyalarına ve dallarına dokunmaz")
-            Menu {
-                Button("Merge ile güncelle") { Task { await model.perform(.pull(.merge)) } }
-                Button("Rebase ile güncelle") { Task { await model.perform(.pull(.rebase)) } }
-            } label: {
-                Text("Pull")
-            } primaryAction: {
-                Task { await model.perform(.pull(.configured)) }
+        let isBlocked = isWorking || model.isSwitching || model.conflict != nil
+        return Menu {
+            Button("Uzak depoya bak (fetch)") { Task { await model.perform(.fetch) } }.disabled(isBlocked)
+            Section("\(head?.name ?? "Dal") dalı") {
+                Button("Çek (git ayarındaki yöntemle)") { Task { await model.perform(.pull(.configured)) } }
+                Button("Merge ile çek") { Task { await model.perform(.pull(.merge)) } }
+                Button("Rebase ile çek") { Task { await model.perform(.pull(.rebase)) } }
+                Button("Gönder…") { confirmsPush = true }
             }
-            .disabled(head == nil)
-            .help("\(head?.name ?? "Dal") dalını uzak dalıyla günceller (git ayarındaki yöntemle); basılı tutunca merge ya da rebase seçilir")
-            Button("Push") { confirmsPush = true }
-                .disabled(head == nil)
-                .help("\(head?.name ?? "Dal") dalını uzak depoya gönderir; zorlama (force) yoktur")
+            .disabled(isBlocked || head == nil)
+            Divider()
+            Button("Listeyi yenile") { Task { await model.reload() } }
+        } label: {
+            Image(systemName: "ellipsis").frame(width: 24, height: 24).contentShape(.rect)
         }
-        .controlSize(.small)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
         .fixedSize()
-        .disabled(busy || model.conflict != nil)
+        .help("Fetch, çekme yöntemi, gönderme ve yenileme")
+        .accessibilityLabel("Uzak depo işlemleri")
         .confirmationDialog("\(head?.name ?? "") dalı uzak depoya gönderilsin mi?", isPresented: $confirmsPush) {
             Button("Gönder") { Task { await model.perform(.push) } }
             Button("Vazgeç", role: .cancel) {}
@@ -770,7 +754,38 @@ struct HistoryPane: View {
         return "Gönderilen commit'ler uzak depoda herkese görünür."
     }
 
+    /// Listenin ilk satırı: commit edilmemiş dosyalar. Hiçbir commit seçili değilken bu satır seçilidir.
+    private var workingCopyRow: some View {
+        let isSelected = model.selectedID == nil
+        return HStack(spacing: 8) {
+            Circle().strokeBorder(Surface.waiting, style: StrokeStyle(lineWidth: 1.5, dash: [2.5, 2]))
+                .frame(width: 9, height: 9)
+                .frame(width: CGFloat(model.laneCount) * Self.laneWidth + 8)
+                .accessibilityHidden(true)
+            Text("Commit edilmemiş \(model.uncommitted.count) dosya").fontWeight(.semibold)
+            Spacer(minLength: 4)
+            Text("şimdi").font(.caption).foregroundStyle(.secondary)
+        }
+        .font(.callout)
+        .padding(.trailing, 10)
+        .frame(height: Self.rowHeight)
+        .background(isSelected ? AnyShapeStyle(.tint.opacity(listFocused ? 0.35 : 0.2)) : AnyShapeStyle(.clear))
+        .contentShape(.rect)
+        .onTapGesture {
+            listFocused = true
+            compactPane = .detail
+            Task { await model.select(nil) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+
     private func move(_ offset: Int, _ proxy: ScrollViewProxy) -> KeyPress.Result {
+        // İlk commit'in üstünde commit edilmemiş dosyalar satırı vardır.
+        if offset < 0, model.showsWorkingCopy, model.selectedID == nil || model.selectedID == model.visible.first?.commit.id {
+            Task { await model.select(nil) }
+            return .handled
+        }
         guard let id = model.neighbor(offset) else { return .ignored }
         Task { await model.select(id) }
         proxy.scrollTo(id)
@@ -781,7 +796,7 @@ struct HistoryPane: View {
         let isSelected = commit.id == model.selectedID
         return HStack(spacing: 8) {
             if let row {
-                GraphCell(row: row, lanes: model.laneCount, laneWidth: Self.laneWidth)
+                GraphCell(row: row, lanes: model.laneCount, laneWidth: Self.laneWidth, isHollow: model.unpushed.contains(commit.id))
                     .frame(width: CGFloat(model.laneCount) * Self.laneWidth + 8, height: Self.rowHeight)
                     .accessibilityHidden(true)
             }
@@ -811,6 +826,7 @@ struct HistoryPane: View {
         .contentShape(.rect)
         .onTapGesture {
             listFocused = true
+            compactPane = .detail
             Task { await model.select(commit.id) }
         }
         .contextMenu {
@@ -827,6 +843,7 @@ struct HistoryPane: View {
             Button("Commit'i sil…", role: .destructive) { Task { await model.requestDrop(commit) } }
                 .disabled(isWorking || model.isSwitching)
         }
+        .help(model.unpushed.contains(commit.id) ? "Bu commit henüz uzak depoya gönderilmedi" : "")
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .id(commit.id)
@@ -867,7 +884,7 @@ struct HistoryPane: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(detail.message.isEmpty ? detail.commit.subject : detail.message)
-                        .font(.callout)
+                        .font(.callout.weight(.medium))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     HStack(spacing: 6) {
@@ -891,26 +908,26 @@ struct HistoryPane: View {
                         }
                     }
                     ForEach(detail.files) { file in
-                        Button { shownFile = file } label: {
-                            HStack(spacing: 6) {
-                                Text(file.status).font(.caption.monospaced()).foregroundStyle(.secondary).frame(width: 14)
-                                Text(file.path).lineLimit(1).truncationMode(.head)
-                                Spacer(minLength: 4)
-                                if let added = file.added { Text("+\(added)").foregroundStyle(.green) }
-                                if let removed = file.removed { Text("−\(removed)").foregroundStyle(.red) }
-                            }
-                            .font(.caption.monospacedDigit())
-                            .contentShape(.rect)
+                        let isShown = store.commitFiles[project.id].map { $0.detail.commit.id == detail.commit.id && $0.file.path == file.path } ?? false
+                        Button { store.showCommitFile(.init(file: file, detail: detail, directory: directory), for: project.id) } label: {
+                            ChangedFileLabel(file: file)
+                                .padding(.horizontal, 8)
+                                .frame(height: 26)
+                                .background(isShown ? AnyShapeStyle(Surface.raised) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 6))
                         }
                         .buttonStyle(.plain)
-                        .help("\(file.path) dosyasının bu commit'teki farkını göster")
+                        .padding(.horizontal, -8)
+                        .accessibilityHint("Bu commit'teki farkını yan panelde gösterir")
                     }
+                    Text("Dosyaya tıklayınca farkı yan panelde açılır.").font(.caption).foregroundStyle(.secondary)
                 }
-                .padding(12)
+                .padding(14)
             }
+        } else if !model.uncommitted.isEmpty {
+            CommitForm(store: store, model: model, project: project, message: $commitMessage, excluded: $excluded, isWorking: isWorking)
         } else {
             ContentUnavailableView("Commit seç", systemImage: "point.topleft.down.to.point.bottomright.curvepath",
-                                   description: Text("Değişen dosyaları ve ayrıntıları görmek için listeden bir commit seç."))
+                                   description: Text("Commit edilmemiş dosya yok. Bir commit'in dosyalarını görmek için listeden seç."))
         }
     }
 }
@@ -920,6 +937,8 @@ struct GraphCell: View {
     let row: GraphRow
     let lanes: Int
     let laneWidth: CGFloat
+    /// Gönderilmemiş commit'in noktası içi boş çizilir.
+    var isHollow = false
 
     private static let palette: [Color] = [.blue, .green, .orange, .purple, .pink, .teal, .yellow, .red, .indigo, .mint]
 
@@ -949,7 +968,12 @@ struct GraphCell: View {
                 context.stroke(path, with: .color(color(lane)), lineWidth: 1.5)
             }
             let dot = CGRect(x: node.x - 4, y: node.y - 4, width: 8, height: 8)
-            context.fill(Path(ellipseIn: dot), with: .color(color(row.column)))
+            if isHollow {
+                context.fill(Path(ellipseIn: dot), with: .color(Surface.panel))
+                context.stroke(Path(ellipseIn: dot.insetBy(dx: 0.5, dy: 0.5)), with: .color(color(row.column)), lineWidth: 1.5)
+            } else {
+                context.fill(Path(ellipseIn: dot), with: .color(color(row.column)))
+            }
         }
     }
 }
@@ -1050,14 +1074,15 @@ struct WidthHandle: View {
 struct HeightHandle: View {
     @Binding var height: Double
     @State private var start: Double?
-    @State private var isHovering = false
 
     var body: some View {
-        Color.clear
-            .frame(height: 8)
-            .overlay { Capsule().fill(.tertiary).frame(width: 36, height: 3).opacity(isHovering ? 1 : 0) }
-            .contentShape(Rectangle())
-            .gesture(
+        Rectangle().fill(.separator)
+            .frame(height: 1)
+            .overlay {
+                Color.clear
+                    .frame(height: 9)
+                    .contentShape(Rectangle())
+                    .gesture(
                 DragGesture(minimumDistance: 1, coordinateSpace: .global)
                     .onChanged { value in
                         let base = start ?? height
@@ -1065,11 +1090,12 @@ struct HeightHandle: View {
                         height = min(max(base - value.translation.height, 160), 800)
                     }
                     .onEnded { _ in start = nil }
-            )
-            .onHover { isInside in
-                isHovering = isInside
-                if isInside { NSCursor.resizeUpDown.push() } else { NSCursor.pop() }
+                    )
+                    .onHover { isInside in
+                        if isInside { NSCursor.resizeUpDown.push() } else { NSCursor.pop() }
+                    }
             }
+            .zIndex(1)
             .accessibilityHidden(true)
     }
 }

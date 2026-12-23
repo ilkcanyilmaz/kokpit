@@ -223,23 +223,23 @@ struct StoreRegressionTests {
         #expect(Interruption.last(in: file) == nil)
     }
 
-    @Test func yanYanaGorunumKapananSekmedenSonraKendiligindenAcilmaz() throws {
+    @Test func anaSekmeKapanincaYandakiYerindeKalir() throws {
         let store = makeStore()
         let a = try #require(store.addSession(.shell)), b = try #require(store.addSession(.shell)), c = try #require(store.addSession(.shell))
         let project = try #require(store.selectedProjectID)
         store.selectSession(a, in: project)
-        store.showInSplit(b)
+        store.moveToSide(b)
         store.closeSession(a)
-        #expect(store.activeSession?.id == b)
-        store.selectSession(c, in: project)
-        #expect(store.splitSession == nil)
+        // Yandaki sekme yerinde kalır; ana alana öteki sekme gelir.
+        #expect(store.activeSession?.id == c)
+        #expect(store.sideSession?.id == b)
     }
 
     @Test func yandakiBitenSekmeGorulmusSayilir() throws {
         let store = makeStore()
         let a = try #require(store.addSession(.claude)), b = try #require(store.addSession(.claude))
         store.selectSession(a, in: try #require(store.selectedProjectID))
-        store.showInSplit(b)
+        store.moveToSide(b)
         store.isAppActive = false
         store.apply(HookEvent(sessionID: b, name: .userPromptSubmit))
         #expect(store.quitWarning != nil)
