@@ -191,12 +191,17 @@ enum HelpContent {
             intro: "Claude'un dosyalarda ne değiştirdiğini görür, beğenmediğini geri alır, beğendiğini commit edersin. ⌘D ile açılır.",
             sections: [
                 .init(title: "Farkları incelemek", items: [
-                    "Panel değişen dosyaları eklenen ve silinen satır sayılarıyla listeler; dosyayı seçince farkı görürsün.",
-                    "Bir fark satırının üzerindeyken **Bu satırı Claude'a gönder** o satırı etkin sekmeye yazar; yorumunu ekleyip Return'e basarsın.",
+                    "Panel değişen dosyaları durumu (değişti, yeni, silindi, taşındı) ve satır sayılarıyla listeler. Dosyalar tek tek gösterilir: listeden seç ya da oklarla gez.",
+                    "**İncelendi, sonraki** dosyayı işaretler ve incelenmemiş sıradaki dosyaya geçer. Dosya sonradan değişirse işareti düşer. İşaretler uygulama kapanınca sıfırlanır.",
+                    "Satırın içinde değişen parça ayrıca vurgulanır. Aradaki değişmeyen satırlar gizlidir; tıklayınca açılır.",
+                    "**Genişlet** paneli büyütür: dosyalar solda durur, dosyanın eski ve yeni hali yan yana görünür. **Tek sütun** ile alt alta görünüme dönersin.",
+                    "Bir fark satırına sağ tıklayıp **Bu satırı Claude'a gönder**'i seçince satır etkin sekmeye yazılır; yorumunu ekleyip Return'e basarsın.",
                 ]),
-                .init(title: "Kapsam: bütün değişiklikler ya da tek tur", items: [
-                    "**Bütün değişiklikler** son commit'e göre farktır.",
-                    "Kapsam'dan bir tur seçersen yalnızca o istemden sonra değişenler görünür. Her istem gönderdiğinde Kokpit dosyaların o anki halini kaydeder.",
+                .init(title: "Kapsam: neye bakıyorsun?", items: [
+                    "Panel yalnızca bulunduğun dalı gösterir. Dalın adı ve gösterilen aralık listenin üstünde yazar.",
+                    "**Commit edilmemiş** son commit'ten beri değişenlerdir; commit ettiklerin burada görünmez.",
+                    "**Bu dalın tamamı** dalın ana daldan ayrıldığından beri değişen her şeydir: commit edilenler ve edilmeyenler birlikte. Ana daldayken yerine **Gönderilmemiş** çıkar ve uzak depoya henüz göndermediklerini gösterir.",
+                    "**Tek tur** yalnızca bir istemden sonra değişenleri gösterir; tur kaydı **Ayarlar › Genel**'den açılır. Her istem gönderdiğinde Kokpit dosyaların o anki halini kaydeder.",
                     "Son 30 tur tutulur ve yalnızca uygulama açıkken; uygulamayı kapatınca tur listesi sıfırlanır.",
                 ]),
                 .init(title: "Bir turu geri almak", items: [

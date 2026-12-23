@@ -161,9 +161,12 @@ enum GitService {
         return ChangeSet(isRepository: true, branch: name.isEmpty ? nil : name, files: files)
     }
 
-    static func diff(of file: ChangedFile, in directory: String) async -> [DiffLine] {
+    /// Dosyanın `commit` ile çalışma kopyası arasındaki farkı.
+    static func diff(of file: ChangedFile, since commit: String = "HEAD", in directory: String) async -> [DiffLine] {
         if !file.isUntracked {
-            let output = await run(["diff", "HEAD", "--", file.path], in: directory)
+            // Eski yol da verilir; yoksa git taşınan dosyayı baştan sona yeni sayar. Yol kalıp değil, olduğu gibi okunur.
+            let output = await run(["diff", "--find-renames", commit, "--"] + [file.oldPath, file.path].compactMap(\.self),
+                                   in: directory, environment: ["GIT_LITERAL_PATHSPECS": "1"])
             if output.ok, !output.stdout.isEmpty { return parseDiff(output.stdout) }
         }
         // İzlenmeyen dosya (ya da henüz commit'i olmayan depo): içeriğin tamamı eklenmiş sayılır.
@@ -172,11 +175,11 @@ enum GitService {
             return [DiffLine(id: 0, kind: .header, text: "Bu dosyanın içeriği metin olarak gösterilemiyor.")]
         }
         // Okunan parça çok baytlı bir harfin ortasında bitebilir; o harf atılır, dosya yine gösterilir.
-        return rows(of: String(decoding: data, as: UTF8.self)).enumerated().map { DiffLine(id: $0.offset, kind: .added, text: $0.element) }
+        return textLines(String(decoding: data, as: UTF8.self)).enumerated().map { DiffLine(id: $0.offset, kind: .added, text: $0.element) }
     }
 
     /// Satırlara böler. Swift "\r\n"yi tek karakter saydığı için `split` Windows satır sonlu dosyaları bölmez.
-    private static func rows(of text: String) -> [String] {
+    static func rows(of text: String) -> [String] {
         text.components(separatedBy: "\n").map { $0.unicodeScalars.last == "\r" ? String($0.unicodeScalars.dropLast()) : $0 }
     }
 
@@ -302,11 +305,16 @@ enum GitService {
         return output.ok ? parseDiff(output.stdout) : []
     }
 
-    /// `git diff --name-status -z` çıktısı: `M\0yol\0A\0yol\0…`
+    /// `git diff --name-status -z` çıktısı: `M\0yol\0A\0yol\0…`; taşınan dosyada `R100\0eski\0yeni\0`.
     static func parseNameStatus(_ text: String) -> [ChangedFile] {
         var files: [ChangedFile] = []
         var fields = text.split(separator: "\0", omittingEmptySubsequences: true).makeIterator()
         while let status = fields.next(), let path = fields.next() {
+            if status.hasPrefix("R") || status.hasPrefix("C") {
+                guard let new = fields.next() else { break }
+                files.append(ChangedFile(path: String(new), status: String(status.prefix(1)), oldPath: status.hasPrefix("R") ? String(path) : nil))
+                continue
+            }
             files.append(ChangedFile(path: String(path), status: String(status.prefix(1))))
         }
         return files
@@ -416,47 +424,99 @@ enum GitService {
     }
 }
 
-/// Değişiklikler panelinin durumu; izlenen klasör değişince yeniden yüklenir.
+/// Değişiklikler panelinin durumu; izlenen klasör ya da kapsam değişince yeniden yüklenir.
 @MainActor
 @Observable
 final class ChangesModel {
     private(set) var changeSet = ChangeSet()
-    private(set) var diff: [DiffLine] = []
+    /// Ekrandaki dosyaların ait olduğu kapsam. İstenen kapsam yüklenene kadar öncekidir; başlık, liste ve düğmeler hep buna bakar.
+    private(set) var scope = ChangeScope.uncommitted
+    /// Kapsamdan bağımsız olarak commit edilmemiş dosyalar.
+    private(set) var uncommitted: [ChangedFile] = []
+    private(set) var base: BranchBase?
+    private(set) var branchCount = 0
+    /// Seçili dosyanın farkı; okunana kadar `nil`.
+    private(set) var page: DiffPage?
+    private(set) var stamps: [String: String] = [:]
     private(set) var isLoading = false
     var errorMessage: String?
-    var selectedPath: String? { didSet { if selectedPath != oldValue { Task { await loadDiff() } } } }
-    private(set) var directory = ""
-    /// Tur kapsamında karşılaştırılan iki anlık görüntü; `nil`: son commit'e göre bütün değişiklikler.
-    private(set) var range: (from: String, to: String)?
-
-    /// `turn` verilirse yalnızca o turda değişenler gösterilir; `to` boşsa o anki çalışma kopyasıyla karşılaştırılır.
-    func refresh(directory: String, turn: (from: String, to: String?)? = nil) async {
-        self.directory = directory
-        isLoading = true
-        var loaded = await GitService.changes(in: directory)
-        var newRange: (from: String, to: String)?
-        if let turn, loaded.isRepository, let to = await (turn.to == nil ? GitService.snapshot(in: directory) : turn.to) {
-            newRange = (turn.from, to)
-            loaded.files = await GitService.changes(from: turn.from, to: to, in: directory)
+    var selectedPath: String? {
+        didSet {
+            guard selectedPath != oldValue else { return }
+            page = nil
+            Task { await loadPage() }
         }
+    }
+    private(set) var directory = ""
+    private var requested = ChangeScope.uncommitted
+    /// Tur kapsamında karşılaştırılan iki anlık görüntü.
+    private var range: (from: String, to: String)?
+
+    var selectedIndex: Int? { changeSet.files.firstIndex { $0.path == selectedPath } }
+    var selectedFile: ChangedFile? { selectedIndex.map { changeSet.files[$0] } }
+
+    /// Turda `to` boşsa o anki çalışma kopyasıyla karşılaştırılır. Kapsam okunamazsa commit edilmemişler gösterilir.
+    func refresh(directory: String, scope wanted: ChangeScope = .uncommitted) async {
+        self.directory = directory
+        requested = wanted
+        isLoading = true
+        async let foundBase = GitService.branchBase(in: directory)
+        var loaded = await GitService.changes(in: directory)
+        loaded.files = await GitService.countingUntracked(loaded.files, in: directory)
+        let uncommitted = loaded.files
+        let base = await foundBase
+        let branchFiles = if let base { await GitService.changes(since: base.commit, uncommitted: uncommitted, in: directory) } else { [ChangedFile]() }
+        var shown = ChangeScope.uncommitted
+        var newRange: (from: String, to: String)?
+        switch wanted {
+        case .uncommitted: break
+        case .branch:
+            if base != nil {
+                shown = .branch
+                loaded.files = branchFiles
+            }
+        case .turn(_, let from, let to):
+            if loaded.isRepository, let to = await (to == nil ? GitService.snapshot(in: directory) : to) {
+                shown = wanted
+                newRange = (from, to)
+                loaded.files = await GitService.changes(from: from, to: to, in: directory)
+            }
+        }
+        let stamps = await GitService.stamps(of: loaded.files, in: directory)
         // İptal edilen yenilemenin git süreçleri yarıda kesilir; boş sonucu "depo değil" diye gösterilmez.
-        guard directory == self.directory, !Task.isCancelled else { return }
+        guard directory == self.directory, wanted == requested, !Task.isCancelled else { return }
+        if shown != scope { page = nil }
         range = newRange
+        scope = shown
+        self.uncommitted = uncommitted
+        self.base = base
+        self.stamps = stamps
+        branchCount = branchFiles.count
         changeSet = loaded
         isLoading = false
         if !loaded.files.contains(where: { $0.path == selectedPath }) { selectedPath = loaded.files.first?.path }
-        await loadDiff()
+        await loadPage()
     }
 
-    private func loadDiff() async {
-        guard let file = changeSet.files.first(where: { $0.path == selectedPath }) else { return diff = [] }
-        let directory = directory
-        let range = range
-        let loaded = if let range {
+    /// Gizlenen değişmemiş satırlar için dosyanın tamamı.
+    func content(of path: String) async -> [String]? {
+        await GitService.content(of: path, tree: range?.to, in: directory)
+    }
+
+    private func loadPage() async {
+        guard let file = selectedFile else { return page = nil }
+        let directory = directory, range = range, scope = scope
+        let lines = if let range {
             await GitService.diff(of: file.path, from: range.from, to: range.to, in: directory)
         } else {
-            await GitService.diff(of: file, in: directory)
+            await GitService.diff(of: file, since: scope == .branch ? base?.commit ?? "HEAD" : "HEAD", in: directory)
         }
-        if file.path == selectedPath, directory == self.directory { diff = loaded }
+        let loaded = await Self.page(path: file.path, lines: lines)
+        if file.path == selectedPath, directory == self.directory, scope == self.scope { page = loaded }
+    }
+
+    /// Bölümleme ana iş parçacığının dışında yapılır; büyük farkta arayüz takılmasın.
+    private nonisolated static func page(path: String, lines: [DiffLine]) async -> DiffPage {
+        DiffPage(path: path, sections: DiffSection.build(from: lines))
     }
 }

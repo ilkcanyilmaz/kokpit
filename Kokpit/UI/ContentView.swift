@@ -213,6 +213,17 @@ private struct ProjectView: View {
     @State private var accountChange: Account.ID?
     @State private var skipsRestartWarning = false
 
+    private var isPanelExpanded: Bool { panelWidth >= Self.expandedPanelWidth }
+
+    private func togglePanelWidth() {
+        if isPanelExpanded {
+            panelWidth = narrowPanelWidth
+        } else {
+            narrowPanelWidth = panelWidth
+            panelWidth = Self.expandedPanelWidth
+        }
+    }
+
     /// Projenin hesabını değiştirir. Başka hesapla açık Claude sekmesi varsa onları da geçirir; önce (kapatılmadıysa) sorar.
     /// - `always`: kullanıcı açık sekmeleri geçirmeyi menüden kendisi istedi; ayar kapalı olsa da geçirilir.
     private func chooseAccount(_ accountID: Account.ID, always: Bool = false) {
@@ -287,18 +298,12 @@ private struct ProjectView: View {
                             case .browser:
                                 BrowserPane(store: store, tabs: browsers.tabs(for: project, account: store.account(for: project)) { urls, selected in
                                     store.setBrowserTabs(urls, selected: selected, for: project.id)
-                                }, isExpanded: panelWidth >= Self.expandedPanelWidth) {
-                                    if panelWidth >= Self.expandedPanelWidth {
-                                        panelWidth = narrowPanelWidth
-                                    } else {
-                                        narrowPanelWidth = panelWidth
-                                        panelWidth = Self.expandedPanelWidth
-                                    }
-                                } onClose: {
+                                }, isExpanded: isPanelExpanded, onExpand: togglePanelWidth) {
                                     store.togglePanel(.browser)
                                 }
                             case .changes:
-                                ChangesTab(store: store, turns: turns, project: project, session: store.activeSession)
+                                ChangesTab(store: store, turns: turns, project: project, session: store.activeSession,
+                                           isExpanded: isPanelExpanded, onExpand: togglePanelWidth)
                             case .design:
                                 DesignPane(store: store, directory: store.activeSession.map { store.directory(of: $0, in: project) } ?? project.path)
                             }

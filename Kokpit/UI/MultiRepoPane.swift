@@ -383,6 +383,8 @@ struct ChangesTab: View {
     let turns: TurnLog
     let project: Project
     let session: Session?
+    var isExpanded = false
+    var onExpand: () -> Void = {}
     @State private var scan = RepoScan()
     @State private var focused: GitRepo.ID?
     @State private var counts: [GitRepo.ID: Int] = [:]
@@ -410,12 +412,12 @@ struct ChangesTab: View {
                     .padding(.vertical, 6)
                     Divider()
                     if let repo = scan.repos.first(where: { $0.id == focused }) {
-                        ChangesPane(store: store, turns: turns, project: project, session: session, repository: repo.path).id(repo.id)
+                        ChangesPane(store: store, turns: turns, project: project, session: session, isExpanded: isExpanded, onExpand: onExpand, repository: repo.path).id(repo.id)
                     }
                 }
                 .background(Surface.panel)
             } else {
-                ChangesPane(store: store, turns: turns, project: project, session: session,
+                ChangesPane(store: store, turns: turns, project: project, session: session, isExpanded: isExpanded, onExpand: onExpand,
                             repository: scan.directory == directory && scan.root != directory ? scan.root : nil)
             }
         }

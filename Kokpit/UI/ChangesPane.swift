@@ -1,10 +1,13 @@
 import SwiftUI
 
+/// Değişen dosyalar tek tek gösterilir. Üstte hangi dalın hangi aralığına bakıldığı hep yazar.
 struct ChangesPane: View {
     let store: WorkspaceStore
     let turns: TurnLog
     let project: Project
     let session: Session?
+    var isExpanded = false
+    var onExpand: () -> Void = {}
     /// Proje kökü depo olmadığında seçilen alt depo; verilirse oturumun klasörü yerine buna bakılır.
     var repository: String? = nil
 
@@ -13,7 +16,10 @@ struct ChangesPane: View {
         var id: Self { self }
     }
 
-    /// Gösterilen tur; `nil`: son commit'e göre bütün değişiklikler.
+    private enum ScopeKind: Hashable { case uncommitted, branch, turn }
+
+    /// İstenen kapsam. Ekrandakiler `model.scope`'a göre çizilir; yeni kapsam okunana kadar ikisi farklı olabilir.
+    @State private var kind = ScopeKind.uncommitted
     @State private var turnID: Int?
     /// Geri almadan hemen önceki durum; "geri almayı geri al" için.
     @State private var undone: (tree: String, directory: String)?
@@ -26,9 +32,19 @@ struct ChangesPane: View {
         guard store.preferences.recordsClaudeTurns else { return [] }
         return session.flatMap { turns.turns[$0.id] } ?? []
     }
-    private var turnRange: (from: String, to: String?)? {
-        guard store.preferences.recordsClaudeTurns, let session, let turnID else { return nil }
-        return turns.range(of: turnID, in: session.id)
+    private var requestedScope: ChangeScope {
+        switch kind {
+        case .uncommitted: return .uncommitted
+        case .branch: return .branch
+        case .turn:
+            guard store.preferences.recordsClaudeTurns, let session, let turnID, let range = turns.range(of: turnID, in: session.id) else { return .uncommitted }
+            return .turn(id: turnID, from: range.from, to: range.to)
+        }
+    }
+    /// Ekranda gösterilen tur.
+    private var shownTurn: Turn? {
+        guard case .turn(let id, _, _) = model.scope else { return nil }
+        return sessionTurns.first { $0.id == id }
     }
     private var isWorking: Bool { session.map { store.status(of: $0.id) == .working } ?? false }
 
@@ -40,6 +56,12 @@ struct ChangesPane: View {
     @State private var isBusy = false
     /// Commit dışında bırakılan dosyalar; varsayılan olarak hepsi seçilidir.
     @State private var excluded: Set<String> = []
+    @State private var width: CGFloat = 520
+    @AppStorage("changesSideBySide") private var isSideBySide = true
+    private let marks = ReviewMarks.shared
+
+    /// Dosya listesi bu genişlikten sonra farkın üstünde değil solunda durur ve yan yana görünüm açılır.
+    private var isWide: Bool { width >= 860 }
 
     private var directory: String { repository ?? session.map { store.directory(of: $0, in: project) } ?? project.path }
     private var worktree: (path: String, branch: String)? {
@@ -48,57 +70,33 @@ struct ChangesPane: View {
     }
     /// Klasör ya da oturum durumu değişince (örneğin Claude bir turu bitirince) liste yenilenir.
     private var refreshKey: String {
-        "\(directory)|\(session.map { String(describing: store.status(of: $0.id)) } ?? "")|\(turnID ?? 0)|\(sessionTurns.last?.id ?? 0)"
+        "\(directory)|\(session.map { "\($0.id)\(store.status(of: $0.id))" } ?? "")|\(kind)|\(turnID ?? 0)|\(sessionTurns.last?.id ?? 0)"
     }
 
     private func reload() async {
-        // Seçili tur listeden düştüyse bütün değişikliklere dönülür.
-        if turnID != nil, turnRange == nil { turnID = nil }
-        await model.refresh(directory: directory, turn: turnRange)
+        let wanted = requestedScope
+        await model.refresh(directory: directory, scope: wanted)
+        guard !Task.isCancelled, wanted == requestedScope else { return }
+        // İstenen kapsam artık yoksa (tur listeden düştü, dalın karşılaştırma noktası bulunamadı) seçim de gösterilene döner.
+        if model.scope == .uncommitted, kind != .uncommitted { kind = .uncommitted }
     }
 
     private func label(for turn: Turn) -> String {
-        let time = turn.date.formatted(date: .omitted, time: .shortened)
-        return turn.id == sessionTurns.last?.id ? "Son tur · \(time)" : "Tur \(turn.id) · \(time)"
+        turn.id == sessionTurns.last?.id ? "Son tur · \(time(of: turn))" : "Tur \(turn.id) · \(time(of: turn))"
     }
+
+    private func time(of turn: Turn) -> String { turn.date.formatted(date: .omitted, time: .shortened) }
 
     var body: some View {
         let files = model.changeSet.files
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Label("Değişiklikler", image: "kp-changes")
-                    .font(.headline).lineLimit(1).layoutPriority(1)
-                if !sessionTurns.isEmpty {
-                    Picker("Kapsam", selection: $turnID) {
-                        Text("Bütün değişiklikler").tag(Int?.none)
-                        ForEach(sessionTurns.reversed()) { turn in Text(label(for: turn)).tag(Int?.some(turn.id)) }
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                    .help("Bütün değişiklikler son commit'e göredir; bir tur seçersen yalnızca o istemden sonra değişenler görünür")
-                }
-                if let branch = model.changeSet.branch { chip(branch, symbol: "arrow.triangle.branch").lineLimit(1).truncationMode(.middle).help(branch) }
-                if worktree != nil { chip("worktree", symbol: "square.on.square") }
-                Spacer()
-                if !files.isEmpty {
-                    Text("\(files.count) dosya").foregroundStyle(.secondary).lineLimit(1)
-                    Text("+\(files.compactMap(\.added).reduce(0, +))").foregroundStyle(Surface.done)
-                    Text("−\(files.compactMap(\.removed).reduce(0, +))").foregroundStyle(.red)
-                }
-                Button {
-                    Task {
-                        await reload()
-                        pullRequest = await GitHubService.pullRequest(in: directory)
-                    }
-                } label: { Glyph("refresh", 15) }
-                    .help("Değişiklikleri yeniden oku")
-                    .accessibilityLabel("Yenile")
-                PanelCloseButton(title: "Değişiklikleri kapat (⌘D)") { store.togglePanel(.changes) }
+            header
+            if model.changeSet.isRepository {
+                scopeBar
+                Divider()
+            } else {
+                Divider()
             }
-            .font(.callout)
-            .monospacedDigit()
-            .padding(10)
-            Divider()
             if !model.changeSet.isRepository {
                 ContentUnavailableView {
                     Label { Text(model.isLoading ? "Okunuyor…" : "Git deposu bulunamadı") } icon: { Glyph("folder", 32) }
@@ -107,60 +105,26 @@ struct ChangesPane: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if files.isEmpty {
-                ContentUnavailableView {
-                    Label { Text("Değişiklik yok") } icon: { Glyph("done", 32).foregroundStyle(Surface.done) }
-                } description: {
-                    Text(turnID == nil ? "Çalışma kopyası son commit ile aynı." : "Bu turda hiçbir dosya değişmedi.")
+                emptyState
+            } else if isWide {
+                HStack(spacing: 0) {
+                    fileList(files).frame(width: 320)
+                    Divider()
+                    filePage(files)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List(files, selection: $model.selectedPath) { file in
-                    HStack(spacing: 8) {
-                        if turnID == nil {
-                            Toggle("Commit'e kat", isOn: Binding { !excluded.contains(file.path) } set: { isOn in
-                                if isOn { excluded.remove(file.path) } else { excluded.insert(file.path) }
-                            })
-                            .toggleStyle(.checkbox)
-                            .labelsHidden()
-                            .help("Bu dosyayı commit'e kat")
-                        }
-                        Text(file.status).font(.caption.monospaced()).foregroundStyle(.secondary).frame(width: 22, alignment: .leading)
-                        Text(file.path).font(.callout.monospaced()).lineLimit(1).truncationMode(.head)
-                        Spacer()
-                        if let added = file.added { Text("+\(added)").foregroundStyle(Surface.done) }
-                        if let removed = file.removed { Text("−\(removed)").foregroundStyle(.red) }
-                    }
-                    .font(.caption)
-                    .tag(file.path)
+                VStack(spacing: 0) {
+                    fileList(files).frame(height: min(CGFloat(files.count) * 28 + 44, 212))
+                    Divider()
+                    filePage(files)
                 }
-                .scrollContentBackground(.hidden)
-                .frame(height: min(CGFloat(files.count) * 26 + 14, 170))
-                Divider()
-                GeometryReader { geometry in
-                    ScrollView([.vertical, .horizontal]) {
-                        LazyVStack(alignment: .leading, spacing: 0) {
-                            ForEach(model.diff) { line in
-                                diffRow(line)
-                                    .contextMenu {
-                                        Button("Bu satırı Claude'a gönder") {
-                                            store.requestInput("`\(model.selectedPath ?? "")` dosyasındaki şu satır hakkında:\n\(line.text)\n")
-                                        }
-                                        .disabled(store.activeSession == nil || line.kind == .hunk || line.kind == .header)
-                                    }
-                            }
-                        }
-                        .frame(minWidth: geometry.size.width, alignment: .leading)
-                        .padding(.vertical, 6)
-                    }
-                }
-                .background(Surface.terminal)
             }
             if let text = model.errorMessage ?? notice {
                 Divider()
                 HStack(spacing: 8) {
                     Text(text)
                         .font(.caption)
-                        .foregroundStyle(model.errorMessage == nil ? Color.secondary : Color.red)
+                        .foregroundStyle(model.errorMessage == nil ? Color.secondary : Surface.removed)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if store.preferences.recordsClaudeTurns, let undone, undone.directory == directory, model.errorMessage == nil {
@@ -172,50 +136,13 @@ struct ChangesPane: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
             }
-            Divider()
-            if turnID != nil {
-                HStack(spacing: 8) {
-                    Button(turnID == sessionTurns.last?.id ? "Bu turu geri al…" : "Bu tura kadar geri al…", role: .destructive) { confirmation = .undoTurn }
-                        .disabled(files.isEmpty && turnID == sessionTurns.last?.id || isBusy || isWorking)
-                        .help(isWorking ? "Claude çalışırken geri alınmaz" : "Dosyaları bu istemden önceki haline döndürür")
-                    Text("Yalnızca bu turda değişenler gösteriliyor.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Bütün değişiklikler") { turnID = nil }
-                }
-                .padding(10)
-            } else {
-            HStack(spacing: 8) {
-                Button("Commit et…") {
-                    message = ""
-                    isCommitting = true
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(files.allSatisfy { excluded.contains($0.path) } || isBusy)
-                if !files.isEmpty {
-                    let chosen = files.count { !excluded.contains($0.path) }
-                    Text(chosen == files.count ? "bütün dosyalar" : "\(chosen) / \(files.count) dosya seçili")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                if worktree != nil {
-                    Button("Ana dala birleştir…") { confirmation = .merge }
-                        .disabled(!files.isEmpty || isBusy)
-                        .help(files.isEmpty ? "Bu dalı proje klasöründeki dala birleştirir" : "Önce değişiklikleri commit et")
-                    Spacer()
-                    Button("Worktree'yi sil…", role: .destructive) { confirmation = .removeWorktree }
-                        .disabled(!files.isEmpty || isBusy)
-                        .help(files.isEmpty ? "Klasörü kaldırır; dal silinmez" : "Commit edilmemiş değişiklik varken silinmez")
-                } else {
-                    Spacer()
-                }
-                pullRequestControl
-            }
-            .padding(10)
+            if model.changeSet.isRepository {
+                Divider()
+                footer(files)
             }
         }
         .background(Surface.panel)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .task(id: refreshKey) { await reload() }
         .onChange(of: directory) { expireUndo() }
         .onChange(of: isWorking) { if isWorking { expireUndo() } }
@@ -225,7 +152,7 @@ struct ChangesPane: View {
         }
         // Geliştirme yardımı: `-lastturn` yeni tur kaydedilince onu seçer.
         .onChange(of: sessionTurns.last?.id) { _, id in
-            if ProcessInfo.processInfo.arguments.contains("-lastturn") { turnID = id }
+            if ProcessInfo.processInfo.arguments.contains("-lastturn") { select(turn: id) }
         }
         .sheet(isPresented: $isCommitting) { commitSheet(files) }
         .sheet(isPresented: $isOpeningPullRequest) { pullRequestSheet }
@@ -242,6 +169,373 @@ struct ChangesPane: View {
             case .removeWorktree: Text("\(worktree?.path ?? "") klasörü kaldırılır ve sekme kapanır. \(worktree?.branch ?? "") dalı ve commit'leri silinmez.")
             }
         }
+    }
+
+    // MARK: Başlık ve kapsam
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Label("Değişiklikler", image: "kp-changes")
+                .font(.headline).lineLimit(1).layoutPriority(1)
+            if worktree != nil { chip("worktree", symbol: "square.on.square").lineLimit(1) }
+            Spacer(minLength: 0)
+            Button(action: onExpand) {
+                Label(isExpanded ? "Daralt" : "Genişlet",
+                      systemImage: isExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                    .labelStyle(CompactLabel(showsTitle: width >= 440))
+            }
+            .help(isExpanded ? "Paneli eski genişliğine döndür" : "Paneli genişlet; eski ve yeni hali yan yana gösterir")
+            Button {
+                Task {
+                    await reload()
+                    pullRequest = await GitHubService.pullRequest(in: directory)
+                }
+            } label: { Glyph("refresh", 15) }
+                .help("Değişiklikleri yeniden oku")
+                .accessibilityLabel("Yenile")
+            PanelCloseButton(title: "Değişiklikleri kapat (⌘D)") { store.togglePanel(.changes) }
+        }
+        .font(.callout)
+        .padding(10)
+    }
+
+    private struct CompactLabel: LabelStyle {
+        let showsTitle: Bool
+        func makeBody(configuration: Configuration) -> some View {
+            HStack(spacing: 5) {
+                configuration.icon
+                if showsTitle { configuration.title }
+            }
+        }
+    }
+
+    private var scopeBar: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 2) {
+                scopeButton(.uncommitted, "Commit edilmemiş", count: model.uncommitted.count,
+                            help: "Son commit'ten beri değişen dosyalar")
+                scopeButton(.branch, model.base?.isUnpushed == true ? "Gönderilmemiş" : "Bu dalın tamamı", count: model.base == nil ? nil : model.branchCount,
+                            help: branchHelp)
+                    .disabled(model.base == nil)
+                scopeButton(.turn, "Tek tur", count: nil, help: turnHelp)
+                    .disabled(sessionTurns.isEmpty)
+            }
+            .padding(2)
+            .background(Surface.terminal, in: .rect(cornerRadius: 9))
+            .frame(maxWidth: 600)
+            HStack(alignment: .top, spacing: 8) {
+                Glyph("branch", 15).foregroundStyle(Surface.accent).padding(.top, 1)
+                VStack(alignment: .leading, spacing: 2) {
+                    scopeSentence.fixedSize(horizontal: false, vertical: true)
+                    Text(scopeNote).font(.caption).foregroundStyle(Surface.muted).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                if kind == .turn {
+                    Picker("Tur", selection: $turnID) {
+                        ForEach(sessionTurns.reversed()) { turn in Text(label(for: turn)).tag(Int?.some(turn.id)) }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                }
+            }
+        }
+        .font(.callout)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 11)
+    }
+
+    private var branchHelp: String {
+        guard let base = model.base else { return "Karşılaştırılacak bir ana dal ya da uzak depo bulunamadı" }
+        return base.isUnpushed ? "\(base.name) dalına henüz gönderilmeyen her şey" : "\(base.name) dalından ayrıldığından beri değişen her şey"
+    }
+
+    private var turnHelp: String {
+        if !store.preferences.recordsClaudeTurns { return "Tur kaydı kapalı. Ayarlar › Genel'den açabilirsin." }
+        return sessionTurns.isEmpty ? "Bu sekmede henüz kaydedilmiş tur yok" : "Yalnızca bir istemden sonra değişenler"
+    }
+
+    private func scopeButton(_ value: ScopeKind, _ title: String, count: Int?, help: String) -> some View {
+        Button {
+            if value == .turn { select(turn: turnID ?? sessionTurns.last?.id) } else { kind = value }
+        } label: {
+            HStack(spacing: 6) {
+                Text(title).fontWeight(kind == value ? .semibold : .regular)
+                if let count, width >= 400 { Text("\(count)").font(.caption).monospacedDigit().foregroundStyle(Surface.muted) }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.65)
+            .foregroundStyle(kind == value ? Color.primary : Surface.muted)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, minHeight: 27)
+            .background(kind == value ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 7))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityAddTraits(kind == value ? .isSelected : [])
+    }
+
+    private func select(turn id: Int?) {
+        guard let turn = sessionTurns.first(where: { $0.id == id }) ?? sessionTurns.last else { return }
+        turnID = turn.id
+        kind = .turn
+    }
+
+    /// Hangi dalın hangi aralığına bakıldığını söyleyen cümle.
+    private var scopeSentence: Text {
+        let range = switch model.scope {
+        case .uncommitted: "son commit'ten beri değişenler."
+        case .branch where model.base?.isUnpushed == true: "\(model.base?.name ?? "") dalına henüz gönderilmeyen her şey."
+        case .branch: "\(model.base?.name ?? "") dalından ayrıldığından beri değişen her şey."
+        case .turn: "saat \(shownTurn.map(time) ?? "") isteminden sonra değişenler."
+        }
+        guard let branch = model.changeSet.branch else { return Text("Seçili dal yok (ayrık HEAD); \(range)") }
+        return Text("\(Text(branch).fontWeight(.semibold).foregroundStyle(Surface.accent)) dalında, \(range)")
+    }
+
+    private var scopeNote: String {
+        switch model.scope {
+        case .uncommitted: "Bu dalda commit edilmiş olanlar ve diğer dallar burada görünmez."
+        case .branch: "Commit edilenler ve edilmeyenler birlikte. Diğer dallar burada görünmez."
+        case .turn: "Öteki turlar ve diğer dallar burada görünmez."
+        }
+    }
+
+    @ViewBuilder
+    private var emptyState: some View {
+        let isUnpushed = model.base?.isUnpushed == true
+        ContentUnavailableView {
+            Label {
+                Text(model.scope == .uncommitted ? "Commit edilmemiş değişiklik yok" : model.scope == .branch ? (isUnpushed ? "Gönderilmemiş değişiklik yok" : "Bu dalda değişiklik yok") : "Bu turda hiçbir dosya değişmedi")
+            } icon: { Glyph("done", 32).foregroundStyle(Surface.done) }
+        } description: {
+            if model.scope == .uncommitted {
+                Text(model.branchCount == 0 ? "Dosyalar son commit ile aynı."
+                    : isUnpushed ? "Dosyalar son commit ile aynı. Commit edilmiş ama henüz gönderilmemiş \(model.branchCount) dosya var."
+                    : "Dosyalar son commit ile aynı. Bu dalda daha önce commit edilmiş \(model.branchCount) dosya var.")
+            }
+        } actions: {
+            if model.scope == .uncommitted, model.branchCount > 0 {
+                Button(isUnpushed ? "Gönderilmemişleri göster" : "Bu dalın tamamını göster") { kind = .branch }.buttonStyle(.borderedProminent)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: Dosyalar
+
+    private func markKey(_ file: ChangedFile) -> String {
+        let scope = switch model.scope {
+        case .uncommitted: "yeni"
+        case .branch: "dal"
+        case .turn(let id, _, _): "\(session?.id.uuidString ?? "")#\(id)"
+        }
+        return "\(directory)|\(model.changeSet.branch ?? "")|\(scope)|\(file.path)"
+    }
+
+    private func stamp(_ file: ChangedFile) -> String {
+        // Bitmiş turun içeriği artık değişmez.
+        if case .turn(_, _, .some) = model.scope { return "bitti" }
+        return model.stamps[file.path] ?? ""
+    }
+
+    private func isSeen(_ file: ChangedFile) -> Bool { marks.contains(markKey(file), stamp: stamp(file)) }
+
+    private func fileList(_ files: [ChangedFile]) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text("\(files.count) dosya · \(files.count(where: isSeen)) incelendi").foregroundStyle(Surface.muted)
+                Spacer(minLength: 4)
+                let added = files.compactMap(\.added).reduce(0, +), removed = files.compactMap(\.removed).reduce(0, +)
+                if added > 0 { Text("+\(added)").foregroundStyle(Surface.done) }
+                if removed > 0 { Text("−\(removed)").foregroundStyle(Surface.removed) }
+            }
+            .font(.caption)
+            .monospacedDigit()
+            .lineLimit(1)
+            .padding(.horizontal, 16)
+            .padding(.top, 9)
+            .padding(.bottom, 3)
+            ScrollViewReader { reader in
+                List(selection: Binding { model.selectedPath } set: { if let path = $0 { model.selectedPath = path } }) {
+                    ForEach(files) { file in
+                        fileRow(file).tag(file.path).id(file.path).listRowSeparator(.hidden)
+                    }
+                }
+                .environment(\.defaultMinListRowHeight, 28)
+                .scrollContentBackground(.hidden)
+                .onChange(of: model.selectedPath) { _, path in
+                    if let path { reader.scrollTo(path) }
+                }
+            }
+        }
+    }
+
+    private func fileRow(_ file: ChangedFile) -> some View {
+        HStack(spacing: 8) {
+            if model.scope == .uncommitted {
+                Toggle("\(file.name) dosyasını commit'e kat", isOn: Binding { !excluded.contains(file.path) } set: { isOn in
+                    if isOn { excluded.remove(file.path) } else { excluded.insert(file.path) }
+                })
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+                .help("Bu dosyayı commit'e kat")
+            }
+            Text(file.change.title)
+                .font(.caption)
+                .foregroundStyle(color(of: file.change))
+                .frame(width: 48, alignment: .leading)
+            Text(file.name).font(.callout).lineLimit(1).truncationMode(.middle).layoutPriority(1)
+            Text(file.folder).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+            Spacer(minLength: 0)
+            if model.scope == .branch, width >= 440, !isWide {
+                Text(model.uncommitted.contains { $0.path == file.path } ? "commit edilmedi" : "commit edildi")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize()
+            }
+            if isSeen(file) {
+                Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(Surface.accent).accessibilityLabel("İncelendi")
+            }
+            HStack(spacing: 6) {
+                if let added = file.added, added > 0 { Text("+\(added)").foregroundStyle(Surface.done) }
+                if let removed = file.removed, removed > 0 { Text("−\(removed)").foregroundStyle(Surface.removed) }
+            }
+            .font(.caption)
+            .monospacedDigit()
+            .fixedSize()
+        }
+        .help(file.oldPath.map { "\($0) → \(file.path)" } ?? file.path)
+    }
+
+    private func color(of change: ChangedFile.Change) -> Color {
+        switch change {
+        case .added: Surface.done
+        case .deleted, .conflicted: Surface.removed
+        case .modified, .renamed: Surface.waiting
+        }
+    }
+
+    @ViewBuilder
+    private func filePage(_ files: [ChangedFile]) -> some View {
+        if let index = model.selectedIndex {
+            let file = files[index]
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(file.name).font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                        Text(summary(of: file)).font(.caption).foregroundStyle(Surface.muted).lineLimit(1).truncationMode(.middle)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .help(file.path)
+                    if isWide {
+                        Picker("Fark görünümü", selection: $isSideBySide) {
+                            Text("Yan yana").tag(true)
+                            Text("Tek sütun").tag(false)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+                    HStack(spacing: 4) {
+                        pageButton("chevron.left", "Önceki dosya") { model.selectedPath = files[(index + files.count - 1) % files.count].path }
+                        Text("\(index + 1) / \(files.count)").font(.caption).monospacedDigit().fixedSize()
+                        pageButton("chevron.right", "Sonraki dosya") { model.selectedPath = files[(index + 1) % files.count].path }
+                    }
+                    .disabled(files.count < 2)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                Divider()
+                DiffPageView(file: file, page: model.page, isSplit: isWide && isSideBySide, canSend: store.activeSession != nil) {
+                    await model.content(of: file.path)
+                } send: { text in
+                    store.requestInput("`\(file.path)` dosyasındaki şu satır hakkında:\n\(text)\n")
+                }
+                Divider()
+                reviewBar(files, index: index)
+            }
+        } else {
+            Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func pageButton(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).frame(width: 22, height: 22).contentShape(.rect) }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(title)
+            .help(title)
+    }
+
+    private func summary(of file: ChangedFile) -> String {
+        var parts = [file.folder, file.oldPath.map { "\($0) yolundan taşındı" } ?? file.change.title.lowercased(with: Locale(identifier: "tr"))]
+        if let added = file.added, added > 0 { parts.append("\(added) satır eklendi") }
+        if let removed = file.removed, removed > 0 { parts.append("\(removed) satır silindi") }
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// Dosyayı incelendi sayar ve sıradaki incelenmemiş dosyaya geçer.
+    private func reviewBar(_ files: [ChangedFile], index: Int) -> some View {
+        let file = files[index]
+        let next = (files[(index + 1)...] + files[..<index]).first { !isSeen($0) }
+        let seen = isSeen(file)
+        return HStack {
+            Spacer(minLength: 0)
+            Button {
+                if let next {
+                    marks.set(markKey(file), stamp: stamp(file))
+                    model.selectedPath = next.path
+                } else {
+                    marks.set(markKey(file), stamp: seen ? nil : stamp(file))
+                }
+            } label: {
+                Label(next.map { seen ? "Sonraki: \($0.name)" : "İncelendi, sonraki: \($0.name)" } ?? (seen ? "İncelenmedi olarak işaretle" : "İncelendi olarak işaretle"),
+                      systemImage: seen ? (next == nil ? "arrow.uturn.backward" : "arrow.right") : "checkmark")
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Surface.terminal)
+    }
+
+    // MARK: Alt çubuk
+
+    private func footer(_ files: [ChangedFile]) -> some View {
+        HStack(spacing: 8) {
+            if model.scope == .uncommitted {
+                let chosen = files.count { !excluded.contains($0.path) }
+                Button("Commit et…") {
+                    message = ""
+                    isCommitting = true
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(chosen == 0 || isBusy)
+                if !files.isEmpty {
+                    Text(chosen == files.count ? "bütün dosyalar" : "\(chosen) / \(files.count) dosya")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            } else if let turn = shownTurn {
+                let isLast = turn.id == sessionTurns.last?.id
+                Button(isLast ? "Bu turu geri al…" : "Bu tura kadar geri al…", role: .destructive) { confirmation = .undoTurn }
+                    .disabled(files.isEmpty && isLast || isBusy || isWorking)
+                    .help(isWorking ? "Claude çalışırken geri alınmaz" : "Dosyaları bu istemden önceki haline döndürür")
+            }
+            Spacer(minLength: 0)
+            if worktree != nil, shownTurn == nil {
+                let isClean = model.uncommitted.isEmpty
+                Button("Ana dala birleştir…") { confirmation = .merge }
+                    .disabled(!isClean || isBusy)
+                    .help(isClean ? "Bu dalı proje klasöründeki dala birleştirir" : "Önce değişiklikleri commit et")
+                Button("Worktree'yi sil…", role: .destructive) { confirmation = .removeWorktree }
+                    .disabled(!isClean || isBusy)
+                    .help(isClean ? "Klasörü kaldırır; dal silinmez" : "Commit edilmemiş değişiklik varken silinmez")
+            }
+            pullRequestControl
+        }
+        .padding(10)
     }
 
     private var confirmationTitle: String {
@@ -279,7 +573,7 @@ struct ChangesPane: View {
     private var pullRequestSheet: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Pull request aç").font(.headline)
-            Text("\(model.changeSet.branch ?? "") dalı origin'e gönderilir ve GitHub'da pull request açılır. Yalnızca commit edilmiş değişiklikler gider\(model.changeSet.files.isEmpty ? "." : "; commit edilmemiş \(model.changeSet.files.count) dosya gitmez.") GitHub'ın `gh` aracı ve onun girişi kullanılır.")
+            Text("\(model.changeSet.branch ?? "") dalı origin'e gönderilir ve GitHub'da pull request açılır. Yalnızca commit edilmiş değişiklikler gider\(model.uncommitted.isEmpty ? "." : "; commit edilmemiş \(model.uncommitted.count) dosya gitmez.") GitHub'ın `gh` aracı ve onun girişi kullanılır.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             TextField("Başlık", text: $pullRequestTitle)
@@ -335,8 +629,6 @@ struct ChangesPane: View {
             .background(.quaternary, in: Capsule())
     }
 
-    private func diffRow(_ line: DiffLine) -> some View { DiffLineRow(line: line) }
-
     private func commitSheet(_ files: [ChangedFile]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Commit").font(.headline)
@@ -375,17 +667,18 @@ struct ChangesPane: View {
 
     private func perform(_ kind: Confirmation) {
         if kind == .undoTurn {
-            guard let session, let turnID, let range = turnRange else { return }
+            guard let session, case .turn(let turnID, let from, _) = model.scope, turns.range(of: turnID, in: session.id)?.from == from else { return }
             let directory = directory
             run("Geri alındı.") { () async throws(GitFailure) in
                 // Önce şu anki durum kaydedilir: hem neyin değiştiğini bilmek hem de vazgeçebilmek için.
                 guard let current = await GitService.snapshot(in: directory) else {
                     throw GitFailure(message: "Şu anki durum kaydedilemedi; hiçbir şey değiştirilmedi.")
                 }
-                try await GitService.restore(to: range.from, from: current, in: directory)
+                try await GitService.restore(to: from, from: current, in: directory)
                 undone = (current, directory)
                 turns.truncate(session.id, from: turnID)
                 self.turnID = nil
+                self.kind = .uncommitted
             }
             return
         }

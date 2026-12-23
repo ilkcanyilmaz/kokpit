@@ -2258,9 +2258,9 @@ struct TurnTests {
         await model.refresh(directory: path)
         #expect(Set(model.changeSet.files.map(\.path)) == ["a.txt", "eski.txt"])
         // Tur kapsamında yalnızca o istemden sonra değişen görünür.
-        await model.refresh(directory: path, turn: (before, nil))
+        await model.refresh(directory: path, scope: .turn(id: 1, from: before, to: nil))
         #expect(model.changeSet.files.map(\.path) == ["a.txt"])
-        #expect(model.diff.contains { $0.kind == .added && $0.text == "tur" })
+        #expect(model.page?.sections.flatMap(\.rows).contains { $0.kind == .added && $0.text == "tur" } == true)
         #expect(GitService.parseNameStatus("M\0a b.txt\0A\0c.txt\0") == [ChangedFile(path: "a b.txt", status: "M"), ChangedFile(path: "c.txt", status: "A")])
     }
 }

@@ -16,6 +16,7 @@ enum Surface {
     static let working = adaptive(0x80BEFF, 0x155FAB)
     static let waiting = adaptive(0xFFC16F, 0x975200)
     static let done = adaptive(0x72D9A6, 0x147349)
+    static let removed = adaptive(0xFF8E85, 0xB5221C)
 
     static func accountColor(_ tint: String) -> Color {
         switch tint {
