@@ -6,12 +6,38 @@ import Foundation
 enum LiveLimits {
     static let preference = "liveUsageEnabled"
     static let interval: TimeInterval = 300
+    /// Başarısız turdan sonraki tek hızlı deneme.
+    static let retryInterval: TimeInterval = 60
+    /// Bu kadar yeni ölçüm yeniden sorgulanmaz: Claude Code da onu yaklaşık bir dakika yeniden kullanır ve kaydı
+    /// değiştirmez (ölçüldü).
+    static let reuseAge: TimeInterval = 60
 
-    enum Failure: String, Sendable {
-        case missingCLI = "Claude Code bulunamadı."
-        case login = "Bu hesapla Claude Code’a giriş yap."
-        case project = "Bu hesapla Kokpit’te güvendiğin bir projede Claude Code’u aç."
-        case unavailable = "Ölçüm yenilenemedi. Claude Code’da /usage komutunu kontrol et."
+    enum Failure: Sendable {
+        case missingCLI, login, project
+        /// Geçici: ağ yok, CLI geç yanıt verdi. Kullanıcının yapacağı bir şey yoktur.
+        case unavailable
+
+        var message: String? {
+            switch self {
+            case .missingCLI: "Claude Code bulunamadı."
+            case .login: "Bu hesapla Claude Code’a giriş yap."
+            case .project: "Bu hesapla Kokpit’te güvendiğin bir projede Claude Code’u aç."
+            case .unavailable: nil
+            }
+        }
+    }
+
+    /// Kullanıcıya gösterilecek sorun. Geçici olanlar hiç gösterilmez; kart ölçümün yaşını zaten yazar. Ötekiler ancak
+    /// üst üste iki kez görülürse gösterilir: Claude Code kendini güncellerken bir an bulunamayabilir.
+    static func notice(_ result: Failure?, after previous: Failure?) -> Failure? {
+        guard let result, result.message != nil, result == previous else { return nil }
+        return result
+    }
+
+    /// Ölçüm geçerli ve `age` saniyeden yeni mi?
+    static func isFresh(_ snapshot: LimitSnapshot?, within age: TimeInterval, at now: Date = Date()) -> Bool {
+        guard let snapshot, snapshot.fetchedAt <= now, snapshot.peak(at: now) != nil else { return false }
+        return now.timeIntervalSince(snapshot.fetchedAt) < age
     }
 
     static func trustedDirectory(_ root: [String: Any], paths: [String]) -> String? {
@@ -28,6 +54,8 @@ enum LiveLimits {
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let owner = (root["oauthAccount"] as? [String: Any])?["accountUuid"] as? String,
               !owner.isEmpty else { return .login }
+        let current = LimitSnapshot.parse(root)
+        if isFresh(current, within: reuseAge) { return nil }
         guard let directory = trustedDirectory(root, paths: paths) else { return .project }
         let bins = [home.appending(path: ".local/bin").path, "/opt/homebrew/bin", "/usr/local/bin"]
         guard let executable = bins.map({ $0 + "/claude" }).first(where: FileManager.default.isExecutableFile(atPath:)) else {
@@ -36,14 +64,20 @@ enum LiveLimits {
         var environment = ["HOME": home.path, "TERM": "xterm-256color", "USER": NSUserName(),
                            "PATH": (bins + ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]).joined(separator: ":")]
         environment["CLAUDE_CONFIG_DIR"] = configDir
-        let previous = LimitSnapshot.parse(root)?.fetchedAt
-        return await run(executable: executable, environment: environment, directory: directory) {
+        let previous = current?.fetchedAt
+        let result = await run(executable: executable, environment: environment, directory: directory) {
             let local = AccountIdentity.localUsage(configDir: configDir, home: home)
-            guard local.owner == owner else { return .login }
+            // Kayıt o an yazılıyorsa okunamaz; giriş yok sayma, beklemeye devam et.
+            guard let current = local.owner else { return .unavailable }
+            guard current == owner else { return .login }
             guard let snapshot = local.limit, snapshot.fetchedAt > (previous ?? .distantPast),
                   snapshot.fetchedAt <= Date(), snapshot.peak(at: Date()) != nil else { return .unavailable }
             return nil
         }
+        // Claude Code yakın zamanlı ölçümü yeniden kullandıysa kayıt değişmez; bu bir hata değildir.
+        guard result == .unavailable else { return result }
+        let local = AccountIdentity.localUsage(configDir: configDir, home: home)
+        return local.owner == owner && isFresh(local.limit, within: interval) ? nil : .unavailable
     }
 
     /// /usage etkileşimli bir komut. Ayrı bir terminal kullanarak açık

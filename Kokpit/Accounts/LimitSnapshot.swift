@@ -190,19 +190,25 @@ final class UsageMonitor {
         guard let loopStore else { return }
         start(store: loopStore, live: loopLive)
     }
+    /// Kullanıcının çözebileceği sorunlar; geçici olanlar burada yer almaz.
     private(set) var liveFailures: [Account.ID: LiveLimits.Failure] = [:]
+    /// Hesapların son sorgu sonucu; başarılı olanlar yer almaz.
+    @ObservationIgnored private var lastResults: [Account.ID: LiveLimits.Failure] = [:]
     private(set) var isPolling = false
 
     /// Yeni bir elle yenileme ya da tercih değişikliği önceki döngüyü iptal eder.
     func monitor(store: WorkspaceStore, live: Bool) async {
         var next = ContinuousClock.now
+        var isRetry = false
         liveFailures.removeAll()
         while !Task.isCancelled {
             await refreshAccounts(store.accounts)
             if live && !Task.isCancelled && ContinuousClock.now >= next {
                 // İptal edilen önceki döngünün sorgusu henüz bitmediyse sıradaki tura bırak; süreyi ileri atma.
                 if await poll(store: store) {
-                    next = .now + .seconds(LiveLimits.interval)
+                    // Başarısız tur bir kez erken denenir; sorun sürüyorsa normal aralığa dönülür.
+                    isRetry = !lastResults.isEmpty && !isRetry
+                    next = .now + .seconds(isRetry ? LiveLimits.retryInterval : LiveLimits.interval)
                     if !Task.isCancelled { await refreshAccounts(store.accounts) }
                 }
             }
@@ -216,6 +222,7 @@ final class UsageMonitor {
         guard !isPolling else { return false }
         isPolling = true
         defer { isPolling = false }
+        lastResults = lastResults.filter { id, _ in store.accounts.contains { $0.id == id } }
         // Birden fazla CLI sürecini aynı anda başlatma.
         for account in store.accounts {
             guard !Task.isCancelled else { return true }
@@ -223,7 +230,8 @@ final class UsageMonitor {
             let result = await LiveLimits.refresh(configDir: account.configDir, home: home,
                                                   paths: store.projects.map(\.path))
             guard !Task.isCancelled else { return true }
-            liveFailures[account.id] = result
+            liveFailures[account.id] = LiveLimits.notice(result, after: lastResults[account.id])
+            lastResults[account.id] = result
         }
         return true
     }

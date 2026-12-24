@@ -349,8 +349,8 @@ private struct SidebarUsage: View {
                             }
                         }
                     }
-                    if liveUsageEnabled, let failure = usage.liveFailures[account.id] {
-                        Text(failure.rawValue).foregroundStyle(Surface.waiting)
+                    if liveUsageEnabled, let message = usage.liveFailures[account.id]?.message {
+                        Text(message).foregroundStyle(Surface.waiting)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if current, let limit = snapshot {

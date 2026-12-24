@@ -4670,6 +4670,42 @@ struct LiveUsageTests {
         #expect(LiveLimits.trustedDirectory(["projects": [path: ["hasTrustDialogAccepted": true]]], paths: []) == nil)
     }
 
+    @Test func geciciOlcumHatasiHicGosterilmez() {
+        #expect(LiveLimits.notice(.unavailable, after: nil) == nil)
+        #expect(LiveLimits.notice(.unavailable, after: .unavailable) == nil)
+        // Kullanıcının çözebileceği sorun ancak üst üste iki kez görülürse gösterilir.
+        for failure in [LiveLimits.Failure.missingCLI, .login, .project] {
+            #expect(LiveLimits.notice(failure, after: nil) == nil)
+            #expect(LiveLimits.notice(failure, after: .unavailable) == nil)
+            #expect(LiveLimits.notice(failure, after: failure) == failure)
+            #expect(failure.message != nil)
+        }
+        #expect(LiveLimits.notice(nil, after: .login) == nil)
+    }
+
+    /// Claude Code yakın zamanlı ölçümü yeniden kullanınca kaydı yazmaz; Kokpit bunu hata saymamalı.
+    @Test func yenidenKullanilanOlcumHataSayilmaz() async throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let bin = home.appending(path: ".local/bin")
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let cli = bin.appending(path: "claude")
+        try "#!/bin/sh\necho x >> \"$HOME/calls\"\n".write(to: cli, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: cli.path)
+        func refresh(age: TimeInterval) async throws -> LiveLimits.Failure? {
+            let fetched = Int((Date().timeIntervalSince1970 - age) * 1000)
+            let record = #"{"oauthAccount":{"accountUuid":"a"},"projects":{"\#(home.path)":{"hasTrustDialogAccepted":true}},"cachedUsageUtilization":{"accountUuid":"a","fetchedAtMs":\#(fetched),"utilization":{"five_hour":{"utilization":37}}}}"#
+            try Data(record.utf8).write(to: home.appending(path: ".claude.json"))
+            return await LiveLimits.refresh(configDir: nil, home: home, paths: [home.path])
+        }
+        let calls = home.appending(path: "calls").path
+        #expect(try await refresh(age: 5) == nil)
+        #expect(!FileManager.default.fileExists(atPath: calls))
+        #expect(try await refresh(age: 120) == nil)
+        #expect(FileManager.default.fileExists(atPath: calls))
+        #expect(try await refresh(age: 3600) == .unavailable)
+    }
+
     @Test func yalnizAcikkenSorgularVeYerelOlcumuOkur() async throws {
         let home = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let bin = home.appending(path: ".local/bin")
