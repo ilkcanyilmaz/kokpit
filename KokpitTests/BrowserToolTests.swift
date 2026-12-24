@@ -226,7 +226,7 @@ struct BrowserToolTests {
           for(const t of ['Dönüşüm','Tıklama','Tıklama payı']){const o=document.createElement('div');o.setAttribute('role','option');o.textContent=t;o.onclick=()=>{c.textContent=t;l.hidden=true};l.append(o)}},300))</script>
         """)
         let native = await run("select_option", ["selector": "#dil", "option": "ingilizce"])
-        #expect(native.ok, "\(native.text)")
+        #expect(native.ok && native.text.contains("Değişiklik: öğenin değeri"), "\(native.text)")
         #expect(try await js("degisti") == "en")
         let missing = await run("select_option", ["selector": "#dil", "option": "Fransızca"])
         #expect(!missing.ok && missing.text.contains("Türkçe"))
@@ -234,7 +234,7 @@ struct BrowserToolTests {
         #expect(!several.ok && several.text.contains("2 öğe eşleşti"), "\(several.text)")
         #expect(try await js("c.textContent") == "Seç")
         let custom = await run("select_option", ["name": "Teklif", "option": "Tıklama"])
-        #expect(custom.ok && custom.text.contains("option \"Tıklama\""), "\(custom.text)")
+        #expect(custom.ok && custom.text.contains("option \"Tıklama\"") && custom.text.contains("DOM değişikliği"), "\(custom.text)")
         #expect(try await js("c.textContent") == "Tıklama")
     }
 
@@ -255,7 +255,7 @@ struct BrowserToolTests {
         tab.uploadRoots = [root]
         try await show("<input type=file id=f style='display:none'><button onclick='f.click()'>Görsel yükle</button><button>Boş</button><script>f.onchange=()=>gelen=f.files[0].name+f.files[0].size;gelen=''</script>")
         let result = await run("upload_file", ["text": "Görsel yükle", "path": file.path])
-        #expect(result.ok && result.text.contains("gorsel.png"), "\(result.text)")
+        #expect(result.ok && result.text.contains("gorsel.png") && result.text.contains("Değişiklik:"), "\(result.text)")
         #expect(await eventually { (try? await js("gelen")) == "gorsel.png3" })
         #expect(await run("upload_file", ["selector": "#f", "path": file.path]).ok)
         let outside = await run("upload_file", ["selector": "#f", "path": "/etc/hosts"])

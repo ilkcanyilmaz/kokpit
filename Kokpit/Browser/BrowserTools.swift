@@ -350,7 +350,7 @@ extension BrowserController {
     private func select(_ option: String, in target: PageTarget) async -> ToolOutput {
         let chosen = await reply(PageScript.onTarget("return reply(K.choose(t, option))"), ["target": target.script, "option": option])
         guard case .success(let first) = chosen else { return chosen.output }
-        guard first.status == "custom" else { return describe(first, for: target) { .text("Seçildi: \($0.items?.first?.name ?? option) → \($0.target?.line ?? "")") } }
+        guard first.status == "custom" else { return describe(first, for: target) { .text("Seçildi: \($0.items?.first?.name ?? option) → \($0.target?.line ?? "")\n" + $0.reaction(showsState: false)) } }
         // Sayfanın kendi menüsü: açılır, seçenek görünene kadar beklenir ve seçeneğe tıklanır.
         if first.flag != true {
             let opened = await press(target)
@@ -374,6 +374,7 @@ extension BrowserController {
 
     /// Dosya seçicisini açan öğeye tıklar; seçiciyi kullanıcı yerine bu dosyayla yanıtlar.
     private func upload(_ file: URL, to target: PageTarget) async -> ToolOutput {
+        let address = webView.url, generation = pageGeneration
         pendingUpload = file
         defer { pendingUpload = nil }
         let clicked = await press(target)
@@ -383,7 +384,8 @@ extension BrowserController {
         while pendingUpload != nil, Date() < end { try? await Task.sleep(for: .milliseconds(50)) }
         guard pendingUpload == nil else { return .failure("Dosya seçici açılmadı: \(result.target?.line ?? target.label)\nYükleme düğmesini ya da dosya alanını hedefle.") }
         await settle()
-        return .text("Yüklenmek üzere seçildi: \(file.lastPathComponent) → \(result.target?.line ?? target.label)")
+        let change = await reaction("K.changes()", since: address, generation).text
+        return .text("Yüklenmek üzere seçildi: \(file.lastPathComponent) → \(result.target?.line ?? target.label)\n\(change)")
     }
 
     private func evaluate(_ code: String) async -> ToolOutput {

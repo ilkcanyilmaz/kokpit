@@ -245,11 +245,11 @@ enum PageScript {
 
       // Önce tam ad, yoksa adın içinde geçen; ikisi de tek olmalı.
       const pick = (l, want, label) => { const exact = l.filter(o => label(o).some(s => fold(s) === fold(want))); return exact.length ? exact : l.filter(o => fold(label(o)[0]).includes(fold(want))) };
-      const choose = (t, want) => { const e = t.e; if (disabled(e)) return {status: 'disabled', target: info(e)};
+      const choose = async (t, want) => { const e = t.e; if (disabled(e)) return {status: 'disabled', target: info(e)};
         if (tag(e) !== 'select') return {status: 'custom', target: info(e), flag: e.getAttribute('aria-expanded') === 'true'};
         const l = pick(Array.from(e.options), want, o => [o.label, o.value]), items = (l.length ? l : Array.from(e.options)).slice(0, 40).map(o => ({role: 'option', name: norm(o.label), states: o.disabled ? ['disabled'] : []}));
         if (l.length !== 1) return {status: l.length ? 'many' : 'nooption', count: l.length, items, target: info(e)}; if (l[0].disabled) return {status: 'disabled', target: items[0]};
-        e.focus(); l[0].selected = true; say(e, 'input'); say(e, 'change'); return {status: 'ok', target: info(e), items} };
+        observe(e); e.focus(); l[0].selected = true; say(e, 'input'); say(e, 'change'); await settled(); return {status: 'ok', target: info(e), items, ...changes()} };
       const option = want => { const visible = all().filter(e => OPTION.has(role(e)) && tag(e) !== 'option' && shown(e)), l = pick(visible, want, e => [name(e)]);
         return l.length === 1 ? {status: 'ok', target: info(l[0])} : l.length ? many(l) : {status: 'nooption', count: visible.length, items: visible.slice(0, 40).map(info)} };
 
