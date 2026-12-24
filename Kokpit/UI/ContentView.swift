@@ -42,6 +42,9 @@ struct ContentView: View {
                 }
             }
         }
+        // Tam ekranda araç çubuğu ayrı ve opak bir pencerede çizilir; hep görünür kalırsa başlığı ve yan panelin
+        // sekme şeridini örter. Fare ekranın üstüne gidince menü çubuğuyla birlikte iner.
+        .windowToolbarFullScreenVisibility(.onHover)
         .overlay {
             if store.isPaletteOpen { PaletteView(store: store) }
         }
