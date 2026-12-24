@@ -57,11 +57,13 @@ enum PageScript {
         if (a('expanded')) out.push(a('expanded') === 'true' ? 'expanded' : 'collapsed'); if (a('selected') === 'true') out.push('selected');
         if (e.type === 'file' && !shown(e)) out.push('hidden'); return out };
 
-      const sign = e => role(e) + '|' + name(e);
+      // Öğeyi saran, biraz daha geniş metin: hangi satırda olduğu.
+      const around = (e, n) => { for (let p = up(e), i = 0; p && i < 6; p = up(p), i++) { const t = text(p); if (t.length > 200) break; if (t.length > n.length) return t } return '' };
+      // Adsız öğeyi (satır kutusu) satırının metni tanıtır; sanal liste satırı başkasına verince ref geçersiz kalır.
+      const sign = e => { const n = name(e); return role(e) + '|' + (n || '~' + around(e, '')) };
       const info = e => { let id = ids.get(e); if (!id) { id = 's' + gen + 'e' + next++; ids.set(e, id) }
         const n = name(e); refs.set(id, {e: new WeakRef(e), sign: sign(e)});
-        let context = ''; for (let p = up(e), i = 0; p && i < 6; p = up(p), i++) { const t = text(p); if (t.length > 200) break; if (t.length > n.length) { context = t; break } }
-        return {ref: id, role: role(e) || 'element', name: cut(n, 200), value: cut(value(e), 200), states: states(e), context} };
+        return {ref: id, role: role(e) || 'element', name: cut(n, 200), value: cut(value(e), 200), states: states(e), context: around(e, n)} };
 
       const owner = at => { for (let e = at; e; e = up(e)) { if (tag(e) === 'label' && e.control) return e.control; if (OWNER.has(role(e))) return e } return at };
       const matches = (s, q) => q.exact ? fold(s) === fold(q.want) : fold(s).includes(fold(q.want));
@@ -80,7 +82,7 @@ enum PageScript {
           if (x.sign !== sign(e)) return {status: 'changed', target: info(e)}; return {status: 'ok', e, at: e} }
         if (q.selector) { let l = Array.from(document.querySelectorAll(q.selector)); if (!l.length) l = all().filter(e => e.matches(q.selector));
           return l.length ? {status: 'ok', e: l[0], at: l[0], count: l.length, loose: true} : {status: 'none'} }
-        let hits = q.text ? byText({want: q.text, exact: q.exact}) : all().filter(e => q.role ? role(e) === q.role : ACTIVE.has(role(e))).filter(e => shown(e) || role(e) === 'file').map(e => ({e, at: e}));
+        let hits = q.text ? byText({want: q.text, exact: q.exact}) : all().filter(e => q.role ? role(e) === q.role : ACTIVE.has(role(e))).filter(e => shown(e) || role(e) === 'file' || (proxy(e) !== e && shown(proxy(e)))).map(e => ({e, at: e}));
         if (q.role) hits = hits.filter(h => role(h.e) === q.role);
         if (q.name) hits = hits.filter(h => matches(name(h.e), {want: q.name, exact: q.exact}));
         hits = unique(hits);
@@ -251,15 +253,21 @@ enum PageScript {
       const option = want => { const visible = all().filter(e => OPTION.has(role(e)) && tag(e) !== 'option' && shown(e)), l = pick(visible, want, e => [name(e)]);
         return l.length === 1 ? {status: 'ok', target: info(l[0])} : l.length ? many(l) : {status: 'nooption', count: visible.length, items: visible.slice(0, 40).map(info)} };
 
-      const snapshot = (filter, limit) => { const out = []; let count = 0;
-        for (const e of all()) { const r = role(e), hidden = e.closest('[aria-hidden="true"],[inert]'); if (r === 'file' ? false : hidden || !shown(e)) continue;
+      const inView = e => { const r = e.getBoundingClientRect(), w = view(e); return r.bottom > 0 && r.right > 0 && r.top < w.innerHeight && r.left < w.innerWidth };
+      // Rolü olmayan ama tıklanabilen öğe. React dinleyicileri öznitelikte görünmez; imleç ve sekme sırası ele verir.
+      const isClickable = e => { if (tag(e) === 'label' && e.control) return false; const p = e.parentElement; return e.hasAttribute('onclick') || /\bclick:/.test(e.getAttribute('jsaction') || '') || (e.hasAttribute('tabindex') && e.tabIndex >= 0) || (getComputedStyle(e).cursor === 'pointer' && !(p && getComputedStyle(p).cursor === 'pointer')) };
+      const snapshot = (filter, limit, offscreen) => { const out = []; let count = 0;
+        for (const e of all()) { const r = role(e), hidden = e.closest('[aria-hidden="true"],[inert]'), face = r === 'checkbox' || r === 'radio' ? proxy(e) : e; if (r === 'file' ? false : hidden || !shown(face)) continue;
           let kind = ACTIVE.has(r) || r === 'heading' || r === 'dialog' || r === 'alertdialog' || r === 'alert' || (r === 'iframe' && !frame(e));
-          if (!kind && !(up(e) && ACTIVE.has(role(owner(up(e)))))) { const p = e.parentElement; kind = e.hasAttribute('onclick') || /\bclick:/.test(e.getAttribute('jsaction') || '') || (getComputedStyle(e).cursor === 'pointer' && !(p && getComputedStyle(p).cursor === 'pointer')) }
-          if (!kind || (tag(e) === 'option')) continue; const n = name(e); if (!n && !ACTIVE.has(r) && r !== 'iframe') continue;
+          if (!kind && !(up(e) && ACTIVE.has(role(owner(up(e)))))) kind = isClickable(e);
+          if (!kind || (tag(e) === 'option')) continue; const n = name(e), inner = () => Array.from(e.querySelectorAll('a[href],button,input,select,textarea,[role]')).filter(x => ACTIVE.has(role(x)));
+          // Adsız kap yalnızca kendisi denetimse (içinde başka denetim ya da metin yoksa) ve satırı belliyse listelenir.
+          if (!n && !ACTIVE.has(r) && r !== 'iframe' && (r === 'heading' || inner().length || !around(e, ''))) continue;
           // Yalnızca tıklama dinleyen kap, içindeki denetimle aynı şeyse ya da bütün bir bölümse listelenmez.
-          if (!r && (n.length > 200 || Array.from(e.querySelectorAll('a[href],button,input,[role]')).some(x => ACTIVE.has(role(x)) && name(x) === n))) continue;
-          if (filter && !fold(n + ' ' + value(e)).includes(fold(filter))) continue;
-          if (++count > limit) continue; const i = info(e); i.context = ''; if (r === 'dialog' || r === 'alertdialog') i.name = cut(given(e) || i.name, 80); if (r === 'iframe') i.name = i.name || cut(String(e.src).split('?')[0], 120); out.push(i) }
+          if (!r && (n.length > 200 || (n && inner().some(x => name(x) === n)))) continue;
+          const row = n ? '' : around(e, ''); if (filter && !fold(n + ' ' + value(e) + ' ' + row).includes(fold(filter))) continue;
+          const away = r !== 'file' && !inView(face); if (away && !offscreen) continue;
+          if (++count > limit) continue; const i = info(e); i.context = row; if (away) i.states.push('görüntü alanı dışında'); if (r === 'dialog' || r === 'alertdialog') i.name = cut(given(e) || i.name, 80); if (r === 'iframe') i.name = i.name || cut(String(e.src).split('?')[0], 120); out.push(i) }
         return {status: 'ok', items: out, count} };
 
       const present = q => q.text ? roots().some(r => fold(r.body ? r.body.innerText : Array.from(r.children).map(c => c.innerText ?? '').join(' ')).includes(fold(q.text))) : roots().some(r => Array.from(r.querySelectorAll(q.selector)).some(shown));

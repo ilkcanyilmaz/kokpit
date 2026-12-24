@@ -316,4 +316,39 @@ struct BrowserLargePageTests {
         #expect(results[0].ok && results[1].ok)
         #expect(try await js("a.value + '|' + b.value") == "birinci alan|ikinci alan")
     }
+
+    // MARK: Listeleme
+
+    @Test func tablodakiKutularListelenirVeSecilir() async throws {
+        defer { tab.teardown() }
+        try await show("campaign-table")
+        let text = await run("snapshot").text
+        #expect(text.contains("Tüm kampanyaları seçin") && text.contains("Ayrıntı") && text.contains("En alttaki"), "\(text)")
+        for (row, check) in [("Türkiye Yaz", "k1.checked"), ("Almanya Kış", "k2.checked"), ("Fransa Bahar", "secili === 'k3'"), ("İtalya Güz", "k4.checked")] {
+            let result = await run("click", ["ref": try ref(text, row)])
+            #expect(result.ok, "\(result.text)")
+            #expect(try await js(check) == "true", "\(row)")
+        }
+        #expect(await run("snapshot", ["filter": "almanya"]).text.contains("(checked)"))
+        #expect(text.contains("\"En alttaki\"") && text.contains("görüntü alanı dışında"))
+        #expect(await !run("snapshot", ["include_offscreen": false]).text.contains("En alttaki"))
+        // Sanal liste satırı başka kampanyaya verince eski ref yanlış satırı seçmez.
+        let id = try ref(text, "Türkiye Yaz")
+        _ = try await js("k1.closest('[role=row]').lastElementChild.textContent = 'Başka Kampanya'")
+        #expect(await run("click", ["ref": id]).text.contains("Başka Kampanya"))
+        #expect(try await js("k1.checked") == "true")
+    }
+
+    @Test func golgeVeCerceveIcindekiKutularDaListelenir() async throws {
+        defer { tab.teardown() }
+        try await show(html: """
+        <title>sayfa</title><x-tablo></x-tablo><iframe srcdoc="<div role=row><span style='cursor:pointer;display:inline-block;width:16px;height:16px' onclick='parent.cerceve=1'></span> Çerçeve satırı</div>"></iframe>
+        <script>golge=cerceve=0;const k=document.querySelector('x-tablo').attachShadow({mode:'open'});const s=document.createElement('div'),b=document.createElement('i');
+        b.style='cursor:pointer;display:inline-block;width:16px;height:16px';b.onclick=()=>golge=1;s.append(b,' Gölge satırı');k.append(s)</script>
+        """)
+        try #require(await eventually { await run("snapshot").text.contains("Çerçeve satırı") })
+        let text = await run("snapshot").text
+        for row in ["Gölge satırı", "Çerçeve satırı"] { #expect(await run("click", ["ref": try ref(text, row)]).ok) }
+        #expect(try await js("golge + cerceve") == "2")
+    }
 }

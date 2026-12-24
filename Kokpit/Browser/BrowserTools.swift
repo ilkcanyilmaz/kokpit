@@ -83,7 +83,8 @@ extension BrowserController {
         case "read_page": return await readPage()
         case "snapshot":
             let limit = min(max(arguments["limit"] as? Int ?? 300, 1), 1000)
-            return await page("return reply(K.snapshot(filter, limit))", ["filter": arguments["filter"] as? String ?? "", "limit": limit]) { [self] reply in
+            return await page("return reply(K.snapshot(filter, limit, offscreen))", ["filter": arguments["filter"] as? String ?? "", "limit": limit,
+                                                                                          "offscreen": arguments["include_offscreen"] as? Bool ?? true]) { [self] reply in
                 let items = reply.items ?? [], total = reply.count ?? 0
                 var lines = ["Adres: \(webView.url?.absoluteString ?? "")", "Başlık: \(webView.title ?? "")", ""]
                 lines += items.map { "- " + $0.line }
