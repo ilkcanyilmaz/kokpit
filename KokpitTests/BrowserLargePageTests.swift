@@ -194,12 +194,126 @@ struct BrowserLargePageTests {
         defer { window.close(); tab.teardown() }
         try await show(html: """
         <title>sayfa</title><body style="margin:0"><div style="height:1500px"></div>
-        <iframe id=f style="margin-left:900px;width:300px;height:300px" srcdoc="<div style='height:500px'></div><button onclick='parent.yer=event.clientX+event.isTrusted'>Çerçevedeki</button>"></iframe><script>yer=''</script>
+        <iframe id=f style="margin-left:900px;width:300px;height:300px" srcdoc="<div style='height:500px'></div><button onclick='parent.yer=event.isTrusted'>Çerçevedeki</button>"></iframe><script>yer=''</script>
         """)
         try #require(await eventually { await run("snapshot").text.contains("Çerçevedeki") })
         let result = await run("click", ["text": "Çerçevedeki"])
         #expect(result.ok, "\(result.text)")
-        #expect(try await js("yer")?.hasSuffix("true") == true)
+        #expect(try await js("yer") == "true", "\(result.text)")
         #expect(tab.webView.window === window && window.firstResponder === typing)
+    }
+
+    // MARK: Yazma ve tuşlar
+
+    @Test func yazilanDenetimliAlanaVeTaslagaIsler() async throws {
+        defer { tab.teardown() }
+        try await show("menu-and-inputs")
+        let budget = await run("type_text", ["selector": "#butce", "text": "250"])
+        #expect(budget.ok && budget.text.contains("değer=\"250\""), "\(budget.text)")
+        #expect(try await js("butce.value + '|' + butceDurum.textContent") == "250|250")
+        // Alandan çıkınca kaydedilen taslak ek tuş gerektirmez.
+        #expect(await run("type_text", ["selector": "#ad", "text": "Şubat İğdır"]).ok)
+        #expect(try await js("kayit.textContent") == "Şubat İğdır")
+        #expect(await run("type_text", ["name": "Mesaj", "text": "Merhaba"]).ok)
+        #expect(try await js("gonder.disabled + sohbet.textContent") == "falseMerhaba")
+        #expect(await run("type_text", ["name": "Mesaj", "text": ""]).ok)
+        #expect(try await js("sohbet.textContent.trim()") == "")
+    }
+
+    @Test func tusSonrasiYeniDegerBildirilir() async throws {
+        defer { tab.teardown() }
+        try await show("menu-and-inputs")
+        #expect(await run("press_key", ["selector": "#butce", "key": "Meta+a"]).ok)
+        for (key, value) in [("2", "2"), ("5", "25"), ("0", "250")] {
+            let result = await run("press_key", ["key": key])
+            #expect(result.text.contains("değer=\"\(value)\""), "\(result.text)")
+            #expect(result.text.components(separatedBy: "değer=").count == 2, "eski değer de yazılmış: \(result.text)")
+        }
+    }
+
+    @Test func uzunVeCokSatirliMetinEksiksizYazilirEnterBasilmaz() async throws {
+        defer { tab.teardown() }
+        try await show(html: """
+        <title>sayfa</title><textarea id=t></textarea><div id=d contenteditable role=textbox aria-label=Not></div>
+        <script>enter=0;addEventListener('keydown',e=>{if(e.key=='Enter')enter++},true)</script>
+        """)
+        let long = String(repeating: "Şubat ayı kampanyası, 250 ₺. ", count: 30) + "son"
+        #expect(await run("type_text", ["selector": "#t", "text": "bir\niki\n\n" + long]).ok)
+        #expect(try await js("t.value") == "bir\niki\n\n" + long)
+        #expect(await run("type_text", ["selector": "#d", "text": "bir\niki"]).ok)
+        #expect(try await js("d.innerText.trim().split(/\\n+/).join('|')") == "bir|iki")
+        #expect(try await js("enter") == "0")
+    }
+
+    @Test func dogrudanAtamaYalnizIstenincedirVeDegeriReddedenAlanBildirilir() async throws {
+        defer { tab.teardown() }
+        try await show(html: """
+        <title>sayfa</title><input id=a value=x><input id=k aria-label=Kilitli value=sabit><input type=date id=g><script>tus=0;addEventListener('keydown',()=>tus++,true);
+        girdi=0;a.oninput=()=>girdi++;k.oninput=()=>{k.value='sabit'}</script>
+        """)
+        #expect(await run("type_text", ["selector": "#a", "text": "atanan", "mode": "set"]).ok)
+        #expect(try await js("a.value + tus + girdi") == "atanan01")
+        let refused = await run("type_text", ["selector": "#k", "text": "yeni"])
+        #expect(!refused.ok && refused.text.contains("kabul etmedi") && refused.text.contains("sabit"), "\(refused.text)")
+        #expect(await run("type_text", ["selector": "#g", "text": "2026-12-24"]).text.contains("doğrudan atandı"))
+        #expect(try await js("g.value") == "2026-12-24")
+        #expect(await !run("type_text", ["selector": "#a", "text": "x", "mode": "yapıştır"]).ok)
+    }
+
+    /// Öneri listesi açıkken alandan çıkılırsa liste kapanır; kapalıyken çıkılır ve sonraki tuş yine o alana gider.
+    @Test func oneriListesiAcikkenAlandanCikilmaz() async throws {
+        defer { tab.teardown() }
+        try await show(html: """
+        <title>sayfa</title><input id=y role=combobox aria-label=Yer aria-controls=l><ul id=l role=listbox hidden><li role=option>Türkiye</li></ul><input id=s aria-label=Ara>
+        <script>secilen='';y.oninput=()=>{l.hidden=false};y.onblur=()=>{l.hidden=true};l.onmousedown=e=>e.preventDefault();l.onclick=()=>{y.value=secilen='Türkiye';l.hidden=true};
+        aranan='';s.onkeydown=e=>{if(e.key=='Enter')aranan=s.value}</script>
+        """)
+        let typed = await run("type_text", ["name": "Yer", "text": "tür"])
+        #expect(typed.ok && typed.text.contains("öneri listesi açık"), "\(typed.text)")
+        #expect(await run("click", ["role": "option", "name": "Türkiye"]).ok)
+        #expect(try await js("secilen") == "Türkiye")
+        #expect(await run("type_text", ["name": "Ara", "text": "kampanya"]).ok)
+        #expect(try await js("document.activeElement === document.body") == "true")
+        #expect(await run("press_key", ["key": "Enter"]).ok)
+        #expect(try await js("aranan") == "kampanya")
+    }
+
+    /// WebKit sayfanın işlemediği tuşu uygulamaya geri verir; kullanıcının terminaline ulaşmamalı.
+    @Test func sayfaninIslemedigiTusUygulamayaSizmaz() async throws {
+        let window = showInPanel()
+        defer { window.close(); tab.teardown() }
+        try await show(html: "<title>sayfa</title><button id=b>Boş</button>")
+        let before = KeyGuard.shared.stopped
+        #expect(await run("press_key", ["selector": "#b", "key": "Escape"]).ok)
+        #expect(KeyGuard.shared.stopped > before)
+        // Başkasının tuşu durdurulmaz.
+        let typed = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 1, windowNumber: 0, context: nil, characters: "\u{1B}",
+                                                  charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53))
+        let stopped = KeyGuard.shared.stopped
+        NSApp.sendEvent(typed)
+        #expect(KeyGuard.shared.stopped == stopped)
+    }
+
+    /// Kullanıcının panosu değiştirilmez; içeriği de test çıktısına yazılmaz.
+    @Test func metaVGercekPanoyuYapistirir() async throws {
+        defer { tab.teardown() }
+        try await show(html: "<title>sayfa</title><textarea id=t></textarea><script>olay='';t.onpaste=e=>{olay+=e.isTrusted}</script>")
+        #expect(await run("press_key", ["selector": "#t", "key": "Meta+v"]).ok)
+        #expect(try await js("olay") == "true")
+        if let text = NSPasteboard.general.string(forType: .string), !text.isEmpty, text.count < 10_000 {
+            let lines = { (text: String) in text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n") }
+            let isSame = try await tab.webView.evaluateJavaScript("t.value") as? String == lines(text)
+            #expect(isSame, "yapıştırılan metin panodakiyle aynı değil")
+        }
+    }
+
+    @Test func ayniAndaGelenYazmalarKarismaz() async throws {
+        defer { tab.teardown() }
+        try await show(html: "<title>sayfa</title><input id=a><input id=b>")
+        async let first = run("type_text", ["selector": "#a", "text": "birinci alan"])
+        async let second = run("type_text", ["selector": "#b", "text": "ikinci alan"])
+        let results = await [first, second]
+        #expect(results[0].ok && results[1].ok)
+        #expect(try await js("a.value + '|' + b.value") == "birinci alan|ikinci alan")
     }
 }

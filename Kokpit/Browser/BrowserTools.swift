@@ -103,21 +103,12 @@ extension BrowserController {
             return await click(target)
         case "type_text":
             guard let target = PageTarget(arguments, allowsText: false), let text = arguments["text"] as? String else { return .failure("Hedef (ref, selector ya da role ve name) ve text gerekli.") }
-            let submit = arguments["submit"] as? Bool ?? false
-            let script = PageScript.onTarget("const r = K.type(t, text); if (r.status === 'ok' && submit && !K.submit(r.e)) K.key('Enter', r.e); return reply(r)")
-            let output = await page(script, ["target": target.script, "text": text, "submit": submit], for: target) { .text("Yazıldı: \($0.target?.line ?? target.label)" + Self.note($0)) }
-            if submit, case .text = output { await settle() }
-            return output
+            let mode = arguments["mode"] as? String ?? "type"
+            guard ["type", "set"].contains(mode) else { return .failure("mode type ya da set olmalı.") }
+            return await write(text, to: target, sets: mode == "set", leaves: arguments["blur"] as? Bool, submits: arguments["submit"] as? Bool ?? false)
         case "press_key":
             guard let key = arguments["key"] as? String, !key.isEmpty else { return .failure("key gerekli.") }
-            let target = PageTarget(arguments, allowsText: false)
-            let script = target == nil ? "return reply(K.key(key, null))" : PageScript.onTarget("return reply(K.key(key, t.e))")
-            let output = await page(script, ["key": key, "target": target?.script ?? [:]], for: target) { reply in
-                let moved = reply.items?.first.map { "\nOdak: \($0.line)" } ?? ""
-                return .text("Basıldı: \(key) → \(reply.target?.line ?? "")" + moved)
-            }
-            if case .text = output { await settle() }
-            return output
+            return await press(key, in: PageTarget(arguments, allowsText: false))
         case "scroll":
             let direction = arguments["direction"] as? String ?? "", target = PageTarget(arguments)
             guard ["", "up", "down", "left", "right"].contains(direction), target != nil || !direction.isEmpty else { return .failure("direction (up, down, left, right) ya da bir hedef gerekli.") }
@@ -228,11 +219,11 @@ extension BrowserController {
         guard aim.status == "ok" else { return .success((aim, "")) }
         if aim.flag == true, let x = aim.px, let y = aim.py { await tap(at: NSPoint(x: x, y: y)) }
         await settle()
-        return .success((aim, await reaction("K.clicked()", since: address, generation)))
+        return .success((aim, await reaction("K.clicked()", since: address, generation).text))
     }
 
     /// Eylemden sonra sayfada gözlenen değişiklik. Geç tepki veren sayfa için kısa bir süre daha beklenir.
-    private func reaction(_ first: String, since address: URL?, _ generation: Int) async -> String {
+    private func reaction(_ first: String, since address: URL?, _ generation: Int, showsState: Bool = true) async -> (text: String, target: PageElement?) {
         var last: PageReply?, script = first
         for attempt in 0..<5 where pageGeneration == generation {
             guard case .success(let reply) = await reply("return reply({status: 'ok', ...await \(script)})", [:]) else { break }
@@ -243,9 +234,96 @@ extension BrowserController {
         }
         if webView.isLoading { _ = await waitForLoad() }
         let navigated = pageGeneration != generation
-        var text = navigated ? PageReply.loaded : last?.reaction(sameAddress: webView.url == address) ?? "Değişiklik okunamadı."
+        var text = navigated ? PageReply.loaded : last?.reaction(sameAddress: webView.url == address, showsState: showsState) ?? "Değişiklik okunamadı."
         if let url = webView.url, url != address { text += "\nYeni adres: \(url.absoluteString)" }
-        return text
+        return (text, navigated ? nil : last?.after)
+    }
+
+    private func press(_ key: String, in target: PageTarget?) async -> ToolOutput {
+        let address = webView.url, generation = pageGeneration
+        let script = target == nil ? "return reply(K.press(key, null))" : PageScript.onTarget("return reply(K.press(key, t.e))")
+        let prepared = await reply(script, ["key": key, "target": target?.script ?? [:]])
+        guard case .success(let ready) = prepared else { return prepared.output }
+        guard ready.status == "ok" else { return describe(ready, for: target) { _ in .text("") } }
+        if ready.flag == true {
+            sendKey(ready.text ?? "", shift: ready.shift == true)
+            _ = await reply("return reply(K.arrived(1))", [:])
+        } else if let edit = ready.text, !edit.isEmpty {
+            sendEdit(edit)
+        }
+        await settle()
+        // Öğenin durumu tuştan sonra okunur; tuştan önceki değer yanıltır.
+        let (change, after) = await reaction("K.changes()", since: address, generation, showsState: false)
+        return .text("Basıldı: \(key) → \((after ?? ready.target)?.line ?? "")\n\(change)")
+    }
+
+    /// Eski değeri seçip metni gerçek tuşlarla yazar, sonra alandan çıkar. `sets`: tuş yerine değer doğrudan atanır.
+    private func write(_ text: String, to target: PageTarget, sets: Bool, leaves: Bool?, submits: Bool) async -> ToolOutput {
+        let address = webView.url, generation = pageGeneration, arguments: [String: Any] = ["target": target.script, "text": text]
+        var started = await reply(PageScript.onTarget(sets ? "return reply(K.set(t, text))" : "return reply(K.prepare(t))"), arguments), note = ""
+        if case .success(let reply) = started, reply.status == "unfocused" {
+            // Betikle odaklanamayan alan tıklanınca açılır.
+            _ = await press(target)
+            started = await self.reply(PageScript.onTarget("return reply(K.prepare(t))"), arguments)
+        } else if case .success(let reply) = started, reply.status == "picker" {
+            started = await self.reply(PageScript.onTarget("return reply(K.set(t, text))"), arguments)
+            note = "\nNot: bu alan türünde değer doğrudan atandı."
+        }
+        guard case .success(let ready) = started else { return started.output }
+        guard ready.status == "ok" else { return describe(ready, for: target) { _ in .text("") } }
+        if !sets, note.isEmpty {
+            await typeKeys(text, replacing: ready.flag != true)
+            var check = await reply("return reply(K.typed(text))", ["text": text])
+            if case .success(let typed) = check, typed.flag != true, !text.isEmpty {
+                // Tuşları yutan ya da dönüştüren alan (klavye girdi yöntemi, otomatik düzeltme): metin tek parça girilir.
+                _ = await reply("return reply(K.reselect())", [:])
+                insert(text)
+                check = await reply("return reply(K.typed(text))", ["text": text])
+            }
+            if case .success(let typed) = check, typed.flag != true, pageGeneration == generation {
+                _ = await reply("return reply(K.finish(false))", [:])
+                return .failure("Alan yazılanı kabul etmedi: \(typed.target?.line ?? target.label)\nSayfa değeri değiştiriyor olabilir; snapshot ile bak ya da mode=\"set\" dene.")
+            }
+        }
+        if submits {
+            _ = await reply("return reply(K.finish(false))", [:])
+            let sent = await reply("return JSON.stringify({status: 'ok', flag: K.submitField()})", [:])
+            if case .success(let reply) = sent, reply.flag != true { sendKey("Enter", shift: false) }
+            await settle()
+        }
+        let last = await reply(submits ? "return reply({status: 'ok', ...K.changes()})" : "return reply(K.finish(leave))", ["leave": leaves as Any? ?? NSNull()])
+        guard pageGeneration == generation, case .success(let end) = last else {
+            return .text("Yazıldı: \(ready.target?.line ?? target.label)" + Self.note(ready) + note + "\n" + PageReply.loaded + (webView.url == address ? "" : "\nYeni adres: \(webView.url?.absoluteString ?? "")"))
+        }
+        if end.flag == true { note += "\nNot: öneri listesi açık olduğu için alandan çıkılmadı. Seçmek için click, yazılanı kaydetmek için press_key ile Tab kullan." }
+        return .text("Yazıldı: \((end.target ?? end.after ?? ready.target)?.line ?? target.label)" + Self.note(ready) + note + "\n" + end.reaction(sameAddress: webView.url == address, showsState: false))
+    }
+
+    /// Uzun metnin ortası tek parça girilir; başı ve sonu yine tuş olayı üretir.
+    private func typeKeys(_ text: String, replacing: Bool) async {
+        guard !text.isEmpty else {
+            guard replacing else { return }
+            _ = await reply("K.count(); return reply({status: 'ok'})", [:])
+            sendKey("Backspace", shift: false)
+            _ = await reply("return reply(K.arrived(1))", [:])
+            return
+        }
+        let characters = Array(text), head = characters.count > 300 ? 100 : characters.count
+        await typeEach(characters[..<head])
+        guard head < characters.count else { return }
+        insert(String(characters[head..<(characters.count - 1)]))
+        await typeEach(characters.suffix(1))
+    }
+
+    private func typeEach(_ characters: ArraySlice<Character>) async {
+        // Satır sonu tuşla basılmaz: sohbet kutuları ve formlar Enter'ı "gönder" sayar.
+        for part in characters.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).enumerated() {
+            if part.offset > 0 { insert("\n") }
+            guard !part.element.isEmpty else { continue }
+            _ = await reply("K.count(); return reply({status: 'ok'})", [:])
+            part.element.forEach { sendKey(String($0), shift: false) }
+            _ = await reply("return reply(K.arrived(n))", ["n": part.element.count])
+        }
     }
 
     /// Öğenin ortasında gerçek tekerlek olayı; kaydırmayı yalnızca tekerlekten izleyen sayfalar için.

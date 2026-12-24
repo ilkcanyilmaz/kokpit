@@ -125,7 +125,8 @@ struct BrowserToolTests {
         let typed = await run("type_text", ["selector": "#ad", "text": "Türkiye", "submit": true])
         #expect(typed.ok && typed.text.contains("textbox \"Kampanya adı\"") && typed.text.contains("değer=\"Türkiye\""), "\(typed.text)")
         #expect(try await js("gonderildi") == "Türkiye")
-        #expect(try await js("olay.join()") == "insertText")
+        // Her harf ayrı bir gerçek girdidir.
+        #expect(try await js("olay.join()") == Array(repeating: "insertText", count: 7).joined(separator: ","))
         let secret = await run("type_text", ["role": "textbox", "name": "Parola", "text": "cokgizli"])
         #expect(secret.ok && !secret.text.contains("cokgizli"))
         #expect(await !run("snapshot").text.contains("cokgizli"))
@@ -137,7 +138,7 @@ struct BrowserToolTests {
     @Test func tuslarSayfayaVeVarsayilanDavranisaUlasir() async throws {
         defer { tab.teardown() }
         try await show("""
-        <form onsubmit="g++;return false"><input id=a><input id=b></form><div id=m tabindex=0>menü</div>
+        <form onsubmit="g++;return false"><input id=a><input id=b><button>Gönder</button></form><div id=m tabindex=0>menü</div>
         <script>g=0;tus=[];m.onkeydown=e=>{tus.push(e.key+e.keyCode+(e.shiftKey?'s':''));e.preventDefault()}</script>
         """)
         _ = await run("press_key", ["selector": "#a", "key": "x"])
@@ -145,7 +146,7 @@ struct BrowserToolTests {
         _ = await run("press_key", ["key": "Backspace"])
         #expect(try await js("a.value") == "x")
         let tabbed = await run("press_key", ["key": "Tab"])
-        #expect(tabbed.ok && tabbed.text.contains("Odak:"))
+        #expect(tabbed.ok && tabbed.text.contains("odak: textbox"))
         #expect(try await js("document.activeElement.id") == "b")
         _ = await run("press_key", ["key": "Enter"])
         #expect(try await js("g") == "1")

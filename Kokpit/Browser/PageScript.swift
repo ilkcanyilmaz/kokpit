@@ -122,7 +122,7 @@ enum PageScript {
       const isOwnLayer = (at, x) => { const p = popup(at); return !!p && !inside(x, p) && isClear(x) && !all().some(q => POPUPS.includes(role(q)) && q !== p && !inside(p, q) && shown(q)) };
       const blocker = (t, p) => { const x = cover(t, p); if (x) return x; let q = p; for (let f = view(t.at).frameElement; f; f = view(f).frameElement) { const r = f.getBoundingClientRect(); q = {x: q.x + r.left + f.clientLeft, y: q.y + r.top + f.clientTop}; const o = f.getRootNode().elementFromPoint(q.x, q.y); if (o !== f) return o || document.documentElement } return null };
       let lifted = [];
-      const release = () => { for (const [x, v, p] of lifted) v ? x.style.setProperty('pointer-events', v, p) : x.style.removeProperty('pointer-events'); lifted = [] };
+      const release = () => { aside(() => { for (const [x, v, p] of lifted) v ? x.style.setProperty('pointer-events', v, p) : x.style.removeProperty('pointer-events') }); lifted = [] };
 
       // Hedefi görünür ve durağan hale getirir, tıklanacak noktayı bulur. `flag`: tıklamayı uygulama gerçek fare olayıyla yapar;
       // değilse (dosya alanı, seçiciyle verilen gizli ya da örtülü öğe) burada betikle yapılmıştır.
@@ -148,36 +148,58 @@ enum PageScript {
         return (e.shadowRoot && dig(e.shadowRoot)) || dig(e) };
       const say = (e, t) => e.dispatchEvent(new Event(t, {bubbles: true, composed: t === 'input'}));
       const assign = (e, v) => { const w = e.ownerDocument.defaultView, p = tag(e) === 'textarea' ? w.HTMLTextAreaElement : w.HTMLInputElement; Object.getOwnPropertyDescriptor(p.prototype, 'value').set.call(e, v); say(e, 'input') };
-      // Klavyeyle yazılmış gibi `beforeinput` ve `input` üretir; olmazsa değeri doğrudan yazar.
-      const type = (t, v) => { const e = editable(t.e); if (!e) return {status: 'readonly', target: info(t.e)}; if (disabled(e) || e.readOnly) return {status: 'disabled', target: info(e)};
-        e.focus(); const d = e.ownerDocument; let ok = false;
-        if (e.isContentEditable) { const s = d.defaultView.getSelection(); s.selectAllChildren(e); ok = d.execCommand(v ? 'insertText' : 'delete', false, v); if (!ok) { e.textContent = v; say(e, 'input') } }
-        else { try { e.select(); d.execCommand(v ? 'insertText' : 'delete', false, v) } catch {}
-          const same = e.value.replace(/\r\n/g, '\n') === v.replace(/\r\n/g, '\n'); if (!same && !(e.maxLength >= 0 && v.length > e.maxLength)) assign(e, v) }
-        say(e, 'change'); return {status: 'ok', target: info(e), e, count: t.count} };
+      // `mode: "set"`: değer doğrudan yazılır. Yerel ayarlayıcı kullanıldığı için React değişikliği görür.
+      const set = async (t, v) => { const e = editable(t.e); if (!e) return {status: 'readonly', target: info(t.e)}; if (disabled(e) || e.readOnly) return {status: 'disabled', target: info(e)};
+        observe(e); e.focus(); if (e.isContentEditable) { e.textContent = v; say(e, 'input') } else assign(e, v); say(e, 'change'); typing = {e, spell: e.getAttribute('spellcheck')}; await settled(); return {status: 'ok', target: info(e), count: t.count} };
+
+      // Gerçek tuşlarla yazma: `prepare` alanı odaklar ve eski değeri seçer, tuşları uygulama gönderir, `typed` sonucu okur.
+      let typing = null, lastField = null;
+      const raw = e => e.isContentEditable ? e.innerText.replace(/\n$/, '') : e.value;
+      const selectAll = e => { if (e.isContentEditable) view(e).getSelection().selectAllChildren(e); else try { e.select() } catch {} };
+      // Klavyeyle parça parça yazılamayan alanlar.
+      const PICKERS = new Set(['date', 'time', 'month', 'week', 'datetime-local', 'color', 'range']);
+      const prepare = async t => { let e = editable(t.e); if (!e) return {status: 'readonly', target: info(t.e)}; if (disabled(e) || e.readOnly) return {status: 'disabled', target: info(e)};
+        if (PICKERS.has(e.type)) return {status: 'picker', target: info(e)};
+        if (active() !== e) { e.focus(); await settled(); const now = active(); if (now !== e && editable(now) === now) e = now }
+        if (active() !== e) return {status: 'unfocused', target: info(e)};
+        typing = {e, spell: e.getAttribute('spellcheck')}; e.setAttribute('spellcheck', 'false'); observe(e); lastField = new WeakRef(e); selectAll(e); await settled(); return {status: 'ok', target: info(e), count: t.count, flag: raw(e) === ''} };
+      const submitField = () => typing.e.isConnected && submit(typing.e);
+      const reselect = () => { selectAll(typing.e); return {status: 'ok'} };
+      const bare = s => squash(s).replace(/[^\p{L}\p{N}]/gu, '');
+      // Yazılanın alandaki hali. Biçimlenen (250 → ₺250,00) ve kısaltılan değer kabul edilir.
+      const typed = async want => { await settled(); const {e} = typing, now = raw(e), a = bare(now), b = bare(want); return {status: 'ok', flag: now.replace(/\r\n/g, '\n') === want.replace(/\r\n/g, '\n') || (a === b && (a !== '' || !now === !want)) || (b !== '' && a.includes(b)) || (e.maxLength >= 0 && now !== '' && want.startsWith(now)), target: info(e)} };
+      const popped = e => { if (e.getAttribute('aria-expanded') === 'true') return true; const ids = ((e.getAttribute('aria-controls') || '') + ' ' + (e.getAttribute('aria-owns') || '')).trim().split(/\s+/).filter(Boolean); return ids.some(i => { const l = e.getRootNode().getElementById?.(i); return l && shown(l) }) };
+      // Alandan çıkış: `change` ve `blur` ile kaydeden sayfalar değeri alsın. Öneri listesi açıksa kapanmasın diye beklenir.
+      const finish = async leave => { const {e, spell} = typing, open = e.isConnected && popped(e), go = leave ?? !open; if (go) e.blur(); await settled();
+        aside(() => spell === null ? e.removeAttribute('spellcheck') : e.setAttribute('spellcheck', spell)); return {status: 'ok', target: info(e), flag: open && !go, ...changes()} };
 
       const active = () => { let e = document.activeElement || document.body; for (;;) { const i = (e.shadowRoot && e.shadowRoot.activeElement) || (/^i?frame$/i.test(e.tagName) && frame(e) && frame(e).activeElement); if (!i) return e; e = i } };
       const submit = e => { const f = e.form; if (!f) return false; const b = Array.from(f.elements).find(x => x.type === 'submit' || x.type === 'image'); if (b && b.disabled) return true; f.requestSubmit(b || undefined); return true };
       const CODES = {Enter: 13, Escape: 27, Tab: 9, Backspace: 8, Delete: 46, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Home: 36, End: 35, PageUp: 33, PageDown: 34, ' ': 32};
-      const key = (combo, e) => { const parts = combo === '+' ? ['+'] : combo.split(/\+(?!$)/), raw = parts.pop(), mods = parts.map(m => ({ctrl: 'Control', control: 'Control', cmd: 'Meta', command: 'Meta', meta: 'Meta', alt: 'Alt', option: 'Alt', shift: 'Shift'})[m.toLowerCase()]);
+      // Tuşlar sayılır; hepsi sayfaya ulaşınca sonuç okunur.
+      let keys = null;
+      const count = () => { if (keys) keys.stop(); const w = [...new Set([window, view(active())])], k = {n: 0, stop: () => w.forEach(x => x.removeEventListener('keyup', up, true))}, up = e => { if (e.isTrusted) k.n++ }; w.forEach(x => x.addEventListener('keyup', up, true)); keys = k };
+      const arrived = async n => { const end = performance.now() + 2000; while (keys.n < n && performance.now() < end) await new Promise(r => setTimeout(r, 10)); keys.stop(); await settled(); return {status: 'ok', flag: keys.n >= n} };
+      // Tuşu çözer ve alana odaklanır. `flag`: tuşu uygulama gerçek klavye olayıyla basar. Kısayollar, odağı uygulamanın başka
+      // yerine taşıyabilen Tab ve menüsü uygulamayı bekleten yerel seçim kutusu burada betikle yapılır; `text` kalan düzenleme komutudur.
+      const press = async (combo, e) => { const parts = combo === '+' ? ['+'] : combo.split(/\+(?!$)/), raw = parts.pop(), mods = parts.map(m => ({ctrl: 'Control', control: 'Control', cmd: 'Meta', command: 'Meta', meta: 'Meta', alt: 'Alt', option: 'Alt', shift: 'Shift'})[m.toLowerCase()]);
         const alias = {esc: 'Escape', return: 'Enter', space: ' ', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight'};
         let k = alias[raw.toLowerCase()] || Object.keys(CODES).find(c => c.toLowerCase() === raw.toLowerCase()) || raw; if (mods.includes(undefined) || (!CODES[k] && [...k].length !== 1)) return {status: 'badkey'};
-        if (e) e.focus(); e = active(); const target = info(e), has = m => mods.includes(m), d = e.ownerDocument, chord = has('Control') || has('Meta') || has('Alt');
+        // Yazma alandan çıkarak biter; ardından hedefsiz basılan tuş yine o alana gider.
+        if (!e && active() === document.body) { const f = lastField && lastField.deref(); if (f && f.isConnected && shown(f)) e = f }
+        if (e && active() !== e) { e.focus(); await settled() } e = active(); observe(e); const target = info(e);
+        const chord = mods.some(m => m !== 'Shift'); if (!chord && k !== 'Tab' && tag(e) !== 'select') { count(); return {status: 'ok', flag: true, target, text: k, shift: mods.includes('Shift')} }
+        const edit = simulate(k, mods, e); await settled(); return {status: 'ok', flag: false, target, text: edit || ''} };
+      const EDITS = {a: 'selectAll', c: 'copy', x: 'cut', v: 'paste'};
+      const simulate = (k, mods, e) => { const has = m => mods.includes(m), d = e.ownerDocument, chord = has('Control') || has('Meta') || has('Alt');
         const code = CODES[k] ? (k === ' ' ? 'Space' : k) : /[a-z]/i.test(k) ? 'Key' + k.toUpperCase() : /\d/.test(k) ? 'Digit' + k : '';
         const o = {key: k, code, keyCode: CODES[k] || k.toUpperCase().charCodeAt(0), bubbles: true, cancelable: true, composed: true, shiftKey: has('Shift'), ctrlKey: has('Control'), altKey: has('Alt'), metaKey: has('Meta')}; o.which = o.keyCode;
-        let go = e.dispatchEvent(new KeyboardEvent('keydown', o)); if (go && !chord && ([...k].length === 1 || k === 'Enter')) go = e.dispatchEvent(new KeyboardEvent('keypress', {...o, charCode: k === 'Enter' ? 13 : k.charCodeAt(0)}));
-        const t = tag(e), r = role(e), types = editable(e) === e, presses = ['button', 'link', 'summary'].includes(r) || t === 'summary';
-        // Betikle üretilen tuş tarayıcının kendi davranışını başlatmaz; sayfa engellemediyse burada yapılır.
+        const go = e.dispatchEvent(new KeyboardEvent('keydown', o)), t = tag(e); let edit = null;
         if (go && !chord) {
-          if (k === 'Tab') { const l = all().filter(x => x.tabIndex >= 0 && !disabled(x) && shown(x)); const i = l.indexOf(e), n = l[has('Shift') ? (i < 0 ? l.length - 1 : i - 1) : i + 1]; if (n) n.focus() }
-          else if (k === 'Enter' && t === 'input') submit(e);
-          else if (k === 'Enter' && types) d.execCommand(t === 'textarea' ? 'insertText' : 'insertParagraph', false, '\n');
-          else if ((k === 'Enter' && presses) || (k === ' ' && (r === 'button' || ['checkbox', 'radio'].includes(e.type)))) e.click();
-          else if (types && k === 'Backspace') d.execCommand('delete'); else if (types && k === 'Delete') d.execCommand('forwardDelete');
-          else if (types && [...k].length === 1) d.execCommand('insertText', false, k);
+          if (k === 'Tab') { const l = all().filter(x => x.tabIndex >= 0 && !disabled(x) && shown(x)); const i = l.indexOf(e), n = l[has('Shift') ? (i < 0 ? l.length - 1 : i - 1) : i + 1]; if (n) n.focus(); else e.blur() }
           else if (t === 'select' && /^Arrow(Up|Down)$/.test(k)) { const i = e.selectedIndex + (k === 'ArrowDown' ? 1 : -1); if (e.options[i]) { e.selectedIndex = i; say(e, 'input'); say(e, 'change') } }
-        } else if (go && types && k.toLowerCase() === 'a' && (has('Meta') || has('Control'))) d.execCommand('selectAll');
-        const last = active(); last.dispatchEvent(new KeyboardEvent('keyup', o)); return {status: 'ok', target, items: last !== e && last !== document.body ? [info(last)] : []} };
+        } else if (go && !has('Alt') && has('Meta') !== has('Control')) { const key = k.toLowerCase(); if (key === 'z') d.execCommand(has('Shift') ? 'redo' : 'undo'); else if (!has('Shift')) edit = EDITS[key] || null }
+        active().dispatchEvent(new KeyboardEvent('keyup', o)); return edit };
 
       // Sıradaki iki çizim karesi; sayfa çizilmiyorsa kısa bir süre. Sonuçlar olaydan hemen sonra değil, sayfa işini bitirince okunur.
       const settled = () => new Promise(r => { let done = false; const end = () => { if (!done) { done = true; setTimeout(r, 0) } }; setTimeout(end, 250); requestAnimationFrame(() => requestAnimationFrame(end)) });
@@ -186,6 +208,8 @@ enum PageScript {
       const face = e => value(e) + '|' + states(e).join();
       const observe = e => { if (seen) seen.o.disconnect(); const s = {n: 0, add: 0, del: 0, focus: active(), e, face: e ? face(e) : ''}, take = l => { for (const m of l) { s.n++; s.add += m.addedNodes.length; s.del += m.removedNodes.length } };
         s.o = new MutationObserver(take); s.take = () => take(s.o.takeRecords()); for (const r of roots()) s.o.observe(r, {subtree: true, childList: true, attributes: true, characterData: true}); seen = s };
+      // Araçların sayfadaki kendi izleri değişiklik sayılmaz.
+      const aside = f => { if (seen) seen.take(); f(); if (seen) seen.o.takeRecords() };
       const changes = () => { if (!seen) return {}; const s = seen, now = active(); s.take(); const gone = !!s.e && !(s.e.isConnected && (shown(s.e) || isField(s.e)));
         return {mutations: s.n, added: s.add, removed: s.del, focus: now !== s.focus && now !== document.body ? info(now) : null, blurred: now !== s.focus && now === document.body, gone, altered: !!s.e && !gone && face(s.e) !== s.face, after: s.e && !gone ? info(s.e) : null} };
 
@@ -244,7 +268,7 @@ enum PageScript {
         watchers = [new PerformanceObserver(touch), new MutationObserver(touch)]; watchers[0].observe({type: 'resource'}); watchers[1].observe(document, {subtree: true, childList: true, characterData: true}) };
       const unwatch = () => { (watchers || []).forEach(w => w.disconnect()); watchers = null };
       const quiet = () => { if (!watchers) watch(); return document.readyState === 'complete' ? performance.now() - last : 0 };
-      return {find, info, aim, clicked, hover, type, key, submit, scroll, aimWheel, wheeled, observe, changes, settled, choose, option, snapshot, present, quiet, unwatch};
+      return {find, info, aim, clicked, hover, set, prepare, reselect, submitField, typed, finish, count, arrived, press, submit, scroll, aimWheel, wheeled, observe, changes, settled, choose, option, snapshot, present, quiet, unwatch};
     })();
     const reply = async x => { const {e, at, ...rest} = await x; return JSON.stringify(rest) };
 
@@ -281,6 +305,7 @@ struct PageReply: Decodable {
     var count: Int?
     var flag: Bool?
     var text: String?
+    var shift: Bool?
     var x: Int?
     var y: Int?
     /// Gerçek olayın gönderileceği nokta (CSS pikseli).
@@ -304,11 +329,12 @@ struct PageReply: Decodable {
     var isReaction: Bool { (mutations ?? 0) > 0 || gone == true || altered == true || focus != nil || blurred == true }
 
     /// Sayfanın eyleme tepkisi: "tıklandı ama hiçbir şey olmadı" ayırt edilsin diye her eylemin sonucuna eklenir.
-    func reaction(sameAddress: Bool = true) -> String {
+    /// `showsState` kapalıyken hedefin yeni hali sonuçta zaten yazılıdır.
+    func reaction(sameAddress: Bool = true, showsState: Bool = true) -> String {
         var parts: [String] = []
         if let mutations, mutations > 0 { parts.append("\(mutations) DOM değişikliği (+\(added ?? 0) / −\(removed ?? 0) düğüm)") }
         if gone == true { parts.append("öğe artık görünmüyor") }
-        if altered == true, let after { parts.append("öğenin yeni durumu: \(after.line)") }
+        if altered == true, let after { parts.append(showsState ? "öğenin yeni durumu: \(after.line)" : "öğenin değeri ya da durumu değişti") }
         if let focus { parts.append("odak: \(focus.line)") } else if blurred == true { parts.append("odak sayfaya döndü") }
         if parts.isEmpty { parts.append(sameAddress ? "yok (DOM, odak, değer ve adres aynı)" : "adres değişti") }
         return "Değişiklik: " + parts.joined(separator: "; ")
