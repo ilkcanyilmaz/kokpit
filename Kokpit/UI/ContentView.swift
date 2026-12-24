@@ -344,33 +344,37 @@ private struct ProjectView: View {
                 try? await Task.sleep(for: .seconds(5))
             }
         }
-        .alert("Açık sekmeler de \(store.account(accountChange).name) hesabına geçsin mi?",
-               isPresented: Binding { accountChange != nil } set: { if !$0 { accountChange = nil } }, presenting: accountChange) { target in
-            Button("Konuşmayı taşı") {
-                if skipsRestartWarning {
-                    store.preferences.confirmSwitchRestart = false
-                    store.preferences.switchStartsFresh = false
+        // Ayrı görünümde durur: "Bir daha sorma" kutusu altındaki bütün sorulara geçerdi.
+        .background {
+            Color.clear
+                .alert("Açık sekmeler de \(store.account(accountChange).name) hesabına geçsin mi?",
+                       isPresented: Binding { accountChange != nil } set: { if !$0 { accountChange = nil } }, presenting: accountChange) { target in
+                    Button("Konuşmayı taşı") {
+                        if skipsRestartWarning {
+                            store.preferences.confirmSwitchRestart = false
+                            store.preferences.switchStartsFresh = false
+                        }
+                        store.moveProject(project.id, to: target)
+                    }
+                    Button("Yeni konuşma başlat") {
+                        if skipsRestartWarning {
+                            store.preferences.confirmSwitchRestart = false
+                            store.preferences.switchStartsFresh = true
+                        }
+                        store.moveProject(project.id, to: target, fresh: true)
+                    }
+                    Button("Yalnızca yeni sekmeler") {
+                        if skipsRestartWarning { store.preferences.switchRestartsSessions = false }
+                        store.setAccount(target, for: project.id)
+                    }
+                    Button("Vazgeç", role: .cancel) {}
+                } message: { target in
+                    let moving = store.sessionsToMove(in: project.id, to: target)
+                    Text(SwitchBanner.restartWarning(target: store.account(target).name, count: moving.count,
+                                                     busy: moving.count { !store.canContinueElsewhere($0.id) }))
                 }
-                store.moveProject(project.id, to: target)
-            }
-            Button("Yeni konuşma başlat") {
-                if skipsRestartWarning {
-                    store.preferences.confirmSwitchRestart = false
-                    store.preferences.switchStartsFresh = true
-                }
-                store.moveProject(project.id, to: target, fresh: true)
-            }
-            Button("Yalnızca yeni sekmeler") {
-                if skipsRestartWarning { store.preferences.switchRestartsSessions = false }
-                store.setAccount(target, for: project.id)
-            }
-            Button("Vazgeç", role: .cancel) {}
-        } message: { target in
-            let moving = store.sessionsToMove(in: project.id, to: target)
-            Text(SwitchBanner.restartWarning(target: store.account(target).name, count: moving.count,
-                                             busy: moving.count { !store.canContinueElsewhere($0.id) }))
+                .dialogSuppressionToggle("Bir daha sorma; hep böyle yap", isSuppressed: $skipsRestartWarning)
         }
-        .dialogSuppressionToggle("Bir daha sorma; hep böyle yap", isSuppressed: $skipsRestartWarning)
         .alert(branch.failure?.title ?? "", isPresented: Binding { branch.failure != nil } set: { if !$0 { branch.failure = nil } }) {
             Button("Tamam", role: .cancel) {}
         } message: {
