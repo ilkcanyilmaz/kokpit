@@ -310,6 +310,8 @@ struct BrowserLargePageTests {
     @Test func ayniAndaGelenYazmalarKarismaz() async throws {
         defer { tab.teardown() }
         try await show(html: "<title>sayfa</title><input id=a><input id=b>")
+        // Sayfa uyanıkken iki çağrı da beklemeden başlar.
+        _ = await run("snapshot")
         async let first = run("type_text", ["selector": "#a", "text": "birinci alan"])
         async let second = run("type_text", ["selector": "#b", "text": "ikinci alan"])
         let results = await [first, second]
