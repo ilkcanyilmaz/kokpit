@@ -91,6 +91,12 @@ enum PageScript {
       const point = at => { let r = null; if (!isField(at)) { const w = at.ownerDocument.createTreeWalker(at, 4); for (let n = w.nextNode(); n; n = w.nextNode()) if (norm(n.data) && shown(n.parentElement)) {
           const g = at.ownerDocument.createRange(); g.selectNodeContents(n); r = g.getClientRects()[0]; break } }
         const b = at.getBoundingClientRect(); if (!r || !r.width || r.bottom <= b.top || r.top >= b.bottom) r = b; return {x: r.left + r.width / 2, y: r.top + r.height / 2} };
+      const view = e => e.ownerDocument.defaultView;
+      const onScreen = (p, e) => p.x >= 0 && p.y >= 0 && p.x < view(e).innerWidth && p.y < view(e).innerHeight;
+      // Öğenin ekranda görünen bölümünün ortası.
+      const middle = e => { const r = e.getBoundingClientRect(), w = view(e), side = (a, b, max) => { const lo = Math.max(a, 0), hi = Math.min(b, max); return hi > lo ? (lo + hi) / 2 : (a + b) / 2 }; return {x: side(r.left, r.right, w.innerWidth), y: side(r.top, r.bottom, w.innerHeight)} };
+      // Çerçevenin içindeki noktanın üst sayfadaki yeri.
+      const outer = (p, e) => { let {x, y} = p; for (let f = view(e).frameElement; f; f = view(f).frameElement) { const r = f.getBoundingClientRect(); x += r.left + f.clientLeft; y += r.top + f.clientTop } return {x, y} };
       const cover = (t, p) => { const x = t.at.getRootNode().elementFromPoint(p.x, p.y); if (!x) return document.documentElement;
         if (inside(x, t.e) || inside(x, t.at) || inside(t.at, x) || owner(x) === t.e) return null;
         // Onay kutusu gibi denetimlerin süs katmanı: ortak kapları öğenin kendisi kadar küçüktür.
@@ -144,15 +150,43 @@ enum PageScript {
         } else if (go && types && k.toLowerCase() === 'a' && (has('Meta') || has('Control'))) d.execCommand('selectAll');
         const last = active(); last.dispatchEvent(new KeyboardEvent('keyup', o)); return {status: 'ok', target, items: last !== e && last !== document.body ? [info(last)] : []} };
 
-      const scroll = (t, dir, amount) => { const flows = e => { const s = getComputedStyle(e); return (e.scrollHeight > e.clientHeight + 1 && /auto|scroll|overlay/.test(s.overflowY)) || (e.scrollWidth > e.clientWidth + 1 && /auto|scroll|overlay/.test(s.overflowX)) };
-        const page = document.scrollingElement || document.documentElement; let box = null;
-        if (t && !dir) { t.at.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'}); return {status: 'ok', target: info(t.e), text: Math.round(page.scrollTop) + '/' + Math.max(0, page.scrollHeight - page.clientHeight)} }
-        for (let e = t ? t.at : null; e && !box; e = up(e)) if (flows(e)) box = e;
-        const sideways = dir === 'left' || dir === 'right';
-        if (!box && !(sideways ? page.scrollWidth > page.clientWidth : page.scrollHeight > page.clientHeight)) box = all().filter(e => flows(e) && shown(e)).sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
-        box = box || page; const step = amount || Math.round((sideways ? box.clientWidth : box.clientHeight) * 0.8), sign = dir === 'up' || dir === 'left' ? -1 : 1;
-        box.scrollBy({top: sideways ? 0 : sign * step, left: sideways ? sign * step : 0, behavior: 'instant'});
-        return {status: 'ok', text: sideways ? Math.round(box.scrollLeft) + '/' + (box.scrollWidth - box.clientWidth) : Math.round(box.scrollTop) + '/' + (box.scrollHeight - box.clientHeight)} };
+      // Sıradaki iki çizim karesi; sayfa çizilmiyorsa kısa bir süre. Sonuçlar olaydan hemen sonra değil, sayfa işini bitirince okunur.
+      const settled = () => new Promise(r => { let done = false; const end = () => { if (!done) { done = true; setTimeout(r, 0) } }; setTimeout(end, 250); requestAnimationFrame(() => requestAnimationFrame(end)) });
+      // Eylemden önce `observe`, sonra `changes`: sayfanın eyleme tepki verip vermediği.
+      let seen = null;
+      const face = e => value(e) + '|' + states(e).join();
+      const observe = e => { if (seen) seen.o.disconnect(); const s = {n: 0, add: 0, del: 0, focus: active(), e, face: e ? face(e) : ''}, take = l => { for (const m of l) { s.n++; s.add += m.addedNodes.length; s.del += m.removedNodes.length } };
+        s.o = new MutationObserver(take); s.take = () => take(s.o.takeRecords()); for (const r of roots()) s.o.observe(r, {subtree: true, childList: true, attributes: true, characterData: true}); seen = s };
+      const changes = () => { if (!seen) return {}; const s = seen, now = active(); s.take(); const gone = !!s.e && !(s.e.isConnected && (shown(s.e) || isField(s.e)));
+        return {mutations: s.n, added: s.add, removed: s.del, focus: now !== s.focus && now !== document.body ? info(now) : null, blurred: now !== s.focus && now === document.body, gone, altered: !!s.e && !gone && face(s.e) !== s.face, after: s.e && !gone ? info(s.e) : null} };
+
+      const page = () => document.scrollingElement || document.documentElement;
+      const spare = (b, x) => Math.max(0, x ? b.scrollWidth - b.clientWidth : b.scrollHeight - b.clientHeight);
+      // Kaydırılacak yönde taşan ve o yönde kaydırılabilen kap. `overflow: hidden` sayfa betikle oynar ama kullanıcı için kaymaz.
+      const flows = (e, x) => { if (spare(e, x) <= 1) return false; const of = n => getComputedStyle(n)[x ? 'overflowX' : 'overflowY'];
+        if (e === page()) { const v = of(document.documentElement); return !/hidden|clip/.test(v === 'visible' && document.body ? of(document.body) : v) } return /auto|scroll|overlay/.test(of(e)) };
+      const widest = (l, x) => l.filter(e => e !== page() && e !== document.body && flows(e, x) && shown(e)).sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
+      const boxOf = (at, x) => { for (let e = at; e; e = up(e)) { if (e === document.body || e === page()) break; if (flows(e, x)) return e;
+          // Pencerenin başlığındaki öğe için pencerenin kendi kaydırılan bölümü.
+          if (['dialog', 'alertdialog'].includes(role(e))) { const inner = widest(Array.from(e.querySelectorAll('*')), x); if (inner) return inner } }
+        return flows(page(), x) ? page() : widest(all(), x) };
+      const boxName = b => b === page() ? 'sayfa' : 'iç kap <' + tag(b) + (b.id ? '#' + b.id : b.classList[0] ? '.' + b.classList[0] : '') + '>' + (given(b) ? ' "' + cut(given(b), 60) + '"' : '');
+      const at = (b, x) => Math.round(x ? b.scrollLeft : b.scrollTop);
+      const moved = (b, x, from, back) => { const now = at(b, x), max = spare(b, x); return boxName(b) + ' — konum ' + now + '/' + max + ' px' + (now !== from ? ' (önce ' + from + ')' : (back ? now <= 0 : now >= max - 1) ? '; zaten ' + (back ? 'başında' : 'sonunda') : '; konum değişmedi') };
+      const sideways = d => d === 'left' || d === 'right', backwards = d => d === 'up' || d === 'left';
+      const scroll = async (t, dir, amount) => { const x = sideways(dir), back = backwards(dir);
+        if (t && !dir) { const b = boxOf(up(t.at), false) || page(), from = at(b, false); observe(t.e); t.at.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'}); await settled(); const now = at(b, false);
+          return {status: 'ok', target: info(t.e), text: boxName(b) + ' — konum ' + now + '/' + spare(b, false) + ' px' + (now !== from ? ' (önce ' + from + ')' : ''), ...changes()} }
+        const b = t ? boxOf(t.at, x) : flows(page(), x) ? page() : widest(all(), x); if (!b) return {status: 'noscroll', target: t && info(t.e)};
+        const from = at(b, x), step = (amount || Math.round((x ? b.clientWidth : b.clientHeight) * 0.8)) * (back ? -1 : 1); observe(t && t.e);
+        b.scrollBy({top: x ? 0 : step, left: x ? step : 0, behavior: 'instant'}); await settled(); return {status: 'ok', target: t && info(t.e), text: moved(b, x, from, back), ...changes()} };
+      // Gerçek tekerlek olayının gönderileceği nokta; `wheeled` sonrasında kabın yeni konumunu söyler.
+      let wheel = null;
+      const aimWheel = async (t, dir) => { const x = sideways(dir); if (t && !onScreen(middle(t.at), t.at)) { t.at.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'}); await settled() }
+        const p = t ? outer(middle(t.at), t.at) : {x: innerWidth / 2, y: innerHeight / 2}, b = boxOf(t ? t.at : document.elementFromPoint(p.x, p.y), x); if (!b) return {status: 'noscroll', target: t && info(t.e)};
+        wheel = {b, x, from: at(b, x), back: backwards(dir), e: t && t.e}; observe(t && t.e); return {status: 'ok', px: p.x, py: p.y, amount: Math.round((x ? b.clientWidth : b.clientHeight) * 0.8)} };
+      const wheeled = async () => { const w = wheel; for (let i = 0, last = null; i < 12; i++) { await settled(); const now = at(w.b, w.x); if (now === last) break; last = now }
+        return {status: 'ok', target: w.e && info(w.e), text: moved(w.b, w.x, w.from, w.back), ...changes()} };
 
       // Önce tam ad, yoksa adın içinde geçen; ikisi de tek olmalı.
       const pick = (l, want, label) => { const exact = l.filter(o => label(o).some(s => fold(s) === fold(want))); return exact.length ? exact : l.filter(o => fold(label(o)[0]).includes(fold(want))) };
@@ -181,9 +215,9 @@ enum PageScript {
         watchers = [new PerformanceObserver(touch), new MutationObserver(touch)]; watchers[0].observe({type: 'resource'}); watchers[1].observe(document, {subtree: true, childList: true, characterData: true}) };
       const unwatch = () => { (watchers || []).forEach(w => w.disconnect()); watchers = null };
       const quiet = () => { if (!watchers) watch(); return document.readyState === 'complete' ? performance.now() - last : 0 };
-      return {find, info, click, type, key, submit, scroll, choose, option, snapshot, present, quiet, unwatch};
+      return {find, info, click, type, key, submit, scroll, aimWheel, wheeled, observe, changes, settled, choose, option, snapshot, present, quiet, unwatch};
     })();
-    const reply = x => { const {e, at, ...rest} = x; return JSON.stringify(rest) };
+    const reply = async x => { const {e, at, ...rest} = await x; return JSON.stringify(rest) };
 
     """#
 
@@ -220,4 +254,30 @@ struct PageReply: Decodable {
     var text: String?
     var x: Int?
     var y: Int?
+    /// Gerçek olayın gönderileceği nokta (CSS pikseli).
+    var px: Double?
+    var py: Double?
+    var amount: Double?
+    var mutations: Int?
+    var added: Int?
+    var removed: Int?
+    /// Eylemden sonra odağın geçtiği öğe.
+    var focus: PageElement?
+    var blurred: Bool?
+    /// Hedef eylemden sonra sayfadan kalktı ya da gizlendi.
+    var gone: Bool?
+    /// Hedefin değeri ya da durumu değişti.
+    var altered: Bool?
+    var after: PageElement?
+
+    /// Sayfanın eyleme tepkisi: "tıklandı ama hiçbir şey olmadı" ayırt edilsin diye her eylemin sonucuna eklenir.
+    func reaction(navigated: Bool = false) -> String {
+        var parts: [String] = []
+        if navigated { parts.append("sayfa yüklendi") }
+        if let mutations, mutations > 0 { parts.append("\(mutations) DOM değişikliği (+\(added ?? 0) / −\(removed ?? 0) düğüm)") }
+        if gone == true { parts.append("öğe artık görünmüyor") }
+        if altered == true, let after { parts.append("öğenin yeni durumu: \(after.line)") }
+        if let focus { parts.append("odak: \(focus.line)") } else if blurred == true { parts.append("odak sayfaya döndü") }
+        return "Değişiklik: " + (parts.isEmpty ? "yok (DOM, odak, değer ve adres aynı)" : parts.joined(separator: "; "))
+    }
 }

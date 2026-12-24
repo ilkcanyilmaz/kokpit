@@ -85,7 +85,8 @@ struct BrowserLargePageTests {
         window.contentView = NSView()
         #expect(tab.webView.window != nil && tab.webView.window !== window && tab.stage.visibleWindow == nil)
         _ = await run("snapshot")
-        #expect(try await js("innerWidth + document.visibilityState + document.hasFocus()") == "1440visibletrue")
+        // WebKit odağı sayfaya eşzamansız bildirir.
+        #expect(await eventually { (try? await js("innerWidth + document.visibilityState + document.hasFocus()")) == "1440visibletrue" })
         window.contentView = host
         #expect(tab.webView.window === window)
         // Kullanım bitince WebKit'in kısması geri gelir.
@@ -117,5 +118,30 @@ struct BrowserLargePageTests {
         #expect(await size(["width": 100]).contains("320–2560"))
         #expect(await size(["preset": "desktop"]).contains("1440 × 900"))
         #expect(try !JSONDecoder().decode(Preferences.self, from: Data("{}".utf8)).browserFitsPanel)
+    }
+
+    // MARK: Kaydırma ve sonradan oluşan bölümler
+
+    @Test func icKapKayarVeSonradanOlusanBolumlerListelenir() async throws {
+        defer { tab.teardown() }
+        try await show("lazy-form")
+        let id = try ref(await run("snapshot").text, "Reklam Seti Adı")
+        // Öğenin en yakın atası yalnızca yana kayar; aşağı kaydırma onu değil formu oynatmalı.
+        let first = await run("scroll", ["ref": id, "direction": "down", "amount": 700])
+        #expect(first.ok && first.text.contains("#form") && first.text.contains("700/"), "\(first.text)")
+        #expect(try await js("form.scrollTop") == "700")
+        _ = await run("scroll", ["ref": id, "direction": "down", "amount": 5000])
+        let text = await run("snapshot").text
+        for name in ["Uygulama seç", "Dil seç"] { #expect(text.contains(name), "\(name) yok:\n\(text)") }
+        let end = await run("scroll", ["ref": id, "direction": "down"])
+        #expect(end.text.contains("sonunda"), "\(end.text)")
+    }
+
+    @Test func tekerlekGercekOlayGonderir() async throws {
+        defer { tab.teardown() }
+        try await show("lazy-form")
+        let result = await run("scroll", ["text": "Reklam Seti Adı", "direction": "down", "amount": 300, "wheel": true])
+        #expect(result.ok && result.text.contains("#form"), "\(result.text)")
+        #expect(try await js("tekerlek > 0 && form.scrollTop > 0") == "true")
     }
 }

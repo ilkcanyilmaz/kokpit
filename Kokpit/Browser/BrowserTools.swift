@@ -121,10 +121,13 @@ extension BrowserController {
         case "scroll":
             let direction = arguments["direction"] as? String ?? "", target = PageTarget(arguments)
             guard ["", "up", "down", "left", "right"].contains(direction), target != nil || !direction.isEmpty else { return .failure("direction (up, down, left, right) ya da bir hedef gerekli.") }
-            let script = target == nil ? "return reply(K.scroll(null, direction, amount))" : PageScript.onTarget("return reply(K.scroll(t, direction, amount))")
-            return await page(script, ["target": target?.script ?? [:], "direction": direction, "amount": max(arguments["amount"] as? Int ?? 0, 0)], for: target) {
-                .text("Kaydırıldı. Konum: \($0.text ?? "")" + ($0.target.map { "\nÖğe: \($0.line)" } ?? ""))
+            let amount = max(arguments["amount"] as? Int ?? 0, 0)
+            if arguments["wheel"] as? Bool == true {
+                guard !direction.isEmpty else { return .failure("wheel için direction gerekli.") }
+                return await wheel(direction, amount: Double(amount), over: target)
             }
+            let script = target == nil ? "return reply(K.scroll(null, direction, amount))" : PageScript.onTarget("return reply(K.scroll(t, direction, amount))")
+            return await page(script, ["target": target?.script ?? [:], "direction": direction, "amount": amount], for: target) { Self.scrolled($0) }
         case "select_option":
             guard let target = PageTarget(arguments, allowsText: false), let option = arguments["option"] as? String, !option.trimmingCharacters(in: .whitespaces).isEmpty else {
                 return .failure("Hedef (ref, selector ya da role ve name) ve option gerekli.")
@@ -220,6 +223,20 @@ extension BrowserController {
         await settle()
         guard let after = webView.url, after != before else { return output }
         return .text("\(text)\nYeni adres: \(after.absoluteString)")
+    }
+
+    /// Öğenin ortasında gerçek tekerlek olayı; kaydırmayı yalnızca tekerlekten izleyen sayfalar için.
+    private func wheel(_ direction: String, amount: Double, over target: PageTarget?) async -> ToolOutput {
+        let script = target == nil ? "return reply(K.aimWheel(null, direction))" : PageScript.onTarget("return reply(K.aimWheel(t, direction))")
+        let aimed = await reply(script, ["target": target?.script ?? [:], "direction": direction])
+        guard case .success(let aim) = aimed else { return aimed.output }
+        guard aim.status == "ok", let x = aim.px, let y = aim.py else { return describe(aim, for: target) { _ in .text("") } }
+        sendWheel(direction, amount: amount > 0 ? amount : aim.amount ?? 400, at: NSPoint(x: x, y: y))
+        return await page("return reply(K.wheeled())", [:], for: target) { Self.scrolled($0) }
+    }
+
+    private static func scrolled(_ reply: PageReply) -> ToolOutput {
+        .text("Kaydırıldı: \(reply.text ?? "")" + (reply.target.map { "\nÖğe: \($0.line)" } ?? "") + "\n" + reply.reaction())
     }
 
     private func select(_ option: String, in target: PageTarget) async -> ToolOutput {
@@ -338,6 +355,7 @@ extension BrowserController {
         case "readonly": return .failure("Bu öğeye yazılamaz: \(line)")
         case "covered": return .failure("Öğenin üstünü başka bir öğe kapatıyor; dokunulmadı: \(line)\nÜstteki:\n\(list)")
         case "nooption": return .failure("Seçenek bulunamadı. Görünen seçenekler:\n\(list.isEmpty ? "(yok)" : list)")
+        case "noscroll": return .failure("Bu yönde kaydırılabilen bir alan yok.")
         case "badkey": return .failure("Bilinmeyen tuş. Örnek: Enter, Escape, Tab, ArrowDown, a, Shift+Tab, Meta+a")
         default: return .failure("Sayfadan beklenmeyen yanıt geldi: \(reply.status)")
         }
