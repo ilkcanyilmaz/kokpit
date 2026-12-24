@@ -66,6 +66,14 @@ struct BrowserPane: View {
             }
             .disabled(controller.currentURL == nil)
             Divider()
+            Picker("Sayfa boyutu", selection: Binding { tabs.viewport == .panel } set: { isPanel in
+                tabs.viewport = isPanel ? .panel : .desktop
+                store.preferences.browserFitsPanel = isPanel
+            }) {
+                Text("Masaüstü (panele sığdır)").tag(false)
+                Text("Panel genişliğinde").tag(true)
+            }
+            Divider()
             Button("Çerezleri içe aktar…", systemImage: "square.and.arrow.down") {
                 settingsTab = SettingsTab.browser.rawValue
                 importAccount = tabs.account.id.uuidString
@@ -144,7 +152,7 @@ struct BrowserPane: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
             }
-            WebViewHost(webView: controller.webView)
+            WebViewHost(stage: controller.stage)
                 .id(controller.id)
                 .overlay {
                     if controller.currentURL == nil, !controller.isLoading, controller.loadError == nil {
@@ -187,8 +195,8 @@ struct BrowserPane: View {
 }
 
 private struct WebViewHost: NSViewRepresentable {
-    let webView: WKWebView
+    let stage: BrowserStage
 
-    func makeNSView(context: Context) -> WKWebView { webView }
-    func updateNSView(_ view: WKWebView, context: Context) {}
+    func makeNSView(context: Context) -> BrowserHostView { BrowserHostView(stage: stage) }
+    func updateNSView(_ view: BrowserHostView, context: Context) {}
 }

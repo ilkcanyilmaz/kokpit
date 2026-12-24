@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>sayfa</title>
+<!-- Kampanya tablosu: satır kutularının ne adı ne rolü olan görünür parçası var; gerçek kutu gizli. -->
+<style>
+  .kutu { position: relative; display: inline-block; width: 16px; height: 16px; border: 1px solid #333; cursor: pointer }
+  .gizli { display: none }
+  .kirp { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .satir { display: flex; gap: 12px; height: 40px }
+</style>
+<div role="grid">
+  <div role="row" class="satir"><div role="columnheader"><input type="checkbox" aria-label="Tüm kampanyaları seçin"></div></div>
+  <div role="row" class="satir"><div role="gridcell"><input type="checkbox" id="k1"></div><div role="gridcell">Türkiye Yaz</div></div>
+  <div role="row" class="satir"><div role="gridcell"><input type="checkbox" id="k2" class="gizli"><label for="k2" class="kutu"></label></div><div role="gridcell">Almanya Kış</div></div>
+  <div role="row" class="satir"><div role="gridcell"><div class="kutu" id="k3"><i></i></div></div><div role="gridcell">Fransa Bahar</div></div>
+  <div role="row" class="satir"><div role="gridcell"><span class="kutu" style="cursor:default"><input type="checkbox" id="k4" class="kirp"></span></div><div role="gridcell">İtalya Güz</div></div>
+  <div role="row" class="satir"><div role="gridcell"><div tabindex="0" id="k5">Ayrıntı</div></div><div role="gridcell">İspanya</div></div>
+</div>
+<div style="height:3000px"></div><button>En alttaki</button>
+<script>secili = ''; k3.addEventListener('click', () => { secili = 'k3'; k3.dataset.on = 1 })</script>

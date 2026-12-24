@@ -76,7 +76,10 @@ enum MCPProtocol {
                   "wait_until": ["type": "string", "enum": ["load", "idle"], "description": "idle also waits until no resource finished loading and the page did not change for 1 second"],
                   "wait_for": text("Also wait until this text is visible; use it for single-page apps"), "timeout": timeout], required: ["url"]),
             tool("read_page", "Return the URL, title and visible text of the page currently open in the in-app browser."),
-            tool("screenshot", "Take a PNG screenshot of the page currently open in the in-app browser."),
+            tool("screenshot", "Take a PNG screenshot of the browser viewport. One image pixel is one CSS pixel, the unit of all positions reported by the browser tools."),
+            tool("viewport", "Read or set the viewport size of the in-app browser in CSS pixels. Pages use a 1440 x 900 desktop viewport by default, scaled to fit the pane, whatever the width of the pane. Without arguments, report the current size.",
+                 ["width": number("320-2560"), "height": number("240-2000"),
+                  "preset": ["type": "string", "enum": ["desktop", "panel"], "description": "desktop: the default; panel: the size of the pane itself, for testing narrow layouts"]]),
             tool("click", "Click an element in the in-app browser, given by ref, CSS selector, visible text, or role and name. If text or role/name match several elements nothing is clicked and the candidates are listed with refs. Returns the role, label and position of the clicked element; check it before going on.", anyTarget),
             tool("type_text", "Replace the value of an input, textarea or editable element given by ref, CSS selector, or role and name; optionally submit its form.",
                  target.merging(["text": text("Text to type"), "submit": flag("Submit the form, or press Enter if there is none")]) { $1 }, required: ["text"]),
@@ -119,8 +122,9 @@ enum MCPProtocol {
             switch await call(name, params["arguments"] as? [String: Any] ?? [:]) {
             case .text(let text):
                 return result(id, ["content": [["type": "text", "text": text]], "isError": false])
-            case .image(let data):
-                return result(id, ["content": [["type": "image", "data": data.base64EncodedString(), "mimeType": "image/png"]], "isError": false])
+            case .image(let data, let note):
+                let text = note.map { [["type": "text", "text": $0]] } ?? []
+                return result(id, ["content": [["type": "image", "data": data.base64EncodedString(), "mimeType": "image/png"]] + text, "isError": false])
             case .failure(let text):
                 return result(id, ["content": [["type": "text", "text": text]], "isError": true])
             }

@@ -378,6 +378,8 @@ struct Preferences: Codable, Equatable, Sendable {
     /// Claude dahili tarayıcıda yerel sunucu dışındaki sitelerde de JavaScript çalıştırabilsin mi. Varsayılan kapalı: betik,
     /// oturum açık bir sitede kullanıcının adına istek gönderebilir ve sayfanın sakladığı verileri okuyabilir.
     var claudeRunsPageScripts = false
+    /// Tarayıcı sayfaları panelin kendi genişliğinde mi yerleşsin. Kapalıyken masaüstü boyutunda yerleşip panele küçültülür.
+    var browserFitsPanel = false
     /// ⇧⌘P Kokpit'i yeniden başlatsın mı (VS Code'daki "Reload Window" kısayolu). Varsayılan kapalı: kısayol başka bir
     /// alışkanlıkla çakışabilir; komut kapalıyken de menüde ve komut paletinde durur.
     var relaunchShortcut = false
@@ -416,6 +418,7 @@ extension Preferences {
             claudeView: try container.decodeIfPresent(SessionViewMode.self, forKey: .claudeView) ?? defaults.claudeView,
             promptSuggestions: try container.decodeIfPresent(Bool.self, forKey: .promptSuggestions) ?? defaults.promptSuggestions,
             claudeRunsPageScripts: try container.decodeIfPresent(Bool.self, forKey: .claudeRunsPageScripts) ?? defaults.claudeRunsPageScripts,
+            browserFitsPanel: try container.decodeIfPresent(Bool.self, forKey: .browserFitsPanel) ?? defaults.browserFitsPanel,
             relaunchShortcut: try container.decodeIfPresent(Bool.self, forKey: .relaunchShortcut) ?? defaults.relaunchShortcut,
             metalRenderer: try container.decodeIfPresent(Bool.self, forKey: .metalRenderer) ?? defaults.metalRenderer,
             sidePanelStart: (try? container.decodeIfPresent(SidePanelStart.self, forKey: .sidePanelStart)) ?? defaults.sidePanelStart,

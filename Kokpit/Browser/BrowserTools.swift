@@ -49,6 +49,25 @@ enum BrowserToolPolicy {
     }
 }
 
+extension BrowserViewport {
+    /// `viewport` aracının isteği; boş istekte `nil` döner ve yalnızca şimdiki boyut bildirilir.
+    static func parse(_ arguments: [String: Any]) -> Result<BrowserViewport?, ToolProblem> {
+        let width = (arguments["width"] as? NSNumber)?.intValue, height = (arguments["height"] as? NSNumber)?.intValue
+        switch arguments["preset"] as? String {
+        case "desktop": return .success(.desktop)
+        case "panel": return .success(.panel)
+        case .some: return .failure(ToolProblem("preset desktop ya da panel olmalı."))
+        case nil:
+            if width == nil, height == nil { return .success(nil) }
+            let size = (width ?? Int(desktopSize.width), height ?? Int(desktopSize.height))
+            guard widths.contains(size.0), heights.contains(size.1) else {
+                return .failure(ToolProblem("Genişlik \(widths.lowerBound)–\(widths.upperBound), yükseklik \(heights.lowerBound)–\(heights.upperBound) CSS px olmalı."))
+            }
+            return .success(.fixed(width: size.0, height: size.1))
+        }
+    }
+}
+
 struct ToolProblem: Error, Equatable {
     var message: String
     init(_ message: String) { self.message = message }
@@ -59,8 +78,6 @@ extension BrowserController {
 
     /// Araçların sayfadaki işi. Kullanıcının izni ve kullanım göstergesi `runTool` içindedir.
     func perform(_ name: String, _ arguments: [String: Any]) async -> ToolOutput {
-        // Hiç gösterilmemiş panelin boyutu yoktur; sayfa sıfır genişlikte yerleşir ve hiçbir öğe görünmez.
-        if webView.bounds.isEmpty { webView.setFrameSize(NSSize(width: 1024, height: 768)) }
         switch name {
         case "navigate": return await navigate(arguments)
         case "read_page": return await readPage()
@@ -75,6 +92,12 @@ extension BrowserController {
                 return .text(String(lines.joined(separator: "\n").prefix(60_000)))
             }
         case "screenshot": return await screenshot()
+        case "viewport":
+            // Boyutu sekme takımı değiştirir; sayfa yeni boyutta yerleşip kendini bildirsin.
+            try? await Task.sleep(for: .milliseconds(200))
+            return await page("return JSON.stringify({status: 'ok', text: innerWidth + ' × ' + innerHeight})", [:]) { [self] in
+                .text("Görüntü alanı: \($0.text ?? "") CSS px, panelde %\(Int((stage.scale * 100).rounded())) ölçekle gösteriliyor.")
+            }
         case "click":
             guard let target = PageTarget(arguments) else { return .failure("ref, selector, text ya da role ve name gerekli.") }
             return await click(target)
@@ -168,14 +191,24 @@ extension BrowserController {
         return .text("Adres: \(webView.url?.absoluteString ?? "")\nBaşlık: \(webView.title ?? "")\n\n\(note)\(text.prefix(40_000))")
     }
 
+    /// Görüntü alanının tamamı. Retina ekranda da bir görüntü pikseli bir CSS pikselidir; araçların bildirdiği konumlarla aynı.
     private func screenshot() async -> ToolOutput {
-        let configuration = WKSnapshotConfiguration()
-        configuration.snapshotWidth = NSNumber(value: min(Double(webView.bounds.width), 1024))
-        guard webView.bounds.width > 0, let image = try? await webView.takeSnapshot(configuration: configuration),
-              let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else {
-            return .failure("Ekran görüntüsü alınamadı.")
-        }
-        return .image(png)
+        let size = stage.size
+        guard size.width > 0, let image = try? await webView.takeSnapshot(configuration: WKSnapshotConfiguration()),
+              let png = Self.png(image, size: size) else { return .failure("Ekran görüntüsü alınamadı.") }
+        return .image(png, note: "Görüntü alanı: \(Int(size.width)) × \(Int(size.height)) CSS px; görüntüdeki her piksel bir CSS pikselidir.")
+    }
+
+    static func png(_ image: NSImage, size: NSSize) -> Data? {
+        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height), bitsPerSample: 8, samplesPerPixel: 4,
+                                            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+              let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return nil }
+        context.imageInterpolation = .high
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        image.draw(in: NSRect(origin: .zero, size: size))
+        NSGraphicsContext.restoreGraphicsState()
+        return bitmap.representation(using: .png, properties: [:])
     }
 
     private func click(_ target: PageTarget) async -> ToolOutput {

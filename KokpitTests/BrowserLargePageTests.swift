@@ -1,0 +1,121 @@
+import AppKit
+import Foundation
+import Testing
+import WebKit
+@testable import Kokpit
+
+private final class FixtureAnchor {}
+
+/// Büyük tek sayfalık uygulamalarda (reklam yöneticileri, mağaza konsolları) işi yarıda bırakan davranışlar. Sayfalar `Fixtures/`
+/// içindedir; araçlar gerçek WebKit'te, panel kapalıyken ve dar panelde sınanır.
+@MainActor
+@Suite("Büyük sayfalarda tarayıcı araçları")
+struct BrowserLargePageTests {
+    let tab = makeTab()
+
+    func show(_ fixture: String) async throws {
+        let url = try #require(Bundle(for: FixtureAnchor.self).url(forResource: fixture, withExtension: "html"))
+        tab.webView.setFrameSize(NSSize(width: 583, height: 774))
+        tab.webView.loadHTMLString(try String(contentsOf: url, encoding: .utf8), baseURL: URL(string: "https://ornek.invalid/"))
+        try #require(await eventually { tab.webView.title == "sayfa" && !tab.webView.isLoading })
+    }
+
+    func run(_ name: String, _ arguments: [String: Any] = [:]) async -> (ok: Bool, text: String) {
+        switch await tab.runTool(name, arguments: arguments) {
+        case .text(let text): (true, text)
+        case .failure(let text): (false, text)
+        case .image: (true, "")
+        }
+    }
+
+    func js(_ code: String) async throws -> String? { try await tab.webView.evaluateJavaScript("String(\(code))") as? String }
+
+    func ref(_ text: String, _ label: String) throws -> String {
+        let line = try #require(text.split(separator: "\n").first { $0.contains(label) }, "\(label) yok:\n\(text)")
+        return String(try #require(line.firstMatch(of: /\[ref=(\w+)\]/)).1)
+    }
+
+    // MARK: Görüntü alanı ve görünürlük
+
+    @Test func panelKapaliykenSayfaMasaustuBoyutundaVeGorunur() async throws {
+        defer { tab.teardown() }
+        try await show("lazy-form")
+        _ = await run("snapshot")
+        #expect(try await js("innerWidth + 'x' + innerHeight") == "1440x900")
+        #expect(try await js("document.visibilityState") == "visible")
+        let before = try #require(Int(try await js("kare") ?? ""))
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(try #require(Int(try await js("kare") ?? "")) > before + 5)
+    }
+
+    /// Sayfayı 583 × 774'lük panelde gösterir. Pencere ekranın dışındadır; macOS onu görünmez bildirir.
+    private func showInPanel(_ size: NSSize = NSSize(width: 583, height: 774)) -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -20_000, y: -20_000), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0
+        window.contentView = BrowserHostView(stage: tab.stage)
+        window.orderBack(nil)
+        return window
+    }
+
+    @Test func darPanelSayfayiKucultupGosterirBoyutunuDegistirmez() async throws {
+        let window = showInPanel()
+        defer { window.close(); tab.teardown() }
+        try await show("lazy-form")
+        tab.stage.webView.frame = .zero
+        window.setContentSize(NSSize(width: 583, height: 700))
+        _ = await run("snapshot")
+        #expect(tab.webView.window === window && !window.occlusionState.contains(.visible))
+        #expect(try await js("innerWidth + 'x' + innerHeight + document.visibilityState") == "1440x900visible")
+        #expect(abs(tab.stage.scale - 583.0 / 1440) < 0.001)
+        #expect(tab.webView.convert(tab.webView.bounds, to: nil).width.rounded() == 583)
+        // Panel genişleyince sayfa yeniden yerleşmez; panelden büyükse onu doldurur.
+        window.setContentSize(NSSize(width: 800, height: 700))
+        #expect(tab.stage.size == BrowserViewport.desktopSize)
+        window.setContentSize(NSSize(width: 1600, height: 1000))
+        #expect(tab.stage.size == NSSize(width: 1600, height: 1000) && tab.stage.scale == 1)
+    }
+
+    @Test func panelKapanincaSayfaGorunurKalirAcilincaDoner() async throws {
+        let window = showInPanel()
+        defer { window.close(); tab.teardown() }
+        try await show("lazy-form")
+        _ = await run("snapshot")
+        let host = try #require(window.contentView)
+        window.contentView = NSView()
+        #expect(tab.webView.window != nil && tab.webView.window !== window && tab.stage.visibleWindow == nil)
+        _ = await run("snapshot")
+        #expect(try await js("innerWidth + document.visibilityState + document.hasFocus()") == "1440visibletrue")
+        window.contentView = host
+        #expect(tab.webView.window === window)
+        // Kullanım bitince WebKit'in kısması geri gelir.
+        tab.stage.rest()
+        #expect(await eventually { (try? await js("document.visibilityState")) == "hidden" })
+    }
+
+    @Test func ekranGoruntusuGoruntuAlaninaBirebirdir() async throws {
+        defer { tab.teardown() }
+        try await show("campaign-table")
+        guard case .image(let data, let note) = await tab.runTool("screenshot", arguments: [:]) else { Issue.record("görüntü yok"); return }
+        let bitmap = try #require(NSBitmapImageRep(data: data))
+        #expect(bitmap.pixelsWide == 1440 && bitmap.pixelsHigh == 900 && note?.contains("1440 × 900") == true)
+        // Konumlar aynı birimde: ilk satır kutusunun kenarı görüntüde sayfanın bildirdiği yerdedir.
+        let spot = try #require(try await js("(r => (r.left + 0.5) + ' ' + (r.top + 8))(k3.getBoundingClientRect())")).split(separator: " ").compactMap { Double($0) }
+        let inside = try #require(bitmap.colorAt(x: Int(spot[0]), y: Int(spot[1]))), outside = try #require(bitmap.colorAt(x: Int(spot[0]) + 5, y: Int(spot[1])))
+        #expect(inside.brightnessComponent < 0.5 && outside.brightnessComponent > 0.9)
+    }
+
+    @Test func goruntuAlaniAraclaAyarlanir() async throws {
+        let tabs = BrowserTabs(account: Account(name: "Deneme"), dataStore: .nonPersistent())
+        defer { tabs.teardown() }
+        func size(_ arguments: [String: Any]) async -> String {
+            switch await tabs.runTool("viewport", arguments: arguments) { case .text(let text), .failure(let text): text; case .image: "" }
+        }
+        #expect(await size([:]).contains("1440 × 900"))
+        #expect(await size(["width": 1280, "height": 720]).contains("1280 × 720"))
+        #expect(tabs.newTab().stage.viewport == .fixed(width: 1280, height: 720))
+        #expect(await size(["width": 100]).contains("320–2560"))
+        #expect(await size(["preset": "desktop"]).contains("1440 × 900"))
+        #expect(try !JSONDecoder().decode(Preferences.self, from: Data("{}".utf8)).browserFitsPanel)
+    }
+}

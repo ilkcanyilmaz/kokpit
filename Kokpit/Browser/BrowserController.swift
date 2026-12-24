@@ -4,7 +4,7 @@ import WebKit
 
 enum ToolOutput: Equatable, Sendable {
     case text(String)
-    case image(Data)
+    case image(Data, note: String? = nil)
     case failure(String)
 }
 
@@ -14,6 +14,8 @@ enum ToolOutput: Equatable, Sendable {
 final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     nonisolated let id = UUID()
     @ObservationIgnored let webView: WKWebView
+    /// Sayfanın durduğu yer ve görüntü alanı.
+    @ObservationIgnored let stage: BrowserStage
     /// Sayfanın yüklenmiş adresi; boş sekmede `nil`.
     private(set) var currentURL: String?
     /// Sayfa yeni pencere istediğinde (target="_blank", window.open) çağrılır; pencerenin açıldığı sekmeyi döner.
@@ -84,7 +86,8 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     init(configuration: WKWebViewConfiguration) {
         // Açan sekmenin ileti alıcısı paylaşılmasın.
         configuration.userContentController = WKUserContentController()
-        webView = WKWebView(frame: .zero, configuration: configuration)
+        webView = WKWebView(frame: NSRect(origin: .zero, size: BrowserViewport.desktopSize), configuration: configuration)
+        stage = BrowserStage(webView: webView)
         super.init()
         #if DEBUG
         // Safari'nin Web Denetçisi başarısız istekleri adresiyle gösterir.
@@ -125,6 +128,7 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
         webView.stopLoading()
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "kokpit")
         resumeWaiters(.failed("Tarayıcı sekmesi kapandı."))
+        stage.close()
     }
 
     /// Adres çubuğuna yazılanı URL'ye çevirir. Yalnızca http ve https açılır.
@@ -189,7 +193,7 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
         onPick = completion
         isPicking = true
         // Esc sayfaya gitsin.
-        webView.window?.makeFirstResponder(webView)
+        stage.visibleWindow?.makeFirstResponder(webView)
         webView.evaluateJavaScript(Self.pickerScript)
     }
 
@@ -242,6 +246,8 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
             runningTools -= 1
             lastClaudeUse = Date()
         }
+        // Yeni görünür olan sayfanın bekleyen çizimleri ve görünürlük gözlemleri işlensin.
+        if stage.wake() { try? await Task.sleep(for: .milliseconds(200)) }
         return await perform(name, arguments)
     }
 
@@ -424,7 +430,7 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     private var isDrivenByClaude: Bool { runningTools > 0 }
 
     private func ask(_ message: String, frame: WKFrameInfo, cancellable: Bool, field: NSTextField? = nil) async -> Bool {
-        guard let window = webView.window else { return false }
+        guard let window = stage.visibleWindow else { return false }
         let alert = NSAlert()
         alert.messageText = frame.securityOrigin.host.isEmpty ? "Sayfa" : "\(frame.securityOrigin.host) diyor ki"
         alert.informativeText = String(message.prefix(2000))
@@ -465,7 +471,7 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
             pendingUpload = nil
             return [file]
         }
-        guard !isDrivenByClaude, let window = webView.window else { return nil }
+        guard !isDrivenByClaude, let window = stage.visibleWindow else { return nil }
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = parameters.allowsMultipleSelection
         panel.canChooseDirectories = parameters.allowsDirectories
@@ -531,6 +537,10 @@ final class BrowserTabs {
     /// Kapalıyken Claude'un araç çağrıları bütün sekmelerde reddedilir.
     var allowsClaude = true {
         didSet { tabs.forEach { $0.allowsClaude = allowsClaude } }
+    }
+    /// Sekmelerin görüntü alanı. Claude `viewport` aracıyla, kullanıcı panelin menüsünden değiştirir.
+    var viewport = BrowserViewport.desktop {
+        didSet { tabs.forEach { $0.stage.viewport = viewport } }
     }
     /// Claude'un araç çağrısından önce ayarlardan ve projeden alınır.
     @ObservationIgnored var allowsScripts = false
@@ -643,6 +653,12 @@ final class BrowserTabs {
     /// Claude'un araç çağrısı. `navigate` için `new_tab` doğruysa adres yeni sekmede açılır.
     func runTool(_ name: String, arguments: [String: Any]) async -> ToolOutput {
         if allowsClaude, name == "navigate", arguments["new_tab"] as? Bool == true { newTab() }
+        if allowsClaude, name == "viewport" {
+            switch BrowserViewport.parse(arguments) {
+            case .failure(let problem): return .failure(problem.message)
+            case .success(let new): if let new { viewport = new }
+            }
+        }
         let tab = selected
         tab.allowsScripts = allowsScripts
         tab.uploadRoots = uploadRoots
@@ -654,6 +670,7 @@ final class BrowserTabs {
 
     private func wire(_ tab: BrowserController) {
         tab.allowsClaude = allowsClaude
+        tab.stage.viewport = viewport
         tab.onURLChange = { [weak self] _ in self?.notify() }
         tab.onNewWindow = { [weak self, id = tab.id] configuration in self?.openWindow(configuration, from: id) }
         tab.onClose = { [weak self, id = tab.id] in self?.close(id) }
@@ -682,6 +699,7 @@ final class BrowserHub {
         let id = project.id
         let tabs = tabs(for: project, account: store.account(for: project)) { [weak store] in store?.setBrowserTabs($0, selected: $1, for: id) }
         if tabs.onPageClosed == nil {
+            tabs.viewport = store.preferences.browserFitsPanel ? .panel : .desktop
             tabs.onPageClosed = { [weak store] in store?.forgetSidePage($0) }
             tabs.onPageOpened = { [weak store] in store?.openSideTab(.browser, for: id) }
         }

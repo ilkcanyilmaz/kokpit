@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><title>sayfa</title>
+<!-- Reklam seti formu gibi: sayfa sabit, form kendi kabında kayar, bölümler görününce ve bir çizim karesinde oluşur. -->
+<style>
+  html, body { margin: 0; height: 100% }
+  #kabuk { position: fixed; inset: 0; display: flex; flex-direction: column }
+  #form { flex: 1; overflow-y: auto; min-width: 1200px }
+  .tablo { overflow-x: auto; width: 600px }
+  .tablo > div { width: 1500px }
+  .bolum { height: 700px }
+</style>
+<div id="kabuk">
+  <h1>Reklam seti</h1>
+  <div id="form">
+    <div class="tablo"><div><button id="ad">Reklam Seti Adı</button></div></div>
+    <section class="bolum"></section>
+    <section class="bolum" data-ad="Uygulama"></section>
+    <section class="bolum" data-ad="Konum"></section>
+    <section class="bolum" data-ad="Dil"></section>
+  </div>
+</div>
+<script>
+  tekerlek = 0; kare = 0;
+  form.addEventListener('wheel', e => { if (e.isTrusted) tekerlek++ });
+  (function say() { kare++; requestAnimationFrame(say) })();
+  const izle = new IntersectionObserver(list => { for (const x of list) if (x.isIntersecting && !x.target.firstChild) requestAnimationFrame(() => {
+    if (x.target.firstChild) return;
+    const b = document.createElement('button'); b.textContent = x.target.dataset.ad + ' seç'; x.target.append(b) }) });
+  document.querySelectorAll('[data-ad]').forEach(e => izle.observe(e));
+</script>
