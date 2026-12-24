@@ -62,6 +62,24 @@ struct BrowserLargePageTests {
         return window
     }
 
+    /// Ölçeğin yuvarlama payı sayfaya yansırsa görüntü alanı bir piksel küçülür (1439 × 899) ve her genişlikte sayfa yeniden yerleşir.
+    @Test func goruntuAlaniHerPanelGenisligindeTamdir() async throws {
+        let window = showInPanel()
+        defer { window.close(); tab.teardown() }
+        for width in stride(from: 300, through: 1400, by: 1) {
+            window.setContentSize(NSSize(width: width, height: 774))
+            let size = tab.webView.frame.size
+            #expect(size == BrowserViewport.desktopSize, "\(width) genişlikte \(size)")
+        }
+        window.setContentSize(NSSize(width: 584, height: 774))
+        try await show("lazy-form")
+        tab.stage.webView.frame = .zero
+        window.setContentSize(NSSize(width: 585, height: 774))
+        window.setContentSize(NSSize(width: 584, height: 774))
+        _ = await run("snapshot")
+        #expect(try await js("innerWidth + 'x' + innerHeight") == "1440x900")
+    }
+
     @Test func darPanelSayfayiKucultupGosterirBoyutunuDegistirmez() async throws {
         let window = showInPanel()
         defer { window.close(); tab.teardown() }

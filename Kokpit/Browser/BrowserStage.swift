@@ -212,6 +212,7 @@ final class BrowserHostView: NSView {
             webView.removeFromSuperview()
             canvas.addSubview(webView)
         }
-        webView.frame = canvas.bounds
+        // `canvas.bounds` ölçek yüzünden 1439,99… okunabilir; boyut oradan alınmaz.
+        webView.frame = NSRect(origin: .zero, size: size)
     }
 }
