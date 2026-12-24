@@ -52,37 +52,7 @@ struct DevicePane: View {
 
     private func bar(_ device: VirtualDevice) -> some View {
         HStack(spacing: 8) {
-            Menu {
-                let all = hub.devices[platform] ?? []
-                ForEach(Dictionary(grouping: all, by: \.system).sorted { $0.key.compare($1.key, options: .numeric) == .orderedDescending }, id: \.key) { system, devices in
-                    Section(system) {
-                        ForEach(devices) { item in
-                            Toggle(item.isRunning ? "\(item.name) · açık" : item.name, isOn: Binding { item.id == device.id } set: { _ in
-                                if item.isRunning { hub.choose(item) } else { Task { await hub.start(item) } }
-                            })
-                        }
-                    }
-                }
-                Divider()
-                Button("Cihaz ekle…") { addDevice() }
-                if device.isRunning { Button("Cihazı kapat") { Task { await hub.stop(device) } } }
-            } label: {
-                HStack(spacing: 6) {
-                    Circle().fill(device.isRunning ? Surface.done : Color.secondary.opacity(0.5)).frame(width: 7, height: 7).accessibilityHidden(true)
-                    Text(device.name).fontWeight(.medium).lineLimit(1)
-                    if width >= 380 { Text(device.system).foregroundStyle(.secondary).lineLimit(1) }
-                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, 10)
-                .frame(height: 30)
-                .background(Surface.raised, in: .rect(cornerRadius: 7))
-                .contentShape(Rectangle())
-            }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .accessibilityLabel("Cihaz: \(device.name), \(device.isRunning ? "açık" : "kapalı")")
+            deviceMenu(device)
             Spacer(minLength: 0)
             Button { run(on: device) } label: { Label("Çalıştır", systemImage: "play.fill").padding(.horizontal, 2) }
                 .buttonStyle(.borderedProminent)
@@ -94,6 +64,57 @@ struct DevicePane: View {
         .font(.callout)
         .padding(.horizontal, 10)
         .frame(height: 46)
+    }
+
+    // Menü bilerek küçük parçalara bölündü: tek ifade olarak eski Xcode sürümlerinde derleme süresini aşıyordu.
+    private func deviceMenu(_ device: VirtualDevice) -> some View {
+        Menu {
+            ForEach(deviceGroups, id: \.system) { group in
+                Section(group.system) {
+                    ForEach(group.devices) { deviceToggle($0, current: device) }
+                }
+            }
+            Divider()
+            Button("Cihaz ekle…") { addDevice() }
+            if device.isRunning { Button("Cihazı kapat") { Task { await hub.stop(device) } } }
+        } label: {
+            deviceMenuLabel(device)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Cihaz: \(device.name), \(device.isRunning ? "açık" : "kapalı")")
+    }
+
+    /// Cihazlar sistem sürümüne göre, yenisi üstte.
+    private var deviceGroups: [(system: String, devices: [VirtualDevice])] {
+        let groups: [String: [VirtualDevice]] = Dictionary(grouping: hub.devices[platform] ?? [], by: \.system)
+        let systems: [String] = groups.keys.sorted { $0.compare($1, options: .numeric) == .orderedDescending }
+        return systems.map { (system: $0, devices: groups[$0] ?? []) }
+    }
+
+    private func deviceToggle(_ item: VirtualDevice, current: VirtualDevice) -> some View {
+        let title: String = item.isRunning ? "\(item.name) · açık" : item.name
+        let isOn = Binding<Bool> {
+            item.id == current.id
+        } set: { _ in
+            if item.isRunning { hub.choose(item) } else { Task { await hub.start(item) } }
+        }
+        return Toggle(title, isOn: isOn)
+    }
+
+    private func deviceMenuLabel(_ device: VirtualDevice) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(device.isRunning ? Surface.done : Color.secondary.opacity(0.5)).frame(width: 7, height: 7).accessibilityHidden(true)
+            Text(device.name).fontWeight(.medium).lineLimit(1)
+            if width >= 380 { Text(device.system).foregroundStyle(.secondary).lineLimit(1) }
+            Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 30)
+        .background(Surface.raised, in: .rect(cornerRadius: 7))
+        .contentShape(Rectangle())
     }
 
     private func askCommand() {
