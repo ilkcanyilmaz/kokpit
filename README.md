@@ -21,16 +21,17 @@
 
 **macOS 26+** · **iOS 26+ companion (experimental)** · **Native SwiftUI** · **Turkish interface** · **MIT**
 
-Kokpit keeps terminals and Claude Code sessions together by project. Your dev server
-can stay visible while you ask Claude for a change, inspect the lines it touched
-and open localhost right beside the code. The shell and Git tools work without
-a Claude account.
+Kokpit keeps terminals and Claude Code sessions together by project. A side panel
+next to them holds the diff, your files, a browser, a phone simulator or another
+terminal. Ask Claude for a change, inspect the lines it touched and open
+localhost in the same window. The shell, files and Git tools work without a
+Claude account.
 
 ## Watch the workflow
 
 In *Patika*, a fictional trail guide, the task is to add elevation and a save
 button to a route card. Watch the prompt turn into a diff, check the tests in
-a second terminal and open the finished card.
+the side panel and open the finished card.
 
 ![Four steps in Kokpit. Enter a request, inspect the RouteCard diff, run tests beside the session and preview the result in the built-in browser.](docs/media/kokpit.gif)
 
@@ -40,14 +41,16 @@ sample project shown here.* [View stills](#inside-the-workspace)
 
 ## Inside the workspace
 
-| [![Split terminals](docs/media/split.png)](docs/media/split.png) | [![File and line changes](docs/media/changes.png)](docs/media/changes.png) | [![Branch graph and commit details](docs/media/history.png)](docs/media/history.png) |
-| --- | --- | --- |
-| **Split** · <kbd>⌘</kbd> <kbd>&#92;</kbd><br>Keep a test runner next to a conversation. | **Review** · <kbd>⌘</kbd> <kbd>D</kbd><br>Inspect a file or the changes from one Claude turn. | **History** · <kbd>⌘</kbd> <kbd>Y</kbd><br>Follow a branch and inspect a commit. |
+| [![File list and line changes in the side panel](docs/media/changes.png)](docs/media/changes.png) | [![File tree and code editor in the side panel](docs/media/files.png)](docs/media/files.png) |
+| --- | --- |
+| **Review** · <kbd>⌘</kbd> <kbd>D</kbd><br>Check file by file what changed since the last commit, on the branch or in one Claude turn. | **Files** · <kbd>⌘</kbd> <kbd>E</kbd><br>Read and edit code with changed lines marked, without leaving the window. |
+| [![Claude Code beside a terminal with test results](docs/media/split.png)](docs/media/split.png) | [![Branch graph and uncommitted files](docs/media/history.png)](docs/media/history.png) |
+| **Side by side** · <kbd>⌘</kbd> <kbd>&#92;</kbd><br>Keep a test runner next to a conversation. | **History** · <kbd>⌘</kbd> <kbd>Y</kbd><br>Follow a branch, inspect a commit or commit your changes. |
 
-- **Work in parallel.** Open a task in its own Git worktree with **⇧⌘T**. Use **⌘K** to find an open tab, a previous conversation or a saved prompt.
+- **Work in parallel.** Open a task in its own Git worktree with **⇧⌘T**. Use **⌘K** to find an open tab, a previous conversation or a saved prompt. Drop files and images straight into a terminal.
 - **Keep accounts distinct.** Choose a default Claude account per project or a different account for a tab. Colored indicators identify the account in use.
 - **Read and edit files.** Open the file panel with **⌘E**, a file by name with **⌘P** or search the project with **⇧⌘F**. Code is highlighted and Markdown is rendered. If Claude changes a file you are editing, nothing is overwritten until you choose.
-- **Preview a change.** Open the browser with **⌘B**. Select an element to send its context to Claude, or take back control of the page.
+- **Preview a change.** Open the browser with **⌘B**. Select an element to send its context to Claude. Claude can click, type and check the page itself, and you can take back control at any time.
 - **Try it on a phone.** Open an iOS simulator or Android emulator in the side panel with **+**. **Çalıştır** runs the project's own command, and Claude can tap, type and take screenshots on the device. iOS needs Xcode; Android needs Android Studio with a virtual device.
 - **Pick up where you left off.** Reopen project tabs and resume Claude conversations. Shell tabs start new processes. Optional saved output is read-only.
 

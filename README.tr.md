@@ -21,15 +21,16 @@
 
 **macOS 26+** · **iOS 26+ (deneysel)** · **SwiftUI** · **Türkçe arayüz** · **MIT**
 
-Kokpit, terminal ve Claude Code sekmelerini proje bazında düzenler. Bir sekmede
-geliştirme sunucusu çalışırken diğerinde Claude’a bir görev verebilirsin.
-Değişen satırları Git panelinde inceleyip sonucu dahili tarayıcıda görürsün.
-Terminal ve Git araçlarını Claude hesabı olmadan da kullanabilirsin.
+Kokpit, terminal ve Claude Code sekmelerini proje bazında düzenler. Yanlarındaki
+panelde Git farkı, dosyaların, tarayıcı, telefon simülatörü ya da başka bir
+terminal durur. Claude’a bir görev verip değişen satırları inceler, sonucu aynı
+pencerede görürsün. Terminal, dosya ve Git araçlarını Claude hesabı olmadan da
+kullanabilirsin.
 
 ## Patika
 
 Kurgu yürüyüş uygulaması Patika’daki rota kartına yükselti bilgisi ve kaydetme
-düğmesi ekliyoruz. Önce kod farkına bakıyor, ardından testleri ikinci terminalde
+düğmesi ekliyoruz. Önce kod farkına bakıyor, ardından testleri yan panelde
 çalıştırıp kartın son halini tarayıcıda açıyoruz.
 
 ![Kokpit’te bir istek yazılıyor, değişen satırlar inceleniyor, testler çalıştırılıyor ve rota kartı tarayıcıda açılıyor.](docs/media/kokpit.gif)
@@ -38,14 +39,16 @@ düğmesi ekliyoruz. Önce kod farkına bakıyor, ardından testleri ikinci term
 oranları ve terminal çıktıları tanıtım için hazırlandı. Git farkı ve yerel
 web sayfası bu örnek projeye ait.*
 
-| [![Yan yana terminaller](docs/media/split.png)](docs/media/split.png) | [![Git farkı](docs/media/changes.png)](docs/media/changes.png) | [![Dal ve commit geçmişi](docs/media/history.png)](docs/media/history.png) |
-| --- | --- | --- |
-| **Yan yana** · <kbd>⌘</kbd> <kbd>&#92;</kbd><br>Testleri konuşmanın yanında izle. | **Değişiklikler** · **⌘D**<br>Tek bir turda değişen satırlara bak. | **Geçmiş** · **⌘Y**<br>Bir dalı ve commit ayrıntılarını incele. |
+| [![Yan panelde dosya listesi ve değişen satırlar](docs/media/changes.png)](docs/media/changes.png) | [![Yan panelde dosya ağacı ve kod editörü](docs/media/files.png)](docs/media/files.png) |
+| --- | --- |
+| **Değişiklikler** · <kbd>⌘</kbd> <kbd>D</kbd><br>Son commit’ten beri, bütün dalda ya da tek bir Claude turunda değişenleri dosya dosya incele. | **Dosyalar** · <kbd>⌘</kbd> <kbd>E</kbd><br>Kodu pencereden çıkmadan oku ve düzenle; değişen satırlar işaretlidir. |
+| [![Claude Code’un yanında test sonuçları olan terminal](docs/media/split.png)](docs/media/split.png) | [![Dal grafiği ve commit edilmemiş dosyalar](docs/media/history.png)](docs/media/history.png) |
+| **Yan yana** · <kbd>⌘</kbd> <kbd>&#92;</kbd><br>Testleri konuşmanın yanında izle. | **Geçmiş** · <kbd>⌘</kbd> <kbd>Y</kbd><br>Bir dalı izle, commit ayrıntılarına bak ya da değişikliklerini commit et. |
 
-- **Paralel çalış.** **⇧⌘T** ile yeni görev için ayrı bir Git çalışma kopyası aç. **⌘K** ile açık sekmelerde, eski konuşmalarda ve kayıtlı istemlerde ara.
+- **Paralel çalış.** **⇧⌘T** ile yeni görev için ayrı bir Git çalışma kopyası aç. **⌘K** ile açık sekmelerde, eski konuşmalarda ve kayıtlı istemlerde ara. Dosya ve görselleri doğrudan terminale bırak.
 - **Hesapları ayır.** Projeye varsayılan bir Claude hesabı ata. Aynı projede farklı bir hesapla sekme açıp hesapları renklerinden ayırt edebilirsin.
 - **Dosyaları oku ve düzenle.** **⌘E** ile dosya panelini aç, **⌘P** ile dosyayı adından bul, **⇧⌘F** ile projede ara. Kod renklendirilir, Markdown biçimli görünür. Düzenlediğin dosyayı Claude değiştirirse sen seçene kadar hiçbir şey ezilmez.
-- **Önizlemeyi paylaş.** **⌘B** ile tarayıcıyı aç. Bir sayfa öğesini seçip Claude’a gönder. İstediğin anda tarayıcının kontrolünü geri al.
+- **Önizlemeyi paylaş.** **⌘B** ile tarayıcıyı aç. Bir sayfa öğesini seçip Claude’a gönder. Claude sayfada kendisi de tıklayıp yazabilir ve sonucu kontrol edebilir. İstediğin anda tarayıcının kontrolünü geri al.
 - **Telefonda dene.** Yan panelde **+** ile iOS simülatörünü ya da Android emülatörünü aç. **Çalıştır** projenin kendi komutunu çalıştırır; Claude cihazda dokunabilir, yazabilir ve ekran görüntüsü alabilir. iOS için Xcode, Android için sanal cihazı olan Android Studio gerekir.
 - **Kaldığın yere dön.** Proje sekmelerini yeniden açıp Claude konuşmalarını sürdürebilirsin. Kabuk sekmeleri yeni bir süreç başlatır. İsteğe bağlı kayıt, eski çıktıyı salt okunur olarak gösterir.
 
