@@ -8,6 +8,7 @@ struct ContentView: View {
     let turns: TurnLog
     let sleep: SleepLock
     let devices: DeviceHub
+    let files: FilesHub
     @State private var columns = NavigationSplitViewVisibility.automatic
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
@@ -20,7 +21,7 @@ struct ContentView: View {
             ZStack {
                 // Proje görünümü Genel bakış açıkken de ağaçta kalır; yoksa terminallerin süreçleri sonlanırdı.
                 if let project = store.selectedProject {
-                    ProjectView(context: SideContext(store: store, browsers: browsers, turns: turns, devices: devices), usage: usage, sleep: sleep, project: project,
+                    ProjectView(context: SideContext(store: store, browsers: browsers, turns: turns, devices: devices, files: files), usage: usage, sleep: sleep, project: project,
                                 isSidebarHidden: columns == .detailOnly)
                         .opacity(store.showsOverview ? 0 : 1)
                         .allowsHitTesting(!store.showsOverview)
@@ -47,6 +48,7 @@ struct ContentView: View {
         .windowToolbarFullScreenVisibility(.onHover)
         .overlay {
             if store.isPaletteOpen { PaletteView(store: store) }
+            if store.quickOpenQuery != nil, let project = store.selectedProject { QuickOpenView(store: store, files: files, project: project).id(project.id) }
         }
         // Limitte duran sekmeler sıfırlanınca kendiliğinden sürer; hangi proje açık olursa olsun pencere boyunca çalışır.
         .task {
@@ -504,7 +506,14 @@ private struct ProjectView: View {
                         promptSuggestions: store.preferences.promptSuggestions,
                         onLocalLink: { openLocal($0, in: live.project) },
                         initialPrompt: store.initialPrompts[live.session.id],
-                        onFileLink: { $0.open(with: store.preferences.editor) },
+                        onFileLink: { link in
+                            if store.preferences.opensFilesInPanel {
+                                context.files.open(link.path, line: link.line, in: live.project, store: store)
+                            } else {
+                                link.open(with: store.preferences.editor)
+                            }
+                        },
+                        onExternalFileLink: { $0.open(with: store.preferences.editor) },
                         // Palet ya da Genel bakış açıkken terminal klavye odağını almaz; kapanınca geri alır.
                         isActive: isShown && isSide == focusesSide && !store.isPaletteOpen && !store.showsOverview,
                         isVisible: isShown || isDetached,

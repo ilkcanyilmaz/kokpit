@@ -14,7 +14,7 @@ enum HelpContent {
                 .init(title: "Pencerenin bölümleri", items: [
                     "**Kenar çubuğu:** Genel bakış, projeler ve sekmeleri, altta hesapların kullanım kartı.",
                     "**Sekme çubuğu:** seçili projenin sekmeleri. Üstündeki satırda projenin adı, hesap seçici ve arama durur.",
-                    "**Yan panel:** terminalin sağında açık gelir. Değişiklikler (⌘D), Tarayıcı (⌘B), iOS simülatörü (⇧⌘I), Android emülatörü (⇧⌘A), Tasarım (⇧⌘E) ve terminaller burada sekme olarak durur.",
+                    "**Yan panel:** terminalin sağında açık gelir. Değişiklikler (⌘D), Dosyalar (⌘E), Tarayıcı (⌘B), iOS simülatörü (⇧⌘I), Android emülatörü (⇧⌘A), Tasarım (⇧⌘E) ve terminaller burada sekme olarak durur.",
                     "**Git alanı** (⌘Y) pencerenin altında açılır: dallar, commit'ler ve commit etme.",
                     "**Alt çubuk:** solda Git, dal, commit edilmemiş dosya sayısı, Çek ve Gönder; sağda model, efor ve hesap.",
                 ]),
@@ -30,7 +30,7 @@ enum HelpContent {
                 .init(title: "Sekme açmak ve kapatmak", items: [
                     "Sekme çubuğunda + ile Claude oturumu aç. Yanındaki ok terminal, yeni görev ve başka hesap seçeneklerini gösterir.",
                     "Sekmeye sağ tıklayınca: **Yan panele al**, **Başka hesapla devam et**, **Sekmeyi kapat**.",
-                    "⌘W odağın bulunduğu sekmeyi kapatır: ana alandaki ya da yan paneldeki terminali, tarayıcıdaysan tarayıcı sekmesini. Çalışan ya da seni bekleyen sekme kapanmadan önce sorulur.",
+                    "⌘W odağın bulunduğu sekmeyi kapatır: ana alandaki ya da yan paneldeki terminali, tarayıcıdaysan tarayıcı sekmesini, Dosyalar'daysan açık dosyayı. Çalışan ya da seni bekleyen sekme kapanmadan önce sorulur.",
                     "Kenar çubuğunda projenin yanındaki oka tıklayınca altındaki sekmeler gizlenir. Gizliyken projenin yanındaki simge, sekmelerinden en çok ilgi isteyenin durumunu gösterir.",
                     "Bir simgenin adını ve ne işe yaradığını görmek için imleci üzerinde beklet.",
                     "Projeyi listeden kaldırmak açık sekmelerini kapatır; klasördeki dosyalara dokunulmaz.",
@@ -41,7 +41,7 @@ enum HelpContent {
                     "**Bitti:** tur tamamlandı, henüz bakmadın.",
                 ]),
                 .init(title: "Yan panel", items: [
-                    "**+** yeni sekme ekler: Değişiklikler, Tarayıcı, iOS simülatörü, Android emülatörü, Tasarım ya da Terminal. Aradaki çizgiyi sürükleyince genişliği değişir.",
+                    "**+** yeni sekme ekler: Değişiklikler, Dosyalar, Tarayıcı, iOS simülatörü, Android emülatörü, Tasarım ya da Terminal. Aradaki çizgiyi sürükleyince genişliği değişir.",
                     "**Genişlet** (⇧⌘↩) paneli oturumun yerine yayar; altta Claude'a yazabileceğin bir satır kalır. **Oturumu göster** eski düzene döner.",
                     "**Küçült** (⌥⌘B) paneli sağda ince bir simge şeridine indirir; simgeye tıklayınca sekme açılır.",
                     "**Yeni pencereye taşı** (⌥⌘O) sekmeyi ayrı bir pencereye alır. Pencereyi kapatınca sekme panele döner.",
@@ -464,7 +464,7 @@ enum HelpContent {
                 ]),
                 .init(title: "Bağlantılar ve dosya yolları", items: [
                     "⌘ basılıyken bir web adresine tıklarsan açılır; localhost adresleri Kokpit'in tarayıcı panelinde açılır.",
-                    "⌘ basılıyken bir dosya yoluna tıklarsan dosya seçtiğin editörde, `dosya.swift:42` gibi satır numarası varsa o satırda açılır.",
+                    "⌘ basılıyken bir dosya yoluna tıklarsan dosya Dosyalar panelinde, `dosya.swift:42` gibi satır numarası varsa o satırda açılır. ⌥⌘ ile tıklarsan dış editöründe açılır.",
                     "Editörü Ayarlar › Genel › **Dosya bağlantılarını aç** ile seç: sistem varsayılanı, Xcode, VS Code, Cursor ya da Zed.",
                 ]),
                 .init(title: "Çıktının saklanması", items: [
@@ -505,7 +505,7 @@ enum HelpContent {
                     "**Görünüm:** koyu, açık ya da sistemle aynı.",
                     "**Menü çubuğunda simge göster.**",
                     "**Yazı boyutu:** terminalin yazı boyutu.",
-                    "**Dosya bağlantılarını aç:** ⌘-tıklanan dosyaların açılacağı editör.",
+                    "**Dosya yollarını aç:** ⌘-tıklanan dosyalar Dosyalar panelinde mi dış editörde mi açılsın. **Dış editör** kullanılacak uygulamayı seçer.",
                     "**Terminal sekmelerinin çıktısını sakla.**",
                     "**Terminali ekran kartıyla çiz:** Claude çalışırken sürekli yenilenen terminali ekran kartıyla (Metal) çizer, işlemci kullanımını azaltır. Başlangıçta kapalıdır.",
                     "**Kısayollar:** ⇧⌘P ile Kokpit'i yeniden başlatma. Başlangıçta kapalıdır.",
@@ -530,6 +530,32 @@ enum HelpContent {
                 ]),
             ]),
         HelpTopic(
+            id: "dosyalar", title: "Dosyalar", symbol: "doc.text",
+            intro: "Projenin dosyalarını yan panelde oku ve düzenle: kod renklendirilir, Markdown biçimli görünür.",
+            sections: [
+                .init(title: "Dosya açmak", items: [
+                    "**⌘E** Dosyalar panelini açar. Ağaç, seçili oturumun klasörünü gösterir; oturum ayrı bir worktree'deyse oradaki dosyaları.",
+                    "**⌘P** dosyayı adından açar. `store:42` yazınca 42. satırına gider. **⇧⌘F** bütün projede metin arar.",
+                    "Terminalde bir dosya yoluna ⌘ ile tıklayınca dosya burada, satırında açılır. ⌥⌘ ile tıklamak dış editörde açar; varsayılanı Ayarlar › Genel'den değiştirirsin.",
+                    "Tek tık dosyayı geçici sekmede (italik) açar ve bir sonraki tek tık onun yerini alır. Çift tıklayınca ya da düzenleyince sekme kalıcı olur.",
+                ]),
+                .init(title: "Düzenlemek ve kaydetmek", items: [
+                    "Değişiklikler sen **⌘S** deyince yazılır. Kaydedilmemiş sekmede turuncu bir nokta durur.",
+                    "Kaydetmediğin metin Mac'inde yedeklenir: Kokpit kapanırken sorulmaz, yeniden açınca kaldığın yerden sürer.",
+                    "Claude açık dosyayı değiştirirse panel kendiliğinden yenilenir. Senin kaydedilmemiş değişikliğin varsa hiçbir şey ezilmez; farkı görüp hangisinin kalacağını seçersin.",
+                    "Proje dışındaki dosyalar salt okunur açılır; **Düzenlemeyi aç** ile düzenlenir.",
+                ]),
+                .init(title: "Okumak", items: [
+                    "Markdown dosyaları önizlemede açılır; üstten **Kaynak** ya da panel genişse **Yan yana** seçilir. İnternetteki görseller sen **Yükle** deyince indirilir.",
+                    "**Anahat** düğmesi Markdown başlıklarını, kodda türleri ve işlevleri listeler.",
+                    "Satır numaralarının yanındaki renkli çizgi son commit'ten beri değişen satırları gösterir. Tıklayınca eski hâlini görür, istersen geri döndürürsün.",
+                ]),
+                .init(title: "Claude ile", items: [
+                    "Satır seçince çıkan **Claude'a gönder** dosya yolunu, satır numaralarını ve kodu istem satırına yazar; göndermeyi sen yaparsın.",
+                    "Claude da bir dosyayı sana burada gösterebilir: \"şu işlevin olduğu yeri göster\" demen yeter.",
+                ]),
+            ]),
+        HelpTopic(
             id: "kisayollar", title: "Klavye kısayolları", symbol: "keyboard",
             intro: "Bütün kısayollar menülerde de yazar.",
             shortcuts: [
@@ -540,6 +566,13 @@ enum HelpContent {
                 .init(keys: "⌘O", action: "Proje ekle"),
                 .init(keys: "⌘B", action: "Tarayıcı sekmesini aç ya da paneli küçült"),
                 .init(keys: "⌘D", action: "Değişiklikler sekmesini aç ya da paneli küçült"),
+                .init(keys: "⌘E", action: "Dosyalar sekmesini aç ya da paneli küçült"),
+                .init(keys: "⌘P", action: "Dosyayı adından aç (ad:42 satırına gider)"),
+                .init(keys: "⇧⌘F", action: "Projede ara"),
+                .init(keys: "⌘S", action: "Açık dosyayı kaydet"),
+                .init(keys: "⌘L", action: "Açık dosyada satıra git"),
+                .init(keys: "⌥⌘F", action: "Açık dosyada bul ve değiştir"),
+                .init(keys: "⌘/", action: "Satırları yorum yap ya da yorumdan çıkar"),
                 .init(keys: "⇧⌘I", action: "iOS simülatörünü aç ya da paneli küçült"),
                 .init(keys: "⇧⌘A", action: "Android emülatörünü aç ya da paneli küçült"),
                 .init(keys: "⌘Y", action: "Git alanını aç ya da kapat"),
@@ -549,7 +582,7 @@ enum HelpContent {
                 .init(keys: "⇧⌘↩", action: "Yan paneli genişlet ya da oturumu göster"),
                 .init(keys: "⌥⌘O", action: "Yan sekmeyi yeni pencereye taşı"),
                 .init(keys: "⌘1 … ⌘9", action: "Yeni sekmelerin hesabını değiştir"),
-                .init(keys: "⌘F", action: "Terminalde bul"),
+                .init(keys: "⌘F", action: "Odaktaki terminalde ya da dosyada bul"),
                 .init(keys: "⌘G", action: "Sonrakini bul"),
                 .init(keys: "⇧⌘G", action: "Öncekini bul"),
                 .init(keys: "⌘+", action: "Yazıyı büyüt"),
@@ -558,6 +591,7 @@ enum HelpContent {
                 .init(keys: "⇧⌘P", action: "Kokpit'i yeniden başlat (Ayarlar › Genel'den açılır)"),
                 .init(keys: "⌘?", action: "Bu yardım penceresi"),
                 .init(keys: "⌘-tık", action: "Terminalde bağlantıyı ya da dosya yolunu aç"),
+                .init(keys: "⌥⌘-tık", action: "Terminalde dosya yolunu dış editörde aç"),
             ]),
         HelpTopic(
             id: "gizlilik", title: "Veriler ve gizlilik", symbol: "lock.shield",

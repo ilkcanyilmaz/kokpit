@@ -108,6 +108,9 @@ struct Project: Identifiable, Codable, Hashable, Sendable {
     var runCommands: [String: String]?
     /// Altta Git geçmişi paneli açık mı.
     var showsHistory: Bool?
+    /// Dosyalar panelinde açık dosyaların tam yolları, sırasıyla.
+    var openFiles: [String]?
+    var activeFile: String?
     /// Kenar çubuğunda sekmeleri gizli mi. `nil`: açık.
     var isCollapsed: Bool?
 }
@@ -221,13 +224,14 @@ enum DevicePlatform: String, Codable, CaseIterable, Sendable {
 
 /// Yan panelin bir sekmesi. Tarayıcı tek sekme olarak saklanır; açık sayfalarının her biri şeritte ayrı görünür.
 enum SideTab: Hashable, Sendable {
-    case changes, browser, device(DevicePlatform), design
+    case changes, files, browser, device(DevicePlatform), design
     /// Yana alınmış terminal ya da Claude oturumu.
     case session(Session.ID)
 
     var rawValue: String {
         switch self {
         case .changes: "changes"
+        case .files: "files"
         case .browser: "browser"
         case .device(let platform): platform.rawValue
         case .design: "design"
@@ -238,6 +242,7 @@ enum SideTab: Hashable, Sendable {
     init?(rawValue: String) {
         switch rawValue {
         case "changes": self = .changes
+        case "files": self = .files
         case "browser": self = .browser
         case "design": self = .design
         default:
@@ -252,11 +257,12 @@ enum SideTab: Hashable, Sendable {
     }
 
     /// Seçim ekranında ve + menüsünde önerilenler, sırasıyla. Terminal burada yer almaz: her seçişte yenisi açılır.
-    static let choices: [SideTab] = [.changes, .browser, .device(.ios), .device(.android), .design]
+    static let choices: [SideTab] = [.changes, .files, .browser, .device(.ios), .device(.android), .design]
 
     var title: String {
         switch self {
         case .changes: "Değişiklikler"
+        case .files: "Dosyalar"
         case .browser: "Tarayıcı"
         case .device(let platform): platform.label
         case .design: "Tasarım"
@@ -364,7 +370,12 @@ struct Preferences: Codable, Equatable, Sendable {
     /// Limit hatasıyla duran Claude sekmeleri, limit sıfırlanınca kendiliğinden devam etsin mi. İstem gerçekten gönderilir.
     var resumeAfterLimit = false
     var showsMenuBarIcon = true
+    /// Dış editör.
     var editor = Editor.system
+    /// Terminaldeki dosya yolları Dosyalar panelinde mi açılsın. Kapalıyken dış editörde açılır.
+    var opensFilesInPanel = true
+    /// Dosyalar panelinde uzun satırlar alt satıra insin mi.
+    var wrapsFileLines = false
     /// Telefondaki Kokpit uygulaması bu Mac'e bağlanabilsin mi. Varsayılan kapalı: açıkken eşleşen telefon bu Mac'te komut çalıştırabilir.
     var remoteAccess = false
     /// Tailscale ağındaki telefonlar QR kod olmadan eşleştirme isteyebilsin mi; her istek Mac'te onaylanır. Varsayılan
@@ -415,6 +426,8 @@ extension Preferences {
             resumeAfterLimit: try container.decodeIfPresent(Bool.self, forKey: .resumeAfterLimit) ?? defaults.resumeAfterLimit,
             showsMenuBarIcon: try container.decodeIfPresent(Bool.self, forKey: .showsMenuBarIcon) ?? defaults.showsMenuBarIcon,
             editor: try container.decodeIfPresent(Editor.self, forKey: .editor) ?? defaults.editor,
+            opensFilesInPanel: try container.decodeIfPresent(Bool.self, forKey: .opensFilesInPanel) ?? defaults.opensFilesInPanel,
+            wrapsFileLines: try container.decodeIfPresent(Bool.self, forKey: .wrapsFileLines) ?? defaults.wrapsFileLines,
             remoteAccess: try container.decodeIfPresent(Bool.self, forKey: .remoteAccess) ?? defaults.remoteAccess,
             pairingRequests: try container.decodeIfPresent(Bool.self, forKey: .pairingRequests) ?? defaults.pairingRequests,
             claudeView: try container.decodeIfPresent(SessionViewMode.self, forKey: .claudeView) ?? defaults.claudeView,

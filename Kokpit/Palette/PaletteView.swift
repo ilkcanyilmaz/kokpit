@@ -198,6 +198,7 @@ struct PaletteView: View {
         case .settings: "settings"
         case .insertPrompt: "prompts"
         case .toggleSideTab(let tab): tab.glyph
+        case .quickOpen: "files"
         case .newWorktree: "branch"
         case .toggleSideSession: "split"
         case .relaunch: "refresh"
@@ -261,6 +262,7 @@ struct PaletteView: View {
             items.append(PaletteItem(id: "c-claude", group: .commands, title: "Yeni Claude sekmesi", subtitle: project.name, hint: "⌘T", action: .newSession(.claude)))
             items.append(PaletteItem(id: "c-shell", group: .commands, title: "Yeni terminal sekmesi", subtitle: project.name, hint: "⌥⌘T", action: .newSession(.shell)))
             items.append(PaletteItem(id: "c-worktree", group: .commands, title: "Yeni görev", subtitle: "ayrı worktree ve dal açar, istemi Claude'a gönderir", hint: "⇧⌘T", action: .newWorktree))
+            items.append(PaletteItem(id: "c-open-file", group: .commands, title: "Dosya aç…", subtitle: "\(project.name) içinde adıyla ara", hint: "⌘P", action: .quickOpen))
             let visible = store.visibleSideTab(of: project)
             for tab in SideTab.choices {
                 items.append(PaletteItem(id: "c-\(tab.rawValue)", group: .commands, title: visible == tab ? "\(tab.title): yan paneli küçült" : "\(tab.title): yan panelde aç",
@@ -340,6 +342,9 @@ struct PaletteView: View {
         case .settings: openSettings()
         case .insertPrompt(let text): store.requestInput(text)
         case .toggleSideTab(let tab): store.toggleSideTab(tab)
+        case .quickOpen:
+            // Palet kapanınca odağı terminal alır; pencere ondan sonra açılır ki arama alanı odağı alsın.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [store] in store.quickOpenQuery = "" }
         case .newWorktree: store.isNamingWorktree = true
         case .toggleSideSession: store.toggleSideSession()
         // Palet kapandıktan sonra çalışır; çıkış uyarısı paletin üstünde açılmasın.

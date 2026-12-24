@@ -827,7 +827,7 @@ struct MCPProtocolTests {
 
         let list = try #require(await respond(["jsonrpc": "2.0", "id": 2, "method": "tools/list"]))
         let tools = try #require((list["result"] as? [String: Any])?["tools"] as? [[String: Any]])
-        #expect(tools.compactMap { $0["name"] as? String } == ["device_open", "device_screenshot", "device_tap", "device_swipe", "device_type", "device_press",
+        #expect(tools.compactMap { $0["name"] as? String } == ["device_open", "device_screenshot", "device_tap", "device_swipe", "device_type", "device_press", "show_file",
                                                               "navigate", "read_page", "screenshot", "viewport", "click", "type_text", "console_messages",
                                                               "snapshot", "press_key", "scroll", "select_option", "upload_file", "wait_for", "inspect", "evaluate_js"])
     }

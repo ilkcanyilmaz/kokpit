@@ -9,7 +9,7 @@ struct KokpitApp: App {
     private var store: WorkspaceStore { services.store }
 
     private var sideContext: SideContext {
-        SideContext(store: store, browsers: services.browsers, turns: services.turns, devices: services.devices)
+        SideContext(store: store, browsers: services.browsers, turns: services.turns, devices: services.devices, files: services.files)
     }
 
     private var colorScheme: ColorScheme? {
@@ -22,6 +22,15 @@ struct KokpitApp: App {
 
     /// Etkin terminalin kendi arama çubuğunu açar; eylem ilk yanıtlayıcıya gider.
     private func find(_ action: NSFindPanelAction) {
+        // Odak Dosyalar panelindeyse (arama alanı dahil) açık dosyada aranır.
+        if let document = services.files.focused?.active, document.phase == .text {
+            switch action {
+            case .next: document.findNext()
+            case .previous: document.findNext(-1)
+            default: document.openFind()
+            }
+            return
+        }
         let item = NSMenuItem()
         item.tag = Int(action.rawValue)
         NSApp.sendAction(#selector(NSTextView.performFindPanelAction(_:)), to: nil, from: item)
@@ -29,7 +38,7 @@ struct KokpitApp: App {
 
     var body: some Scene {
         Window("Kokpit", id: "main") {
-            ContentView(store: store, browsers: services.browsers, usage: services.usage, turns: services.turns, sleep: services.sleep, devices: services.devices)
+            ContentView(store: store, browsers: services.browsers, usage: services.usage, turns: services.turns, sleep: services.sleep, devices: services.devices, files: services.files)
                 .environment(\.locale, Locale(identifier: "tr"))
                 .frame(minWidth: 760, minHeight: 440)
                 .modifier(HelpLauncher())
@@ -54,12 +63,34 @@ struct KokpitApp: App {
             }
             CommandGroup(after: .pasteboard) {
                 Divider()
-                Button("Terminalde Bul…") { find(.showFindPanel) }
+                Button("Bul…") { find(.showFindPanel) }
                     .keyboardShortcut("f")
                 Button("Sonrakini Bul") { find(.next) }
                     .keyboardShortcut("g")
                 Button("Öncekini Bul") { find(.previous) }
                     .keyboardShortcut("g", modifiers: [.command, .shift])
+                Button("Bul ve Değiştir…") { services.files.current?.active?.openFind(replacing: true) }
+                    .keyboardShortcut("f", modifiers: [.command, .option])
+                    .disabled(services.files.isEmpty)
+                Button("Projede Ara…") {
+                    guard let project = store.selectedProject else { return }
+                    let model = services.files.current ?? services.files.model(for: project, store: store)
+                    if model.projectID == project.id, services.files.current == nil { store.openSideTab(.files, for: project.id) }
+                    model.beginSearch()
+                }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+                .disabled(store.selectedProject == nil)
+                Button("Satıra Git…") { store.quickOpenQuery = ":" }
+                    .keyboardShortcut("l")
+                    .disabled(services.files.isEmpty)
+                Button("Yorum Satırı Yap ya da Kaldır") { services.files.focused?.active?.editor?.toggleComment() }
+                    .keyboardShortcut("/")
+                    .disabled(services.files.isEmpty)
+            }
+            CommandGroup(replacing: .saveItem) {
+                Button("Kaydet") { services.files.current?.active?.save() }
+                    .keyboardShortcut("s")
+                    .disabled(services.files.isEmpty)
             }
             CommandGroup(after: .toolbar) {
                 Group {
@@ -67,6 +98,8 @@ struct KokpitApp: App {
                         .keyboardShortcut("b")
                     Button("Değişiklikler") { store.toggleSideTab(.changes) }
                         .keyboardShortcut("d")
+                    Button("Dosyalar") { store.toggleSideTab(.files) }
+                        .keyboardShortcut("e")
                     Button("iOS Simülatörü") { store.toggleSideTab(.device(.ios)) }
                         .keyboardShortcut("i", modifiers: [.command, .shift])
                     Button("Android Emülatörü") { store.toggleSideTab(.device(.android)) }
@@ -122,6 +155,9 @@ struct KokpitApp: App {
                 Button("Yeni Görev (Ayrı Worktree)…") { store.isNamingWorktree = true }
                     .keyboardShortcut("t", modifiers: [.command, .shift])
                     .disabled(store.selectedProject == nil)
+                Button("Dosya Aç…") { store.quickOpenQuery = store.quickOpenQuery == nil ? "" : nil }
+                    .keyboardShortcut("p")
+                    .disabled(store.selectedProject == nil || store.showsOverview)
                 Button("Komut Paleti") { store.isPaletteOpen.toggle() }
                     .keyboardShortcut("k")
                 Divider()

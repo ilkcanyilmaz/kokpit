@@ -26,19 +26,29 @@ enum Markdown {
         return trimmed.hasPrefix(fence) && trimmed.allSatisfy { $0 == fence.first }
     }
 
-    static func parse(_ text: String) -> [MarkdownBlock] {
+    /// Başladığı satırla birlikte blok; satırlar 0'dan başlar.
+    struct Located: Equatable, Sendable {
+        var line: Int
+        var block: MarkdownBlock
+    }
+
+    static func parse(_ text: String) -> [MarkdownBlock] { locate(text).map(\.block) }
+
+    static func locate(_ text: String) -> [Located] {
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        var blocks: [MarkdownBlock] = []
+        var blocks: [Located] = []
         var paragraph: [String] = []
+        var paragraphStart = 0
         func flush() {
             guard !paragraph.isEmpty else { return }
             let joined = paragraph.joined(separator: "\n")
             paragraph = []
             // Çizgi karakterleriyle çizilmiş tablo ve şemalar eş aralıklı yazıyla hizalı kalır.
-            blocks.append(joined.contains(where: { "│┌└├┤┬┴┼─═║╔╚".contains($0) }) ? .code(language: nil, text: joined) : .paragraph(joined))
+            blocks.append(Located(line: paragraphStart, block: joined.contains(where: { "│┌└├┤┬┴┼─═║╔╚".contains($0) }) ? .code(language: nil, text: joined) : .paragraph(joined)))
         }
         var index = 0
         while index < lines.count {
+            let start = index
             let line = lines[index], trimmed = line.trimmingCharacters(in: .whitespaces)
             // Çit, açıldığı uzunlukta ya da daha uzun kapanır. Açıklamasında ters tırnak olan satır (```ls```) çit değildir.
             let mark = trimmed.first, fence = String(trimmed.prefix { $0 == mark })
@@ -52,17 +62,17 @@ enum Markdown {
                     index += 1
                 }
                 index += 1
-                blocks.append(.code(language: language.isEmpty ? nil : language, text: body.joined(separator: "\n")))
+                blocks.append(Located(line: start, block: .code(language: language.isEmpty ? nil : language, text: body.joined(separator: "\n"))))
                 continue
             }
             if trimmed.isEmpty {
                 flush()
             } else if let heading = heading(trimmed) {
                 flush()
-                blocks.append(heading)
+                blocks.append(Located(line: start, block: heading))
             } else if isRule(trimmed) {
                 flush()
-                blocks.append(.rule)
+                blocks.append(Located(line: start, block: .rule))
             } else if trimmed.contains("|"), index + 1 < lines.count, isTableSeparator(lines[index + 1]) {
                 flush()
                 let header = cells(trimmed)
@@ -74,7 +84,7 @@ enum Markdown {
                     rows.append(Array(row.prefix(header.count)))
                     index += 1
                 }
-                blocks.append(.table(header: header, rows: rows))
+                blocks.append(Located(line: start, block: .table(header: header, rows: rows)))
                 continue
             } else if trimmed.hasPrefix(">") {
                 flush()
@@ -83,7 +93,7 @@ enum Markdown {
                     body.append(lines[index].trimmingCharacters(in: .whitespaces).dropFirst().trimmingCharacters(in: .whitespaces))
                     index += 1
                 }
-                blocks.append(.quote(body.joined(separator: "\n")))
+                blocks.append(Located(line: start, block: .quote(body.joined(separator: "\n"))))
                 continue
             } else if listItem(line) != nil {
                 flush()
@@ -101,9 +111,10 @@ enum Markdown {
                     }
                     index += 1
                 }
-                blocks.append(.list(items))
+                blocks.append(Located(line: start, block: .list(items)))
                 continue
             } else {
+                if paragraph.isEmpty { paragraphStart = index }
                 paragraph.append(trimmed)
             }
             index += 1

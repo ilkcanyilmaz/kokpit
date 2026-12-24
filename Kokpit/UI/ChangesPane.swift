@@ -9,6 +9,8 @@ struct ChangesPane: View {
     var isExpanded = false
     /// Proje kökü depo olmadığında seçilen alt depo; verilirse oturumun klasörü yerine buna bakılır.
     var repository: String? = nil
+    /// Dosyayı (tam yol, satır) Dosyalar panelinde açar.
+    var openFile: ((String, Int?) -> Void)? = nil
 
     private enum Confirmation: Identifiable {
         case merge, removeWorktree, undoTurn
@@ -423,6 +425,9 @@ struct ChangesPane: View {
             .fixedSize()
         }
         .help(file.oldPath.map { "\($0) → \(file.path)" } ?? file.path)
+        .contextMenu {
+            if let openFile { Button("Dosyayı aç") { openFile(directory + "/" + file.path, nil) }.disabled(file.change == .deleted) }
+        }
     }
 
     @ViewBuilder
@@ -437,6 +442,16 @@ struct ChangesPane: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .help(file.path)
+                    if let openFile, file.change != .deleted {
+                        Button {
+                            let first = model.page?.path == file.path ? model.page?.sections.first?.rows.first { $0.kind != .context }.flatMap(\.new) : nil
+                            openFile(directory + "/" + file.path, first)
+                        } label: { Glyph("files", 15).frame(width: 26, height: 24).contentShape(.rect) }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.secondary)
+                            .help("Dosyayı Dosyalar panelinde ilk değişen satırında aç")
+                            .accessibilityLabel("Dosyayı aç")
+                    }
                     if isWide { layoutPicker }
                     HStack(spacing: 4) {
                         pageButton("chevron.left", "Önceki dosya") { model.selectedPath = files[(index + files.count - 1) % files.count].path }

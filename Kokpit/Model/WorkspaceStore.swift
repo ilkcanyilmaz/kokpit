@@ -36,6 +36,10 @@ final class WorkspaceStore {
     /// Claude sekmesine verilecek tarayıcı MCP ayar dosyasını üretir. Testlerde `nil`.
     var mcpConfigPath: ((Session.ID) -> String?)?
     var isPaletteOpen = false { didSet { if !isPaletteOpen { focusToken += 1 } } }
+    /// Hızlı açma (⌘P) penceresinin başlangıç sorgusu; kapalıyken `nil`.
+    var quickOpenQuery: String?
+    /// Klavye odağını etkin terminale geri verir.
+    func returnFocus() { focusToken += 1 }
     /// Artınca etkin terminal klavye odağını geri alır.
     private(set) var focusToken = 0
     /// Etkin sekmeye yazılmayı bekleyen metin (kayıtlı istem). Terminal yazınca temizler.
@@ -376,6 +380,15 @@ final class WorkspaceStore {
     }
 
     /// Sekmenin çalıştığı klasör: worktree'si varsa o, yoksa proje klasörü.
+    func setOpenFiles(_ paths: [String], active: String?, for projectID: Project.ID) {
+        guard let index = state.projects.firstIndex(where: { $0.id == projectID }) else { return }
+        let open = paths.isEmpty ? nil : paths
+        guard state.projects[index].openFiles != open || state.projects[index].activeFile != active else { return }
+        state.projects[index].openFiles = open
+        state.projects[index].activeFile = active
+        save()
+    }
+
     func directory(of session: Session, in project: Project) -> String {
         session.worktreePath ?? project.path
     }

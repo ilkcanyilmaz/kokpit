@@ -7,6 +7,7 @@ final class AppServices {
     let store: WorkspaceStore
     let browsers = BrowserHub()
     let devices = DeviceHub()
+    let files = FilesHub()
     let usage = UsageMonitor()
     let turns = TurnLog()
     let sleep = SleepLock()
@@ -63,6 +64,7 @@ final class AppServices {
         // Claude'un dahili tarayıcıyı kullanabilmesi için yerel MCP sunucusu. Kurulamazsa tarayıcı yalnızca elle kullanılır.
         let browsers = browsers
         let devices = devices
+        let files = files
         do {
             let server = try MCPServer(directory: directory) { sessionID, accountID, name, arguments in
                 guard let project = store.browserProject(for: sessionID, authorizedAccount: accountID) else {
@@ -70,6 +72,10 @@ final class AppServices {
                 }
                 if DeviceHub.toolNames.contains(name) {
                     return await devices.runTool(name, arguments: arguments) { store.openSideTab(.device($0), for: project.id) }
+                }
+                if name == "show_file" {
+                    let session = project.sessions.first { $0.id == sessionID }
+                    return files.showFile(arguments, directory: session.map { store.directory(of: $0, in: project) } ?? project.path, in: project, store: store)
                 }
                 let tabs = browsers.tabs(for: project, store: store)
                 // Yalnızca sayfa açılırken gösterilir; kullanıcının kapattığı panel her araç çağrısında geri gelmesin.
@@ -94,16 +100,26 @@ final class AppServices {
         // kapanırsa uygulama ve bütün oturumlar da kapanır.
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock) == .command,
-                  event.charactersIgnoringModifiers?.lowercased() == "w",
-                  let window = event.window, window.identifier?.rawValue.hasPrefix("main") == true, window.attachedSheet == nil else { return event }
+                  event.charactersIgnoringModifiers?.lowercased() == "w", let window = event.window else { return event }
+            // Odak Dosyalar panelindeyse açık dosya kapanır; ayrı pencerede de.
+            if window.attachedSheet == nil, store.quickOpenQuery == nil, !store.isPaletteOpen, let model = files.focused, let document = model.active {
+                model.requestClose(document)
+                return nil
+            }
+            guard window.identifier?.rawValue.hasPrefix("main") == true, window.attachedSheet == nil else { return event }
             if store.isPaletteOpen {
                 store.isPaletteOpen = false
+                return nil
+            }
+            if store.quickOpenQuery != nil {
+                store.quickOpenQuery = nil
+                store.returnFocus()
                 return nil
             }
             guard !store.showsOverview, let project = store.selectedProject else { return nil }
             let focus = window.firstResponder as? NSView
             if store.visibleSideTab(of: project) == .browser, let page = browsers.existing(for: project.id)?.panelPage, focus?.isDescendant(of: page.webView) == true {
-                SideContext(store: store, browsers: browsers, turns: turns, devices: devices).close(.page(page), in: project)
+                SideContext(store: store, browsers: browsers, turns: turns, devices: devices, files: files).close(.page(page), in: project)
                 return nil
             }
             // Yan panelde de bir oturum açıksa odak hangi terminaldeyse o kapanır.
@@ -119,7 +135,7 @@ final class AppServices {
 
         for entry in store.claudeSessions { Self.refreshSummary(of: entry.session.id, in: store, after: .zero) }
 
-        // Geliştirme yardımı: `-overview`, `-palette`, `-browser`, `-changes` ilgili görünümü açık başlatır.
+        // Geliştirme yardımı: `-overview`, `-palette`, `-browser`, `-changes`, `-files` ilgili görünümü açık başlatır.
         if ProcessInfo.processInfo.arguments.contains("-overview") { store.showsOverview = true }
         if ProcessInfo.processInfo.arguments.contains("-palette") { store.isPaletteOpen = true }
         // `-command "/effort low"` etkin sekmeye, açılıştan kısa süre sonra bir komut gönderir.
@@ -135,6 +151,13 @@ final class AppServices {
         if let project = store.selectedProject {
             if ProcessInfo.processInfo.arguments.contains("-browser") { store.openSideTab(.browser, for: project.id) }
             if ProcessInfo.processInfo.arguments.contains("-changes") { store.openSideTab(.changes, for: project.id) }
+            // `-files "yol:satır"` Dosyalar panelini, yol verildiyse o dosyayla açar.
+            if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-files") {
+                store.openSideTab(.files, for: project.id)
+                if ProcessInfo.processInfo.arguments.indices.contains(index + 1), let link = FileLink.resolve(ProcessInfo.processInfo.arguments[index + 1], directory: project.path) {
+                    files.open(link.path, line: link.line, in: project, store: store)
+                }
+            }
         }
 
         remote.apply()
@@ -169,6 +192,7 @@ final class AppServices {
             remote.stop()
             self?.mcp?.stop()
             devices.shutdown()
+            files.flushDrafts()
             saveScrollback()
         }
         // `kill` ile kapatılınca da çıktı kaydedilir; sonra uygulama olağan yoldan kapanır.
@@ -196,6 +220,7 @@ final class AppServices {
         observers.append(center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
                 store.isAppActive = false
+                files.flushDrafts()
                 saveScrollback()
             }
         })

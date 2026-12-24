@@ -27,6 +27,7 @@ struct PaletteItem: Identifiable, Equatable, Sendable {
         case settings
         case insertPrompt(String)
         case toggleSideTab(SideTab)
+        case quickOpen
         case newWorktree
         case toggleSideSession
         case relaunch

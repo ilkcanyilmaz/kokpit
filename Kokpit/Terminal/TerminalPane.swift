@@ -23,6 +23,8 @@ struct TerminalPane: NSViewRepresentable {
     var initialPrompt: String?
     /// Çıktıdaki dosya yolu ⌘-tıklanınca çağrılır.
     var onFileLink: ((FileLink) -> Void)?
+    /// ⌥⌘ ile tıklanan dosya yolu; ayardan bağımsız olarak dış editörde açılır.
+    var onExternalFileLink: ((FileLink) -> Void)?
     let isActive: Bool
     /// Sekme ekranda görünüyor mu; yalnızca görünen terminal bırakılan dosyaları alır.
     var isVisible = false
@@ -82,6 +84,7 @@ struct TerminalPane: NSViewRepresentable {
         applyTheme(to: view, dark: context.environment.colorScheme == .dark, coordinator: context.coordinator)
         view.onLocalLink = onLocalLink
         view.onFileLink = onFileLink
+        view.onExternalFileLink = onExternalFileLink
         view.directory = directory
         view.isShown = isVisible
         view.wantsMetal = usesMetal
@@ -138,6 +141,7 @@ struct TerminalPane: NSViewRepresentable {
         coordinator.onExit = onExit
         view.onLocalLink = onLocalLink
         view.onFileLink = onFileLink
+        view.onExternalFileLink = onExternalFileLink
         view.isShown = isVisible
         view.wantsMetal = usesMetal
         let dark = context.environment.colorScheme == .dark
@@ -290,6 +294,8 @@ struct TerminalGuest: NSViewRepresentable {
 final class KokpitTerminalView: LocalProcessTerminalView {
     var onLocalLink: ((URL) -> Void)?
     var onFileLink: ((FileLink) -> Void)?
+    /// ⌥⌘ ile tıklanan dosya yolu; ayardan bağımsız olarak dış editörde açılır.
+    var onExternalFileLink: ((FileLink) -> Void)?
     /// Ana penceredeki yuvası.
     weak var home: TerminalHost?
     /// Göreli dosya yollarının çözüleceği klasör.
@@ -309,7 +315,7 @@ final class KokpitTerminalView: LocalProcessTerminalView {
         }
         // Var olan bir dosyanın yolu editörde açılır; kütüphanenin denetimi yerel dosyaları açmayabilir.
         if let onFileLink, let file = FileLink.resolve(request.link, directory: directory) {
-            onFileLink(file)
+            if NSEvent.modifierFlags.contains(.option), let onExternalFileLink { onExternalFileLink(file) } else { onFileLink(file) }
             return
         }
         super.requestOpenLink(source: source, request: request)

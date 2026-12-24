@@ -8,6 +8,7 @@ struct SideContext {
     let browsers: BrowserHub
     let turns: TurnLog
     let devices: DeviceHub
+    let files: FilesHub
 }
 
 /// Ana alan ile yan panelin genişlikleri.
@@ -127,6 +128,7 @@ extension SideTab {
     var glyph: String {
         switch self {
         case .changes: "changes"
+        case .files: "files"
         case .browser: "browser"
         case .device: "phone"
         case .design: "design"
@@ -137,6 +139,7 @@ extension SideTab {
     var shortcut: String? {
         switch self {
         case .changes: "⌘D"
+        case .files: "⌘E"
         case .browser: "⌘B"
         case .device(.ios): "⇧⌘I"
         case .device(.android): "⇧⌘A"
@@ -148,6 +151,7 @@ extension SideTab {
     var summary: String {
         switch self {
         case .changes: "Claude'un değiştirdiği dosyalar ve farkları"
+        case .files: "Kodları ve Markdown dosyalarını oku, düzenle"
         case .browser: "Yerel siteni ya da bir web sayfasını aç"
         case .device(.ios): "iPhone ve iPad'de dene"
         case .device(.android): "Pixel ve öteki sanal cihazlarda dene"
@@ -390,11 +394,11 @@ private struct SideChooser: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Yanda ne açılsın?").font(.title3.weight(.semibold)).padding(.leading, 10)
             VStack(spacing: 2) {
-                ForEach(SideTab.choices.prefix(4), id: \.self) { row($0) }
+                ForEach(SideTab.choices.prefix(5), id: \.self) { row($0) }
                 SideChoice(glyph: "terminal", title: "Terminal", summary: "Claude'un yanında ikinci bir komut satırı", shortcut: nil) {
                     context.store.addSideTerminal(to: project.id)
                 }
-                ForEach(SideTab.choices.dropFirst(4), id: \.self) { row($0) }
+                ForEach(SideTab.choices.dropFirst(5), id: \.self) { row($0) }
             }
         }
         .frame(maxWidth: 400, alignment: .leading)
@@ -481,8 +485,11 @@ struct SideContent: View {
             if let shown = store.commitFiles[project.id] {
                 CommitFilePane(store: store, project: project, shown: shown)
             } else {
-                ChangesTab(store: store, turns: context.turns, project: project, session: session, isExpanded: isExpanded)
+                ChangesTab(store: store, turns: context.turns, project: project, session: session, isExpanded: isExpanded) { path, line in
+                    context.files.open(path, line: line, in: project, store: store)
+                }
             }
+        case .files: FilesPane(store: store, model: context.files.model(for: project, store: store), project: project, directory: directory)
         case .browser: browser
         case .device(let platform): DevicePane(store: store, hub: context.devices, platform: platform, project: project, directory: directory)
         case .design: DesignPane(store: store, directory: directory)

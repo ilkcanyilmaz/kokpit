@@ -40,10 +40,15 @@ struct GeneralSettingsView: View {
                 .padding(10)
                 .background(Surface.terminal, in: .rect(cornerRadius: 7))
                 .accessibilityLabel("Terminal yazı tipi önizlemesi")
-                Picker("Dosya bağlantılarını aç", selection: $store.preferences.editor) {
+                Picker("Dosya yollarını aç", selection: $store.preferences.opensFilesInPanel) {
+                    Text("Dosyalar panelinde").tag(true)
+                    Text("Dış editörde").tag(false)
+                }
+                .help("Terminalde bir dosya yoluna ⌘ basılıyken tıklayınca açılacağı yer. ⌥⌘ ile tıklamak her zaman dış editörde açar.")
+                Picker("Dış editör", selection: $store.preferences.editor) {
                     ForEach(Editor.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
-                .help("Terminalde bir dosya yoluna ⌘ basılıyken tıklayınca dosya bu editörde, biliniyorsa satırında açılır")
+                .help("Dosyalar panelindeki \"Dış editörde aç\" ve ⌥⌘ ile tıklanan yollar bu editörde, biliniyorsa satırında açılır")
                 Toggle("Terminal sekmelerinin çıktısını sakla", isOn: Binding { store.preferences.keepScrollback } set: { isOn in
                     store.preferences.keepScrollback = isOn
                     if !isOn { deletionFailed = !Scrollback.removeAll() }
