@@ -658,6 +658,30 @@ struct HistoryTests {
         #expect(view.registeredDraggedTypes.isEmpty)
     }
 
+    @MainActor @Test func gosterilenTerminalPencereGorunmezBildirilseDeCizer() async throws {
+        let view = KokpitTerminalView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
+        // Ekrana hiç getirilmeyen pencere macOS'e göre görünmezdir.
+        let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        defer { window.contentView = nil }
+        #expect(!window.occlusionState.contains(.visible))
+        // Gizli sekmenin çıktısı bekler; sekme gösterilince pencere hâlâ görünmez bildirildiği halde çizilir.
+        let frames = view.diagnostics.frames
+        view.feed(text: "a")
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(view.diagnostics.frames == frames)
+        view.isShown = true
+        #expect(view.acceptsDrops)
+        let until = ContinuousClock.now + .seconds(5)
+        while ContinuousClock.now < until, view.diagnostics.frames == frames { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(view.diagnostics.frames > frames)
+        #expect(!window.occlusionState.contains(.visible))
+        // Gizlenen sekme yeniden durur.
+        view.isShown = false
+        #expect(view.suspendsRenderingWhenNotVisible && !view.acceptsDrops)
+    }
+
     @Test func yenidenBaslatmaUygulamaKapanincaAcar() throws {
         let args = Relaunch.arguments(pid: 4242, appPath: "/Applications/Kokpit Deneme.app")
         #expect(args.prefix(2) == ["/bin/sh", "-c"])

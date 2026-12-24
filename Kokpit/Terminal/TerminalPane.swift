@@ -83,7 +83,7 @@ struct TerminalPane: NSViewRepresentable {
         view.onLocalLink = onLocalLink
         view.onFileLink = onFileLink
         view.directory = directory
-        view.acceptsDrops = isVisible
+        view.isShown = isVisible
         view.wantsMetal = usesMetal
         Self.views[sessionID] = view
         context.coordinator.sessionID = sessionID
@@ -138,7 +138,7 @@ struct TerminalPane: NSViewRepresentable {
         coordinator.onExit = onExit
         view.onLocalLink = onLocalLink
         view.onFileLink = onFileLink
-        view.acceptsDrops = isVisible
+        view.isShown = isVisible
         view.wantsMetal = usesMetal
         let dark = context.environment.colorScheme == .dark
         if coordinator.isDark != dark { applyTheme(to: view, dark: dark, coordinator: coordinator) }
@@ -318,6 +318,16 @@ final class KokpitTerminalView: LocalProcessTerminalView {
     override func pointerShowsHand(overLink link: String, isExplicit: Bool) -> Bool {
         FileLink.resolve(link, directory: directory) != nil || super.pointerShowsHand(overLink: link, isExplicit: isExplicit)
     }
+    /// Terminal şu an ekranda gösterilen sekmelerden biri mi; gizli sekmeler ağaçta saydam durur.
+    var isShown = false {
+        didSet {
+            acceptsDrops = isShown
+            // Kütüphane, macOS pencereyi "görünmüyor" bildirince çizimi durdurur ve yazılan harf ancak bildirim değişince
+            // ekrana gelir. Bildirimin yanlış ya da geç gelmesi yazmayı bekletmesin diye gösterilen terminal hep çizer; gizliler durur.
+            suspendsRenderingWhenNotVisible = !isShown
+        }
+    }
+
     // MARK: Çizim
 
     /// Ekran kartıyla çizim isteniyor mu. Metal yalnızca pencereye yerleşmiş görünümde açılabilir; pencere yoksa
