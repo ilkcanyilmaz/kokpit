@@ -90,7 +90,7 @@ enum PageScript {
       // Metnin ilk satırının ortası; satırın ortasındaki başka bir düğmeye denk gelinmez.
       const point = at => { let r = null; if (!isField(at)) { const w = at.ownerDocument.createTreeWalker(at, 4); for (let n = w.nextNode(); n; n = w.nextNode()) if (norm(n.data) && shown(n.parentElement)) {
           const g = at.ownerDocument.createRange(); g.selectNodeContents(n); r = g.getClientRects()[0]; break } }
-        const b = at.getBoundingClientRect(); if (!r || !r.width || r.bottom <= b.top || r.top >= b.bottom) r = b; return {x: r.left + r.width / 2, y: r.top + r.height / 2} };
+        const b = at.getBoundingClientRect(), p = r && {x: r.left + r.width / 2, y: r.top + r.height / 2}; return !p || !r.width || r.bottom <= b.top || r.top >= b.bottom || !onScreen(p, at) ? middle(at) : p };
       const view = e => e.ownerDocument.defaultView;
       const onScreen = (p, e) => p.x >= 0 && p.y >= 0 && p.x < view(e).innerWidth && p.y < view(e).innerHeight;
       // Öğenin ekranda görünen bölümünün ortası.
@@ -99,20 +99,49 @@ enum PageScript {
       const outer = (p, e) => { let {x, y} = p; for (let f = view(e).frameElement; f; f = view(f).frameElement) { const r = f.getBoundingClientRect(); x += r.left + f.clientLeft; y += r.top + f.clientTop } return {x, y} };
       const cover = (t, p) => { const x = t.at.getRootNode().elementFromPoint(p.x, p.y); if (!x) return document.documentElement;
         if (inside(x, t.e) || inside(x, t.at) || inside(t.at, x) || owner(x) === t.e) return null;
-        // Onay kutusu gibi denetimlerin süs katmanı: ortak kapları öğenin kendisi kadar küçüktür.
-        const a = t.e.getBoundingClientRect(); for (let c = up(x), i = 0; c && i < 3; c = up(c), i++) if (inside(t.at, c)) { const b = c.getBoundingClientRect(); return b.width * b.height <= 6 * a.width * a.height ? null : x }
+        // Onay kutusu gibi denetimlerin süs katmanı: katman ve ortak kapları öğenin kendisi kadar küçüktür.
+        const a = t.e.getBoundingClientRect(), o = x.getBoundingClientRect(); if (o.width * o.height > 6 * a.width * a.height) return x; for (let c = up(x), i = 0; c && i < 3; c = up(c), i++) if (inside(t.at, c)) { const b = c.getBoundingClientRect(); return b.width * b.height <= 6 * a.width * a.height ? null : x }
         return x };
       const fire = (e, p) => { const o = {bubbles: true, cancelable: true, composed: true, clientX: p.x, clientY: p.y, button: 0, detail: 1};
         const pointer = (t, b) => e.dispatchEvent(new PointerEvent(t, {...o, detail: 0, buttons: b, pointerId: 1, pointerType: 'mouse', isPrimary: true})), mouse = (t, b) => e.dispatchEvent(new MouseEvent(t, {...o, buttons: b}));
         pointer('pointerover', 0); mouse('mouseover', 0); pointer('pointermove', 0); mouse('mousemove', 0); pointer('pointerdown', 1);
         if (mouse('mousedown', 1)) for (let f = e; f; f = up(f)) if (f.tabIndex >= 0 && !disabled(f)) { f.focus({preventScroll: true}); break }
         pointer('pointerup', 0); mouse('mouseup', 0); if (e.isConnected) mouse('click', 0) };
-      const click = t => { if (disabled(t.e) && !(t.loose && !t.e.matches(':disabled'))) return {status: 'disabled', target: info(t.e)};
-        const seen = p => p.x >= 0 && p.y >= 0 && p.x < t.at.ownerDocument.defaultView.innerWidth && p.y < t.at.ownerDocument.defaultView.innerHeight;
-        let p = point(t.at); if (!seen(p) || cover(t, p)) { t.at.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'}); p = point(t.at) }
-        const over = t.e.type === 'file' ? null : cover(t, p), target = info(t.e), top = over && over !== document.documentElement ? info(over) : null;
-        if (top && !t.loose) return {status: 'covered', target, items: [top]};
-        fire(t.at, p); return {status: 'ok', target, count: t.count, items: top ? [top] : [], x: Math.round(p.x), y: Math.round(p.y)} };
+      const hover = (x, y) => { let e = document.elementFromPoint(x, y), p = {x, y}; for (;;) { const d = e && (e.shadowRoot || (/^i?frame$/i.test(e.tagName) && frame(e))); if (!d) break; if (!e.shadowRoot) { const r = e.getBoundingClientRect(); p = {x: p.x - r.left - e.clientLeft, y: p.y - r.top - e.clientTop} } const i = d.elementFromPoint(p.x, p.y); if (!i || i === e) break; e = i }
+        if (e) for (const [k, t] of [[PointerEvent, 'pointerover'], [MouseEvent, 'mouseover'], [PointerEvent, 'pointermove'], [MouseEvent, 'mousemove']]) e.dispatchEvent(new k(t, {bubbles: true, cancelable: true, composed: true, clientX: p.x, clientY: p.y, pointerId: 1, pointerType: 'mouse', isPrimary: true})) };
+
+      // Gizli onay kutusunun kullanıcıya görünen parçası: etiketi ya da küçük kabı.
+      const proxy = e => { if (!['checkbox', 'radio'].includes(e.type)) return e; const r = e.getBoundingClientRect(); if (shown(e) && r.width > 4 && r.height > 4) return e;
+        const l = Array.from(e.labels || []).find(shown); if (l) return l; for (let c = e.parentElement, i = 0; c && i < 3; c = c.parentElement, i++) if (shown(c)) { const b = c.getBoundingClientRect(); return b.width * b.height <= 6400 ? c : e } return e };
+      const POPUPS = ['menu', 'listbox', 'dialog', 'alertdialog'];
+      const popup = e => { for (let x = e; x; x = up(x)) if (POPUPS.includes(role(x))) return x; return null };
+      // Ekranı kaplayan, boş ve saydam katman: açılır menülerin dışarı tıklamayı yakalayan arka planı.
+      const isClear = x => { if (text(x) || ACTIVE.has(role(x)) || x.querySelector('img,svg,canvas,video,iframe,input,button,a[href]')) return false; const s = getComputedStyle(x), r = x.getBoundingClientRect();
+        return (Number(s.opacity) === 0 || (/^(transparent|rgba\(.*, 0\))$/.test(s.backgroundColor) && s.backgroundImage === 'none')) && r.width * r.height >= view(x).innerWidth * view(x).innerHeight / 2 };
+      // Katman hedefin kendi menüsünün mü: hedef bir menüdedir ve onun dışında açık başka menü yoktur.
+      const isOwnLayer = (at, x) => { const p = popup(at); return !!p && !inside(x, p) && isClear(x) && !all().some(q => POPUPS.includes(role(q)) && q !== p && !inside(p, q) && shown(q)) };
+      const blocker = (t, p) => { const x = cover(t, p); if (x) return x; let q = p; for (let f = view(t.at).frameElement; f; f = view(f).frameElement) { const r = f.getBoundingClientRect(); q = {x: q.x + r.left + f.clientLeft, y: q.y + r.top + f.clientTop}; const o = f.getRootNode().elementFromPoint(q.x, q.y); if (o !== f) return o || document.documentElement } return null };
+      let lifted = [];
+      const release = () => { for (const [x, v, p] of lifted) v ? x.style.setProperty('pointer-events', v, p) : x.style.removeProperty('pointer-events'); lifted = [] };
+
+      // Hedefi görünür ve durağan hale getirir, tıklanacak noktayı bulur. `flag`: tıklamayı uygulama gerçek fare olayıyla yapar;
+      // değilse (dosya alanı, seçiciyle verilen gizli ya da örtülü öğe) burada betikle yapılmıştır.
+      const aim = async t => { release(); if (disabled(t.e) && !(t.loose && !t.e.matches(':disabled'))) return {status: 'disabled', target: info(t.e)};
+        if (tag(t.e) === 'select') return {status: 'select', target: info(t.e)};
+        const g = {...t, at: proxy(t.e) === t.e ? t.at : proxy(t.e)}, target = info(t.e), result = p => { const o = outer(p, g.at); return {target, count: t.count, x: Math.round(o.x), y: Math.round(o.y), px: o.x, py: o.y} };
+        const byScript = (p, items) => { observe(t.e); fire(g.at, p); return {status: 'ok', flag: false, items, ...result(p)} };
+        if (t.e.type === 'file' || (t.loose && !shown(g.at))) return byScript(point(g.at), []);
+        let p = point(g.at), over = null; if (!onScreen(p, g.at) || blocker(g, p)) g.at.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
+        for (let i = 0, old = null; i < 8; i++) { await settled(); if (!g.at.isConnected) return {status: 'stale'}; p = point(g.at); over = blocker(g, p); if (!over && old && Math.abs(old.x - p.x) < 1 && Math.abs(old.y - p.y) < 1) break; old = p }
+        for (let i = 0; over && i < 3 && isOwnLayer(g.at, over); i++) { lifted.push([over, over.style.getPropertyValue('pointer-events'), over.style.getPropertyPriority('pointer-events')]); over.style.setProperty('pointer-events', 'none', 'important'); over = blocker(g, p) }
+        const top = over && over !== document.documentElement ? info(over) : null;
+        if (over && !t.loose) { release(); return {status: 'covered', target, items: top ? [top] : [], flag: !!top && isClear(over)} }
+        if (over) return byScript(p, top ? [top] : []);
+        observe(t.e); clicking = {e: t.e, wrapped: g.at !== t.at && tag(g.at) !== 'label'}; return {status: 'ok', flag: true, items: [], ...result(p)} };
+      let clicking = null;
+      const clicked = async () => { release(); await settled(); let r = changes(); const c = clicking; clicking = null;
+        // Kabı tıklamaya tepki vermeyen gizli kutu: kutunun kendisine tıklanır.
+        if (c && c.wrapped && c.e.isConnected && !r.altered && !r.mutations) { c.e.click(); await settled(); r = changes() } return {status: 'ok', ...r} };
 
       const editable = e => { const ok = x => (tag(x) === 'input' && !['checkbox', 'radio', 'button', 'submit', 'reset', 'image', 'file', 'hidden'].includes(x.type)) || tag(x) === 'textarea' || x.isContentEditable;
         if (ok(e)) return e; const dig = p => { for (const c of p.children) { if (ok(c) && shown(c)) return c; const d = (c.shadowRoot && dig(c.shadowRoot)) || dig(c); if (d) return d } return null };
@@ -196,7 +225,7 @@ enum PageScript {
         if (l.length !== 1) return {status: l.length ? 'many' : 'nooption', count: l.length, items, target: info(e)}; if (l[0].disabled) return {status: 'disabled', target: items[0]};
         e.focus(); l[0].selected = true; say(e, 'input'); say(e, 'change'); return {status: 'ok', target: info(e), items} };
       const option = want => { const visible = all().filter(e => OPTION.has(role(e)) && tag(e) !== 'option' && shown(e)), l = pick(visible, want, e => [name(e)]);
-        return l.length === 1 ? click({e: l[0], at: l[0]}) : l.length ? many(l) : {status: 'nooption', count: visible.length, items: visible.slice(0, 40).map(info)} };
+        return l.length === 1 ? {status: 'ok', target: info(l[0])} : l.length ? many(l) : {status: 'nooption', count: visible.length, items: visible.slice(0, 40).map(info)} };
 
       const snapshot = (filter, limit) => { const out = []; let count = 0;
         for (const e of all()) { const r = role(e), hidden = e.closest('[aria-hidden="true"],[inert]'); if (r === 'file' ? false : hidden || !shown(e)) continue;
@@ -215,7 +244,7 @@ enum PageScript {
         watchers = [new PerformanceObserver(touch), new MutationObserver(touch)]; watchers[0].observe({type: 'resource'}); watchers[1].observe(document, {subtree: true, childList: true, characterData: true}) };
       const unwatch = () => { (watchers || []).forEach(w => w.disconnect()); watchers = null };
       const quiet = () => { if (!watchers) watch(); return document.readyState === 'complete' ? performance.now() - last : 0 };
-      return {find, info, click, type, key, submit, scroll, aimWheel, wheeled, observe, changes, settled, choose, option, snapshot, present, quiet, unwatch};
+      return {find, info, aim, clicked, hover, type, key, submit, scroll, aimWheel, wheeled, observe, changes, settled, choose, option, snapshot, present, quiet, unwatch};
     })();
     const reply = async x => { const {e, at, ...rest} = await x; return JSON.stringify(rest) };
 
@@ -270,14 +299,18 @@ struct PageReply: Decodable {
     var altered: Bool?
     var after: PageElement?
 
+    static let loaded = "Değişiklik: yeni sayfa yüklendi"
+
+    var isReaction: Bool { (mutations ?? 0) > 0 || gone == true || altered == true || focus != nil || blurred == true }
+
     /// Sayfanın eyleme tepkisi: "tıklandı ama hiçbir şey olmadı" ayırt edilsin diye her eylemin sonucuna eklenir.
-    func reaction(navigated: Bool = false) -> String {
+    func reaction(sameAddress: Bool = true) -> String {
         var parts: [String] = []
-        if navigated { parts.append("sayfa yüklendi") }
         if let mutations, mutations > 0 { parts.append("\(mutations) DOM değişikliği (+\(added ?? 0) / −\(removed ?? 0) düğüm)") }
         if gone == true { parts.append("öğe artık görünmüyor") }
         if altered == true, let after { parts.append("öğenin yeni durumu: \(after.line)") }
         if let focus { parts.append("odak: \(focus.line)") } else if blurred == true { parts.append("odak sayfaya döndü") }
-        return "Değişiklik: " + (parts.isEmpty ? "yok (DOM, odak, değer ve adres aynı)" : parts.joined(separator: "; "))
+        if parts.isEmpty { parts.append(sameAddress ? "yok (DOM, odak, değer ve adres aynı)" : "adres değişti") }
+        return "Değişiklik: " + parts.joined(separator: "; ")
     }
 }

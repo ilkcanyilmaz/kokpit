@@ -52,6 +52,8 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     @ObservationIgnored var isEditingAddress = false
     @ObservationIgnored private var loadWaiters: [UUID: CheckedContinuation<LoadOutcome, Never>] = [:]
     @ObservationIgnored private var runningTools = 0
+    @ObservationIgnored private var isInputBusy = false
+    @ObservationIgnored private var inputWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
 
     struct LoadError: Equatable {
@@ -239,7 +241,7 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     }
 
     func runTool(_ name: String, arguments: [String: Any]) async -> ToolOutput {
-        guard allowsClaude else { return .failure("Kullanıcı tarayıcının kontrolünü aldı. Devam etmeden önce kullanıcıya sor.") }
+        guard allowsClaude else { return .failure(Self.takenOver) }
         lastClaudeUse = Date()
         runningTools += 1
         defer {
@@ -248,7 +250,24 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
         }
         // Yeni görünür olan sayfanın bekleyen çizimleri ve görünürlük gözlemleri işlensin.
         if stage.wake() { try? await Task.sleep(for: .milliseconds(200)) }
+        guard Self.inputTools.contains(name) else { return await perform(name, arguments) }
+        // Aynı anda gelen iki çağrının tuşları ve fare olayları birbirine karışmasın.
+        await lockInput()
+        defer { unlockInput() }
+        guard allowsClaude else { return .failure(Self.takenOver) }
         return await perform(name, arguments)
+    }
+
+    private static let inputTools: Set = ["click", "type_text", "press_key", "scroll", "select_option", "upload_file"]
+    private static let takenOver = "Kullanıcı tarayıcının kontrolünü aldı. Devam etmeden önce kullanıcıya sor."
+
+    private func lockInput() async {
+        guard isInputBusy else { return isInputBusy = true }
+        await withCheckedContinuation { inputWaiters.append($0) }
+    }
+
+    private func unlockInput() {
+        if inputWaiters.isEmpty { isInputBusy = false } else { inputWaiters.removeFirst().resume() }
     }
 
     enum LoadOutcome: Sendable {

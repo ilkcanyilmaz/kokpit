@@ -15,8 +15,12 @@ struct BrowserLargePageTests {
 
     func show(_ fixture: String) async throws {
         let url = try #require(Bundle(for: FixtureAnchor.self).url(forResource: fixture, withExtension: "html"))
+        try await show(html: try String(contentsOf: url, encoding: .utf8))
+    }
+
+    func show(html: String) async throws {
         tab.webView.setFrameSize(NSSize(width: 583, height: 774))
-        tab.webView.loadHTMLString(try String(contentsOf: url, encoding: .utf8), baseURL: URL(string: "https://ornek.invalid/"))
+        tab.webView.loadHTMLString(html, baseURL: URL(string: "https://ornek.invalid/"))
         try #require(await eventually { tab.webView.title == "sayfa" && !tab.webView.isLoading })
     }
 
@@ -143,5 +147,59 @@ struct BrowserLargePageTests {
         let result = await run("scroll", ["text": "Reklam Seti Adı", "direction": "down", "amount": 300, "wheel": true])
         #expect(result.ok && result.text.contains("#form"), "\(result.text)")
         #expect(try await js("tekerlek > 0 && form.scrollTop > 0") == "true")
+    }
+
+    // MARK: Tıklama
+
+    @Test func gercekBasmaBekleyenDugmeCalisirVeDegisiklikBildirilir() async throws {
+        defer { tab.teardown() }
+        try await show("menu-and-inputs")
+        let result = await run("click", ["text": "Çoğalt"])
+        #expect(try await js("kopya") == "1")
+        #expect(result.ok && result.text.contains("DOM değişikliği"), "\(result.text)")
+    }
+
+    @Test func tiklamaSirasiGercektirVeEtkisizTiklamaAyirtEdilir() async throws {
+        defer { tab.teardown() }
+        try await show("menu-and-inputs")
+        let result = await run("click", ["text": "Hiçbir şey yapmayan"])
+        let events = try #require(try await js("olaylar.join(' ')"))
+        #expect(events.contains("pointermove+") && events.hasSuffix("pointerdown+ mousedown+ pointerup+ mouseup+ click+"), "\(events)")
+        #expect(result.ok && result.text.contains("Değişiklik: yok"), "\(result.text)")
+    }
+
+    @Test func menununKendiSaydamKatmaniTiklamayiEngellemez() async throws {
+        defer { tab.teardown() }
+        try await show("menu-and-inputs")
+        #expect(await run("click", ["text": "Tarih aralığı"]).ok)
+        let picked = await run("click", ["role": "menuitemradio", "name": "Bu ay"])
+        #expect(picked.ok, "\(picked.text)")
+        #expect(try await js("secilen") == "Bu ay")
+        // Menünün dışındaki öğe için katman gerçek bir engeldir.
+        _ = await run("click", ["text": "Tarih aralığı"])
+        let outside = await run("click", ["text": "Çoğalt"])
+        #expect(!outside.ok && outside.text.contains("kapatıyor"), "\(outside.text)")
+        #expect(try await js("kopya") == "0")
+    }
+
+    /// Dar panelde küçültülmüş sayfada ve çerçevenin içinde de tıklama öğenin tam üstüne gelir; kullanıcının yazdığı yer odakta kalır.
+    @Test func kucultulmusSayfadaTiklamaYerineGelirOdagiCalmaz() async throws {
+        let window = showInPanel(), host = try #require(window.contentView)
+        let box = NSView(frame: host.frame), typing = NSTextView(frame: NSRect(x: 0, y: 0, width: 50, height: 20))
+        window.contentView = box
+        host.frame = box.bounds
+        box.addSubview(host)
+        box.addSubview(typing)
+        window.makeFirstResponder(typing)
+        defer { window.close(); tab.teardown() }
+        try await show(html: """
+        <title>sayfa</title><body style="margin:0"><div style="height:1500px"></div>
+        <iframe id=f style="margin-left:900px;width:300px;height:300px" srcdoc="<div style='height:500px'></div><button onclick='parent.yer=event.clientX+event.isTrusted'>Çerçevedeki</button>"></iframe><script>yer=''</script>
+        """)
+        try #require(await eventually { await run("snapshot").text.contains("Çerçevedeki") })
+        let result = await run("click", ["text": "Çerçevedeki"])
+        #expect(result.ok, "\(result.text)")
+        #expect(try await js("yer")?.hasSuffix("true") == true)
+        #expect(tab.webView.window === window && window.firstResponder === typing)
     }
 }

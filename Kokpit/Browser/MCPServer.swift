@@ -80,7 +80,7 @@ enum MCPProtocol {
             tool("viewport", "Read or set the viewport size of the in-app browser in CSS pixels. Pages use a 1440 x 900 desktop viewport by default, scaled to fit the pane, whatever the width of the pane. Without arguments, report the current size.",
                  ["width": number("320-2560"), "height": number("240-2000"),
                   "preset": ["type": "string", "enum": ["desktop", "panel"], "description": "desktop: the default; panel: the size of the pane itself, for testing narrow layouts"]]),
-            tool("click", "Click an element in the in-app browser, given by ref, CSS selector, visible text, or role and name. If text or role/name match several elements nothing is clicked and the candidates are listed with refs. Returns the role, label and position of the clicked element; check it before going on.", anyTarget),
+            tool("click", "Click an element in the in-app browser, given by ref, CSS selector, visible text, or role and name. If text or role/name match several elements nothing is clicked and the candidates are listed with refs. The click is a real mouse press and release. Returns the role, label and position of the clicked element and what changed on the page afterwards; \"yok\" means the page did not react.", anyTarget),
             tool("type_text", "Replace the value of an input, textarea or editable element given by ref, CSS selector, or role and name; optionally submit its form.",
                  target.merging(["text": text("Text to type"), "submit": flag("Submit the form, or press Enter if there is none")]) { $1 }, required: ["text"]),
             tool("console_messages", "Return console errors, warnings and failed resources captured from the page in the in-app browser."),

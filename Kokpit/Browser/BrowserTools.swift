@@ -215,14 +215,37 @@ extension BrowserController {
     }
 
     private func click(_ target: PageTarget) async -> ToolOutput {
-        let before = webView.url
-        let output = await page(PageScript.onTarget("return reply(K.click(t))"), ["target": target.script], for: target) {
-            .text("Tıklandı: \($0.target?.line ?? target.label) @ \($0.x ?? 0),\($0.y ?? 0)" + Self.note($0))
-        }
-        guard case .text(let text) = output else { return output }
+        let pressed = await press(target)
+        guard case .success(let (aim, reaction)) = pressed else { return pressed.output }
+        return describe(aim, for: target) { .text("Tıklandı: \($0.target?.line ?? target.label) @ \($0.x ?? 0),\($0.y ?? 0)" + Self.note($0) + "\n" + reaction) }
+    }
+
+    /// Hedefe gerçek fare olaylarıyla tıklar ve sayfanın tepkisini izler. Hedefe dokunulamadıysa nedeni yanıtın durumundadır.
+    private func press(_ target: PageTarget) async -> Result<(aim: PageReply, reaction: String), ToolProblem> {
+        let address = webView.url, generation = pageGeneration
+        let aimed = await reply(PageScript.onTarget("return reply(K.aim(t))"), ["target": target.script])
+        guard case .success(let aim) = aimed else { return .failure(aimed.problem) }
+        guard aim.status == "ok" else { return .success((aim, "")) }
+        if aim.flag == true, let x = aim.px, let y = aim.py { await tap(at: NSPoint(x: x, y: y)) }
         await settle()
-        guard let after = webView.url, after != before else { return output }
-        return .text("\(text)\nYeni adres: \(after.absoluteString)")
+        return .success((aim, await reaction("K.clicked()", since: address, generation)))
+    }
+
+    /// Eylemden sonra sayfada gözlenen değişiklik. Geç tepki veren sayfa için kısa bir süre daha beklenir.
+    private func reaction(_ first: String, since address: URL?, _ generation: Int) async -> String {
+        var last: PageReply?, script = first
+        for attempt in 0..<5 where pageGeneration == generation {
+            guard case .success(let reply) = await reply("return reply({status: 'ok', ...await \(script)})", [:]) else { break }
+            last = reply
+            script = "K.changes()"
+            if reply.isReaction || webView.url != address { break }
+            if attempt < 4 { try? await Task.sleep(for: .milliseconds(150)) }
+        }
+        if webView.isLoading { _ = await waitForLoad() }
+        let navigated = pageGeneration != generation
+        var text = navigated ? PageReply.loaded : last?.reaction(sameAddress: webView.url == address) ?? "Değişiklik okunamadı."
+        if let url = webView.url, url != address { text += "\nYeni adres: \(url.absoluteString)" }
+        return text
     }
 
     /// Öğenin ortasında gerçek tekerlek olayı; kaydırmayı yalnızca tekerlekten izleyen sayfalar için.
@@ -239,15 +262,17 @@ extension BrowserController {
         .text("Kaydırıldı: \(reply.text ?? "")" + (reply.target.map { "\nÖğe: \($0.line)" } ?? "") + "\n" + reply.reaction())
     }
 
+    func hover(at point: NSPoint) async { _ = await reply("K.hover(x, y); return reply({status: 'ok'})", ["x": Double(point.x), "y": Double(point.y)]) }
+
     private func select(_ option: String, in target: PageTarget) async -> ToolOutput {
         let chosen = await reply(PageScript.onTarget("return reply(K.choose(t, option))"), ["target": target.script, "option": option])
         guard case .success(let first) = chosen else { return chosen.output }
         guard first.status == "custom" else { return describe(first, for: target) { .text("Seçildi: \($0.items?.first?.name ?? option) → \($0.target?.line ?? "")") } }
         // Sayfanın kendi menüsü: açılır, seçenek görünene kadar beklenir ve seçeneğe tıklanır.
         if first.flag != true {
-            let opened = await reply(PageScript.onTarget("return reply(K.click(t))"), ["target": target.script])
-            guard case .success(let clicked) = opened else { return opened.output }
-            guard clicked.status == "ok" else { return describe(clicked, for: target) { _ in .text("") } }
+            let opened = await press(target)
+            guard case .success(let (aim, _)) = opened else { return opened.output }
+            guard aim.status == "ok" else { return describe(aim, for: target) { _ in .text("") } }
         }
         let end = Date().addingTimeInterval(5)
         while true {
@@ -257,9 +282,10 @@ extension BrowserController {
                 try? await Task.sleep(for: .milliseconds(200))
                 continue
             }
-            let output = describe(result, for: target) { .text("Seçildi: \($0.target?.line ?? option) → \(first.target?.line ?? target.label)") }
-            if case .text = output { await settle() }
-            return output
+            guard result.status == "ok", let ref = result.target?.ref, let choice = PageTarget(["ref": ref]) else { return describe(result, for: target) { _ in .text("") } }
+            let pressed = await press(choice)
+            guard case .success(let (aim, reaction)) = pressed else { return pressed.output }
+            return describe(aim, for: choice) { .text("Seçildi: \($0.target?.line ?? option) → \(first.target?.line ?? target.label)\n\(reaction)") }
         }
     }
 
@@ -267,8 +293,8 @@ extension BrowserController {
     private func upload(_ file: URL, to target: PageTarget) async -> ToolOutput {
         pendingUpload = file
         defer { pendingUpload = nil }
-        let clicked = await reply(PageScript.onTarget("return reply(K.click(t))"), ["target": target.script])
-        guard case .success(let result) = clicked else { return clicked.output }
+        let clicked = await press(target)
+        guard case .success(let (result, _)) = clicked else { return clicked.output }
         guard result.status == "ok" else { return describe(result, for: target) { _ in .text("") } }
         let end = Date().addingTimeInterval(5)
         while pendingUpload != nil, Date() < end { try? await Task.sleep(for: .milliseconds(50)) }
@@ -353,7 +379,9 @@ extension BrowserController {
         case "changed": return .failure("Bu ref'in gösterdiği öğe değişti; dokunulmadı. Şu an: \(line)")
         case "disabled": return .failure("Öğe devre dışı: \(line)")
         case "readonly": return .failure("Bu öğeye yazılamaz: \(line)")
-        case "covered": return .failure("Öğenin üstünü başka bir öğe kapatıyor; dokunulmadı: \(line)\nÜstteki:\n\(list)")
+        case "covered": return .failure("Öğenin üstünü başka bir öğe kapatıyor; dokunulmadı: \(line)\nÜstteki:\n\(list)"
+            + (reply.flag == true ? "\nBu, açık bir menünün saydam arka planı olabilir; önce o menüden seç ya da press_key ile Escape bas." : ""))
+        case "select": return .failure("Bu yerel bir seçim kutusu; select_option ile seç: \(line)")
         case "nooption": return .failure("Seçenek bulunamadı. Görünen seçenekler:\n\(list.isEmpty ? "(yok)" : list)")
         case "noscroll": return .failure("Bu yönde kaydırılabilen bir alan yok.")
         case "badkey": return .failure("Bilinmeyen tuş. Örnek: Enter, Escape, Tab, ArrowDown, a, Shift+Tab, Meta+a")
@@ -364,14 +392,15 @@ extension BrowserController {
     private static func note(_ reply: PageReply) -> String {
         var text = ""
         if let count = reply.count, count > 1 { text += "\nNot: seçiciyle \(count) öğe eşleşti; ilki kullanıldı." }
-        if let top = reply.items?.first { text += "\nNot: öğenin üstünde başka bir öğe var: \(top.line)" }
+        if let top = reply.items?.first { text += "\nNot: öğenin üstünde başka bir öğe var; gerçek fare yerine betikle tıklandı: \(top.line)" }
         return text
     }
 }
 
-private extension Result where Success == PageReply, Failure == ToolProblem {
-    var output: ToolOutput {
-        if case .failure(let problem) = self { return .failure(problem.message) }
-        return .failure("")
+private extension Result where Failure == ToolProblem {
+    var problem: ToolProblem {
+        if case .failure(let problem) = self { return problem }
+        return ToolProblem("")
     }
+    var output: ToolOutput { .failure(problem.message) }
 }

@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><title>sayfa</title>
+<!-- Büyük React/Material sayfalarının beklediği davranışlar: yalnız gerçek olay, saydam arka plan katmanı, durumdan çizilen alan. -->
+<style>
+  #arka { position: fixed; inset: 0; z-index: 10 }
+  #menu { position: fixed; left: 40px; top: 120px; width: 200px; background: #fff; z-index: 5 }
+</style>
+<button id="cogalt">Çoğalt</button>
+<button id="bos">Hiçbir şey yapmayan</button>
+<button id="ac">Tarih aralığı</button>
+<div id="katman" hidden><div id="arka"></div><div id="menu" role="menu"><div role="menuitemradio" aria-checked="false" id="buay">Bu ay</div></div></div>
+<p><label>Bütçe <input id="butce" value="100"></label> <output id="butceDurum"></output></p>
+<p><label>Kampanya adı <input id="ad" value="eski" role="combobox"></label> <output id="kayit"></output></p>
+<div id="sohbet" contenteditable role="textbox" aria-label="Mesaj" style="min-height:20px"></div><button id="gonder" disabled>Gönder</button>
+<script>
+  olaylar = []; kopya = 0; secilen = '';
+  // Basmayı dinler, tıklamayı dinlemez; betikle üretilen olayı saymaz.
+  cogalt.addEventListener('pointerdown', e => { if (e.isTrusted) { kopya++; const d = document.createElement('p'); d.textContent = 'Kopya ' + kopya; document.body.append(d) } });
+  for (const t of ['pointermove', 'pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) bos.addEventListener(t, e => olaylar.push(t + (e.isTrusted ? '+' : '-')));
+  ac.onclick = () => { katman.hidden = false };
+  arka.onclick = () => { katman.hidden = true; secilen = 'kapandı' };
+  buay.addEventListener('click', e => { if (e.isTrusted) { secilen = 'Bu ay'; katman.hidden = true } });
+
+  // Denetimli alan: gösterilen değer durumdan gelir. Durum tuşla birlikte gelen girdiyle değişir ve sonraki karede çizilir.
+  let durum = '100', tus = false;
+  butce.addEventListener('keydown', e => { tus = e.isTrusted });
+  butce.addEventListener('input', () => { if (tus) durum = butce.value; requestAnimationFrame(() => { if (butce.value !== durum) butce.value = durum; butceDurum.textContent = durum }) });
+
+  // Taslak yalnız alandan çıkınca kaydedilir.
+  let taslak = 'eski'; kayit.textContent = 'eski';
+  ad.addEventListener('input', () => { taslak = ad.value });
+  ad.addEventListener('blur', () => { kayit.textContent = taslak });
+
+  sohbet.addEventListener('keyup', e => { if (e.isTrusted) gonder.disabled = !sohbet.textContent });
+</script>
