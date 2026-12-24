@@ -43,7 +43,7 @@ enum BrowserToolPolicy {
             let base = root.resolvingSymlinksInPath().standardizedFileURL.pathComponents
             return parts.count > base.count && parts.starts(with: base) && !parts.dropFirst(base.count).contains { $0.hasPrefix(".") }
         }
-        guard isAllowed else { return .failure(ToolProblem("Yalnızca proje klasöründeki, gizli olmayan dosyalar yüklenebilir: \(path)\nDosyayı proje klasörüne kopyalayıp yeniden dene.")) }
+        guard isAllowed else { return .failure(ToolProblem("Yalnızca proje klasöründeki ve kullanıcının izin verdiği klasörlerdeki, gizli olmayan dosyalar yüklenebilir: \(path)\nKullanıcı Ayarlar › Tarayıcı'dan klasör ekleyebilir ya da dosyayı proje klasörüne kopyalayabilir.")) }
         guard (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { return .failure(ToolProblem("Dosya bulunamadı: \(path)")) }
         return .success(file)
     }
@@ -141,6 +141,10 @@ extension BrowserController {
         case "evaluate_js":
             guard let code = arguments["script"] as? String, !code.isEmpty else { return .failure("script gerekli.") }
             return await evaluate(code)
+        case "inspect":
+            let target = PageTarget(arguments), html = arguments["html"] as? Bool ?? false
+            return await page(target == nil ? "return reply(K.inspect(null, false))" : PageScript.onTarget("return reply(K.inspect(t, html))"),
+                              ["target": target?.script ?? [:], "html": html], for: target) { .text(($0.target.map { "Öğe: \($0.line)\n" } ?? "") + ($0.text ?? "")) }
         case "console_messages":
             return .text(console.isEmpty ? "Konsolda hata ya da uyarı yok." : console.joined(separator: "\n"))
         default:
@@ -393,7 +397,7 @@ extension BrowserController {
         let result = await script(body)
         guard case .value(let text, _) = result else { return .failure(result.problem) }
         guard text.hasPrefix("=") else {
-            return .failure("Bu sitede JavaScript çalıştırmaya izin yok. Yerel sunucu sayfalarında çalışır; diğer siteler için kullanıcı Ayarlar › Tarayıcı'dan izin verebilir. snapshot, click ve type_text izin gerektirmez.")
+            return .failure("Bu sitede JavaScript çalıştırmaya izin yok. Yerel sunucu sayfalarında çalışır; diğer siteler için kullanıcı Ayarlar › Tarayıcı'dan izin verebilir. snapshot, inspect, click ve type_text izin gerektirmez.")
         }
         return .text(String(text.dropFirst().prefix(40_000)))
     }

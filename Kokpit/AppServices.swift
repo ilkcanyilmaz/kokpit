@@ -76,7 +76,8 @@ final class AppServices {
                 if name == "navigate" { store.openSideTab(.browser, for: project.id) }
                 tabs.allowsScripts = store.preferences.claudeRunsPageScripts
                 let session = project.sessions.first { $0.id == sessionID }
-                tabs.uploadRoots = Set([project.path] + [session.map { store.directory(of: $0, in: project) }].compactMap(\.self)).map { URL(filePath: $0) }
+                tabs.uploadRoots = Set([project.path] + [session.map { store.directory(of: $0, in: project) }].compactMap(\.self) + store.preferences.uploadFolders)
+                    .map { URL(filePath: $0) }
                 return await tabs.runTool(name, arguments: arguments)
             }
             mcp = server

@@ -96,10 +96,12 @@ enum MCPProtocol {
                                     "wheel": flag("Send a real mouse wheel event over the element instead, for pages that only react to the wheel")]) { $1 }),
             tool("select_option", "Choose an option of a native select, or open a custom dropdown and click its option. The option must match uniquely; otherwise the visible options are listed.",
                  target.merging(["option": text("Label of the option")]) { $1 }, required: ["option"]),
-            tool("upload_file", "Click a file input or an upload button and answer its file chooser with a file from the project folder.",
+            tool("upload_file", "Click a file input or an upload button and answer its file chooser with a file from the project folder or a folder the user allowed in Kokpit settings.",
                  anyTarget.merging(["path": text("Absolute path of the file")]) { $1 }, required: ["path"]),
             tool("wait_for", "Wait until a text or CSS selector is visible, or no longer visible.",
                  ["text": text("Visible text"), "selector": text("CSS selector"), "gone": flag("Wait until it disappears"), "timeout": timeout]),
+            tool("inspect", "Read-only diagnosis that needs no permission on any site. Without a target: visibility, focus, viewport, scrollable areas and frames of the page. With a target: position, size, scroll position, computed style, what is on top of it, and optionally its HTML. Cookies, storage and secret values are never returned.",
+                 anyTarget.merging(["html": flag("Include the HTML of the element, up to 6000 characters")]) { $1 }),
             tool("evaluate_js", "Run JavaScript in the page as the body of an async function and return its result; use return. Works on local development servers; other sites need the user's permission in Kokpit settings.",
                  ["script": text("Function body, e.g. return document.title")], required: ["script"]),
         ]

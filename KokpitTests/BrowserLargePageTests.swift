@@ -351,4 +351,34 @@ struct BrowserLargePageTests {
         for row in ["Gölge satırı", "Çerçeve satırı"] { #expect(await run("click", ["ref": try ref(text, row)]).ok) }
         #expect(try await js("golge + cerceve") == "2")
     }
+
+    // MARK: Teşhis
+
+    @Test func incelemeHerSitedeSaltOkunurCalisir() async throws {
+        defer { tab.teardown() }
+        try await show("lazy-form")
+        let overview = await run("inspect")
+        for part in ["\"gorunurluk\": \"visible\"", "<div#form>", "1440"] { #expect(overview.text.contains(part), "\(part) yok:\n\(overview.text)") }
+        #expect(await run("inspect", ["selector": "#form"]).text.contains("\"overflowY\": \"auto\""))
+        try await show(html: """
+        <title>sayfa</title><form id=f><input type=password value=cokgizli><input type=hidden name=x value=anahtar123><a href="/a?oturum=gizli456">Bağ</a><button data-token=gizli789>Tamam</button></form>
+        """)
+        let before = try await js("document.documentElement.outerHTML")
+        let form = await run("inspect", ["selector": "#f", "html": true])
+        #expect(form.ok && form.text.contains("Tamam"), "\(form.text)")
+        for secret in ["cokgizli", "anahtar123", "gizli456", "gizli789"] { #expect(!form.text.contains(secret), "\(secret)") }
+        #expect(try await js("document.documentElement.outerHTML") == before)
+        #expect(await !run("evaluate_js", ["script": "return 1"]).ok)
+    }
+
+    /// Tarayıcıda içerik engelleyici yok: reklam adresli kaynak yüklenir, reklam sınıflı öğe gizlenmez.
+    @Test func reklamAdresleriVeOgeleriEngellenmez() async throws {
+        let server = try await PageServer([
+            "/": .init(body: "<title>k</title><div id=b class='adsbox ad-banner text-ad' style='height:20px'>x</div><script src='/pagead/js/adsbygoogle.js?ad_unit=1'></script>"),
+            "/pagead/js/adsbygoogle.js": .init(body: "yuklendi = 1", type: "text/javascript"),
+        ])
+        defer { tab.teardown(); server.stop() }
+        #expect(await run("navigate", ["url": server.base]).ok)
+        #expect(try await js("yuklendi + ' ' + b.offsetHeight") == "1 20")
+    }
 }

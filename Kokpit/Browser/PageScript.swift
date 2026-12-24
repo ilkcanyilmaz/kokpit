@@ -271,12 +271,25 @@ enum PageScript {
         return {status: 'ok', items: out, count} };
 
       const present = q => q.text ? roots().some(r => fold(r.body ? r.body.innerText : Array.from(r.children).map(c => c.innerText ?? '').join(' ')).includes(fold(q.text))) : roots().some(r => Array.from(r.querySelectorAll(q.selector)).some(shown));
+      // Salt okunur teşhis: sayfanın işlevlerini çağırmaz, çerezleri ve saklanan verileri okumaz, gizli değerleri göstermez.
+      const box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round) };
+      const spot = e => ({alan: boxName(e), konum: [Math.round(e.scrollLeft), Math.round(e.scrollTop)], gorunen: [e.clientWidth, e.clientHeight], icerik: [e.scrollWidth, e.scrollHeight]});
+      const markup = e => { const c = e.cloneNode(true); for (const x of [c, ...c.querySelectorAll('*')]) { if (SKIP.has(tag(x)) && x !== c) { x.remove(); continue }
+          if (tag(x) === 'input' && (x.type === 'hidden' || isSecret(x))) x.setAttribute('value', '••••');
+          for (const a of Array.from(x.attributes)) if (/nonce|token|csrf|secret|srcdoc/i.test(a.name) || /^data:/i.test(a.value) || (/^(href|src|action)$/i.test(a.name) && a.value.includes('?'))) x.setAttribute(a.name, a.value.startsWith('data:') || !/^(href|src|action)$/i.test(a.name) ? '…' : a.value.split('?')[0] + '?…') } return c.outerHTML.replace(/\s+/g, ' ') };
+      const inspect = (t, html) => { if (!t) { const frames = all().filter(e => tag(e) === 'iframe'), o = {gorunurluk: document.visibilityState, odakta: document.hasFocus(), durum: document.readyState, goruntuAlani: [innerWidth, innerHeight], pikselOrani: devicePixelRatio, ogeSayisi: all().length,
+            sayfa: spot(page()), kaydirilanlar: all().filter(e => e !== page() && e !== document.body && shown(e) && (flows(e, false) || flows(e, true))).slice(0, 15).map(spot), cerceveler: frames.length, erisilemeyenCerceveler: frames.filter(e => !frame(e)).map(e => String(e.src).split('?')[0]).slice(0, 10)}; return {status: 'ok', text: JSON.stringify(o, null, 1)} }
+        const e = t.e, c = getComputedStyle(e), css = {}; for (const k of ['display', 'visibility', 'opacity', 'position', 'zIndex', 'overflowX', 'overflowY', 'cursor', 'pointerEvents', 'backgroundColor']) css[k] = c[k];
+        const p = middle(e), top = onScreen(p, e) ? e.getRootNode().elementFromPoint(p.x, p.y) : null;
+        const o = {etiket: tag(e), kutu: box(e), gorunur: shown(e), devreDisi: disabled(e), ...spot(e), stil: css, ortasindaki: top ? (top === e ? 'kendisi' : boxName(top).replace('iç kap ', '')) : 'görüntü alanı dışında', kaydiranKap: (b => b ? boxName(b) : null)(boxOf(up(e), false)), cocuk: e.children.length};
+        if (html) o.html = cut(markup(e), 6000); return {status: 'ok', target: info(e), text: JSON.stringify(o, null, 1)} };
+
       let last = 0, watchers = null;
       const watch = () => { last = performance.now(); if (watchers) return; const touch = () => { last = performance.now() };
         watchers = [new PerformanceObserver(touch), new MutationObserver(touch)]; watchers[0].observe({type: 'resource'}); watchers[1].observe(document, {subtree: true, childList: true, characterData: true}) };
       const unwatch = () => { (watchers || []).forEach(w => w.disconnect()); watchers = null };
       const quiet = () => { if (!watchers) watch(); return document.readyState === 'complete' ? performance.now() - last : 0 };
-      return {find, info, aim, clicked, hover, set, prepare, reselect, submitField, typed, finish, count, arrived, press, submit, scroll, aimWheel, wheeled, observe, changes, settled, choose, option, snapshot, present, quiet, unwatch};
+      return {find, info, aim, clicked, hover, set, prepare, reselect, submitField, typed, finish, count, arrived, press, submit, scroll, aimWheel, wheeled, observe, changes, settled, choose, option, snapshot, inspect, present, quiet, unwatch};
     })();
     const reply = async x => { const {e, at, ...rest} = await x; return JSON.stringify(rest) };
 

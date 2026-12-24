@@ -20,6 +20,7 @@ struct BrowserSettingsView: View {
     @State private var notice: String?
     @State private var imported: Set<String> = []
     @State private var confirmsRemoval = false
+    @State private var picksUploadFolder = false
 
     private var account: Account { store.accounts.first { $0.id.uuidString == accountID } ?? store.accounts[0] }
     private var profile: ChromeCookies.Profile? { profiles.first { $0.id == profileID } ?? profiles.first }
@@ -36,6 +37,26 @@ struct BrowserSettingsView: View {
                 Text("Claude'un araçları")
             } footer: {
                 Text("Kapalıyken Claude yalnızca yerel sunucu sayfalarında (localhost) betik çalıştırır. Açarsan oturum açtığın sitelerde senin adına istek gönderebilir ve sayfanın sakladığı verileri okuyabilir. Tıklama ve yazma bu ayara bağlı değildir.")
+            }
+            Section {
+                ForEach(store.preferences.uploadFolders, id: \.self) { folder in
+                    HStack {
+                        Text((folder as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Button("Kaldır") { store.preferences.uploadFolders.removeAll { $0 == folder } }
+                            .accessibilityLabel("\(folder) klasörünü kaldır")
+                    }
+                }
+                Button("Klasör ekle…") { picksUploadFolder = true }
+                    .fileImporter(isPresented: $picksUploadFolder, allowedContentTypes: [.folder]) { result in
+                        guard case .success(let url) = result else { return }
+                        let path = url.standardizedFileURL.path(percentEncoded: false)
+                        if !store.preferences.uploadFolders.contains(path) { store.preferences.uploadFolders.append(path) }
+                    }
+            } header: {
+                Text("Dosya yükleme klasörleri")
+            } footer: {
+                Text("Claude proje klasöründeki dosyaları sayfalara yükleyebilir. Buraya eklediğin klasörlerdeki dosyaları da, sormadan, açık sayfaya yükleyebilir. Gizli dosya ve klasörler her zaman reddedilir.")
             }
             Section {
                 Picker("Tarayıcı", selection: $source) {

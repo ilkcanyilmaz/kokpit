@@ -274,6 +274,13 @@ struct BrowserToolTests {
         for path in ["/.env", "/.git/config", "/bag.txt", "/../proje-disi.txt", "/yok.png", ""] { #expect(!isAllowed(root.path + path), "\(path)") }
         #expect(!isAllowed("a.png"))
         #expect(!isAllowed(outside.path))
+        // Kullanıcının eklediği klasör kabul edilir; içindeki gizli dosya yine reddedilir.
+        let added = root.deletingLastPathComponent().appending(path: "belgeler")
+        try manager.createDirectory(at: added, withIntermediateDirectories: true)
+        for name in ["ikon.png", ".gizli"] { try Data("x".utf8).write(to: added.appending(path: name)) }
+        func result(_ name: String) -> Bool { if case .success = BrowserToolPolicy.uploadFile(added.path + name, roots: [root, added]) { true } else { false } }
+        #expect(result("/ikon.png") && !result("/.gizli") && !isAllowed(added.path + "/ikon.png"))
+        #expect(try JSONDecoder().decode(Preferences.self, from: Data("{}".utf8)).uploadFolders.isEmpty)
     }
 
     // MARK: JavaScript
