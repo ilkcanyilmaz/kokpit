@@ -9,11 +9,12 @@
 </p>
 
 <p align="center">
-  <a href="#macos-quick-start">Build from source</a> ·
+  <a href="https://github.com/ilkcanyilmaz/kokpit/releases/latest"><strong>Download for Mac</strong></a> ·
+  <a href="#build-from-source">Build from source</a> ·
   <a href="#watch-the-workflow">12-second tour</a> ·
   <a href="#on-your-iphone">iPhone companion</a> ·
   <a href="README.tr.md">Türkçe</a> ·
-  <a href="docs/releases/v0.1.0.md">Release notes</a>
+  <a href="docs/releases/v0.2.0.md">Release notes</a>
 </p>
 
 [![Kokpit on macOS showing a Claude Code session and a local hiking app preview alongside the project sidebar](docs/media/browser.png)](docs/media/browser.png)
@@ -45,6 +46,7 @@ sample project shown here.* [View stills](#inside-the-workspace)
 
 - **Work in parallel.** Open a task in its own Git worktree with **⇧⌘T**. Use **⌘K** to find an open tab, a previous conversation or a saved prompt.
 - **Keep accounts distinct.** Choose a default Claude account per project or a different account for a tab. Colored indicators identify the account in use.
+- **Read and edit files.** Open the file panel with **⌘E**, a file by name with **⌘P** or search the project with **⇧⌘F**. Code is highlighted and Markdown is rendered. If Claude changes a file you are editing, nothing is overwritten until you choose.
 - **Preview a change.** Open the browser with **⌘B**. Select an element to send its context to Claude, or take back control of the page.
 - **Try it on a phone.** Open an iOS simulator or Android emulator in the side panel with **+**. **Çalıştır** runs the project's own command, and Claude can tap, type and take screenshots on the device. iOS needs Xcode; Android needs Android Studio with a virtual device.
 - **Pick up where you left off.** Reopen project tabs and resume Claude conversations. Shell tabs start new processes. Optional saved output is read-only.
@@ -71,6 +73,19 @@ what it is doing and lets you answer when it asks.
 See [iPhone setup](#iphone-setup).*
 
 ## macOS quick start
+
+You need a Mac with macOS 26 or later.
+
+1. Download the DMG from the [latest release](https://github.com/ilkcanyilmaz/kokpit/releases/latest).
+2. Open it and drag **Kokpit** to **Applications**.
+3. Open Kokpit and choose a project folder with **⌘O**. **⌥⌘T** opens a shell.
+   **⌘T** starts Claude Code, which you install and sign in to separately.
+
+The app is signed and notarized by Apple. It can check for updates once a day
+if you allow it, or on request from **Kokpit → Güncellemeleri Denetle…**.
+Git features need Apple's command line tools (`xcode-select --install`).
+
+## Build from source
 
 Use macOS 26 or later, full Xcode with the macOS 26 SDK or newer, Git and
 XcodeGen. Open Xcode once to finish installing its tools. The test scripts use
@@ -99,7 +114,8 @@ To run the Mac suite with normal Xcode plug-in validation, use
 `./setup.sh --test`. If validation stops the build, approve the reviewed
 plug-in in Xcode first. The script uses a temporary test home and workspace.
 It does not install Kokpit in Applications. Running the app normally from
-Xcode can share local data with an existing installation.
+Xcode shares local data with an installed copy. A build from source does not
+check for updates.
 
 ## Try the demo
 
@@ -140,22 +156,21 @@ or build it yourself as described below. The TestFlight build is named
 **Kokpit Remote**.
 
 The phone app does not work on its own: it controls Kokpit running on your Mac.
-Before installing it, set up the Mac app from the [quick start](#macos-quick-start)
-on a Mac with macOS 26 or later. The Mac app is built from source; there is no
-download. Without a Mac, tap **Mac’in yok mu? Demoyu dene** on the pairing screen
+Before installing it, [download the Mac app](#macos-quick-start) on a Mac with
+macOS 26 or later. Without a Mac, tap **Mac’in yok mu? Demoyu dene** on the pairing screen
 to try the app with sample sessions.
 
 **You need**
 
-- The Mac app from the [quick start](#macos-quick-start), running on the same Mac.
-- Xcode with the iOS 26 SDK, [Go](https://go.dev/dl) 1.27.4 or newer, and an
+- The [Mac app](#macos-quick-start), running on your Mac.
+- To build the phone app yourself instead of using TestFlight: Xcode with the iOS 26 SDK, [Go](https://go.dev/dl) 1.27.4 or newer, and an
   iPhone with iOS 26 or later. A free Apple ID is enough to install on your
   own phone, but the app then expires after 7 days and needs reinstalling.
 - [Tailscale](https://tailscale.com) on the Mac, including its command-line tool.
   The phone joins the same tailnet with the Tailscale app, or with the
   Tailscale built into Kokpit.
 
-**Build and install**
+**Build and install** (skip this with TestFlight)
 
 1. Build the embedded Tailscale framework once. It is compiled from a pinned
    [libtailscale](https://github.com/tailscale/libtailscale) revision and is not
@@ -225,9 +240,9 @@ projects and sends nothing anywhere.
 
 ## Community
 
-[Contributing](CONTRIBUTING.md) · [Private security reports](SECURITY.md) · [macOS checks](.github/workflows/macos.yml) · [Preview notes](docs/releases/v0.1.0.md)
+[Contributing](CONTRIBUTING.md) · [Private security reports](SECURITY.md) · [macOS checks](.github/workflows/macos.yml) · [Release notes](docs/releases/v0.2.0.md)
 
-For a bug report, include the commit, OS version and a minimal example.
+For a bug report, include the Kokpit version or commit, OS version and a minimal example.
 Leave out raw terminal output, cookies, pairing codes and account details.
 
 ## Dependency review

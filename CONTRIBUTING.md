@@ -1,13 +1,13 @@
 # Contributing to Kokpit
 
-The first preview focuses on building and running the macOS app from source.
+Contributions build and run the macOS app from source.
 Small fixes to terminal behavior, accessibility, account separation, tests and
 documentation are welcome. The iPhone companion is experimental. Discuss
 changes to the remote protocol, stored data or dependencies before a large PR.
 
 ## Develop and test
 
-1. Follow the [macOS setup](README.md#macos-quick-start). Work on a topic branch.
+1. Follow the [macOS setup](README.md#build-from-source). Work on a topic branch.
    Change target settings in `project.yml`. XcodeGen regenerates the Xcode project.
 2. Keep user-facing strings in Turkish. Update the in-app help when a shortcut,
    setting or privacy choice changes.

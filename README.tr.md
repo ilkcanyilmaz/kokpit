@@ -9,11 +9,12 @@
 </p>
 
 <p align="center">
-  <a href="#macos-kurulumu">Kurulum</a> ·
+  <a href="https://github.com/ilkcanyilmaz/kokpit/releases/latest"><strong>Mac için indir</strong></a> ·
+  <a href="#kaynaktan-derleme">Kaynaktan derle</a> ·
   <a href="#patika">12 saniyelik tanıtım</a> ·
   <a href="#iphoneda">iPhone uygulaması</a> ·
   <a href="README.md">English</a> ·
-  <a href="docs/releases/v0.1.0.md#turkce">Sürüm notları</a>
+  <a href="docs/releases/v0.2.0.md#turkce">Sürüm notları</a>
 </p>
 
 [![Kokpit’te Claude Code oturumu ve yanında Patika uygulamasının yerel önizlemesi](docs/media/browser.png)](docs/media/browser.png)
@@ -43,6 +44,7 @@ web sayfası bu örnek projeye ait.*
 
 - **Paralel çalış.** **⇧⌘T** ile yeni görev için ayrı bir Git çalışma kopyası aç. **⌘K** ile açık sekmelerde, eski konuşmalarda ve kayıtlı istemlerde ara.
 - **Hesapları ayır.** Projeye varsayılan bir Claude hesabı ata. Aynı projede farklı bir hesapla sekme açıp hesapları renklerinden ayırt edebilirsin.
+- **Dosyaları oku ve düzenle.** **⌘E** ile dosya panelini aç, **⌘P** ile dosyayı adından bul, **⇧⌘F** ile projede ara. Kod renklendirilir, Markdown biçimli görünür. Düzenlediğin dosyayı Claude değiştirirse sen seçene kadar hiçbir şey ezilmez.
 - **Önizlemeyi paylaş.** **⌘B** ile tarayıcıyı aç. Bir sayfa öğesini seçip Claude’a gönder. İstediğin anda tarayıcının kontrolünü geri al.
 - **Telefonda dene.** Yan panelde **+** ile iOS simülatörünü ya da Android emülatörünü aç. **Çalıştır** projenin kendi komutunu çalıştırır; Claude cihazda dokunabilir, yazabilir ve ekran görüntüsü alabilir. iOS için Xcode, Android için sanal cihazı olan Android Studio gerekir.
 - **Kaldığın yere dön.** Proje sekmelerini yeniden açıp Claude konuşmalarını sürdürebilirsin. Kabuk sekmeleri yeni bir süreç başlatır. İsteğe bağlı kayıt, eski çıktıyı salt okunur olarak gösterir.
@@ -64,11 +66,28 @@ gösterir ve bir şey sorduğunda yanıt vermeni sağlar.
 - **Sonraki istemi gönder.** İstemini yaz ya da Claude’un önerdiğini gönder. Sonraki tur için modeli veya eforu değiştir.
 - **Terminali kullan.** Kabuk sekmeleri canlı akar. Ok, Esc, Tab ve Ctrl-C tuşları klavyenin üstündedir. Mac’teki sekme telefona sığacak şekilde daralabilir.
 - **Limitlerine bak.** Her Claude hesabının kullanımı, Mac’te ölçüldüğü haliyle.
+- **Ekran görüntüsü paylaş.** **Paylaş → Kokpit** ile bir görseli Mac’teki sekmenin istemine ekle. Açık Claude sekmeleri paylaşım menüsünde öneri olarak çıkar.
+- **Birden çok Mac eşleştir.** Başlıktan aralarında geçiş yap. Aynı Wi-Fi’deki ya da Tailscale ağındaki Mac’ler, Mac’te izin verdikten sonra QR kodu olmadan da eşleşir.
 
-*Görseller, yalnızca Debug derlemesindeki demo kipinde kurgu proje ve
-hesaplarla alındı. Bkz. [iPhone kurulumu](#iphone-kurulumu).*
+*Görseller, uygulamadaki demo kipinde kurgu proje ve hesaplarla alındı. Bkz. [iPhone kurulumu](#iphone-kurulumu).*
 
 ## macOS kurulumu
+
+macOS 26 veya üzerini çalıştıran bir Mac gerekir.
+
+1. [Son sürümden](https://github.com/ilkcanyilmaz/kokpit/releases/latest) DMG dosyasını indir.
+2. Dosyayı açıp **Kokpit**’i **Uygulamalar** klasörüne sürükle.
+3. Kokpit’i aç ve **⌘O** ile bir proje klasörü seç. **⌥⌘T** terminal açar.
+   **⌘T** Claude Code’u başlatır; onu ayrıca kurup giriş yapman gerekir.
+
+Uygulama imzalı ve Apple tarafından onaylı (notarized). İzin verirsen günde bir
+kez güncelleme denetler; **Kokpit → Güncellemeleri Denetle…** ile kendin de
+bakabilirsin. Git özellikleri için Apple’ın komut satırı araçları gerekir
+(`xcode-select --install`).
+
+<a id="kaynaktan-derleme"></a>
+
+## Kaynaktan derleme
 
 macOS 26 veya üzeri, macOS 26 SDK’sını ya da daha yenisini içeren tam Xcode,
 Git ve XcodeGen gerekir. Xcode’u bir kez açıp araçların kurulumunu tamamla.
@@ -91,7 +110,8 @@ open Kokpit.xcodeproj
 
 Mac testleri için `./setup.sh --test` çalıştır. Betik geçici bir kullanıcı
 klasörü ve çalışma alanı oluşturur. Uygulamayı Xcode’dan normal başlatmak
-mevcut Kokpit verilerini kullanabilir.
+kurulu Kokpit’le aynı verileri kullanır. Kaynaktan derlenen uygulama güncelleme
+denetlemez.
 
 <a id="gorev-sayaci"></a>
 
@@ -136,22 +156,21 @@ TestFlight’taki adı **Kokpit Remote**.
 
 Telefon uygulaması tek başına çalışmaz: Mac’te çalışan Kokpit’i yönetir.
 Kurmadan önce macOS 26 veya üzerini çalıştıran bir Mac’e
-[macOS kurulumundaki](#macos-kurulumu) Mac uygulamasını kur. Mac uygulaması
-kaynak koddan derlenir; indirilebilir sürümü yok. Mac’in yoksa eşleştirme
+[Mac uygulamasını kur](#macos-kurulumu). Mac’in yoksa eşleştirme
 ekranındaki **Mac’in yok mu? Demoyu dene** düğmesiyle uygulamayı örnek
 oturumlarla deneyebilirsin.
 
 **Gerekenler**
 
-- [macOS kurulumundaki](#macos-kurulumu) Mac uygulaması, aynı Mac’te çalışır halde.
-- iOS 26 SDK’lı Xcode, [Go](https://go.dev/dl) 1.27.4 veya üzeri ve iOS 26
+- Mac’inde çalışan [Mac uygulaması](#macos-kurulumu).
+- TestFlight yerine telefon uygulamasını kendin derleyeceksen: iOS 26 SDK’lı Xcode, [Go](https://go.dev/dl) 1.27.4 veya üzeri ve iOS 26
   ya da üzerini çalıştıran bir iPhone. Kendi telefonuna kurmak için ücretsiz
   Apple ID yeterli, ama uygulama 7 gün sonra açılmaz ve yeniden kurman gerekir.
 - Mac’te komut satırı aracıyla birlikte [Tailscale](https://tailscale.com).
   Telefon aynı ağa Tailscale uygulamasıyla ya da Kokpit’in içindeki
   Tailscale ile katılır.
 
-**Derle ve kur**
+**Derle ve kur** (TestFlight kullanıyorsan atla)
 
 1. Gömülü Tailscale çatısını bir kez derle. Sabitlenmiş bir
    [libtailscale](https://github.com/tailscale/libtailscale) sürümünden üretilir
@@ -165,7 +184,9 @@ oturumlarla deneyebilirsin.
 
 2. **KokpitMobile** şemasını ve iPhone’unu seç. Hedefin **Signing &
    Capabilities** bölümünde ekibini seç. Xcode paket kimliğinin alındığını
-   söylerse kendine ait bir kimlik yaz, örneğin `com.adin.kokpit`.
+   söylerse hedefin `KOKPIT_APP_ID` derleme ayarına kendi kimliğini yaz,
+   örneğin `com.adin.kokpit`. Paylaşım eklentisi ve uygulama grubu
+   (`group.<KOKPIT_APP_ID>`) bunu izler.
    `./setup.sh` yeniden çalışınca bu seçimler sıfırlanır.
 3. **⌘R** ile çalıştır. iOS isterse telefonda **Ayarlar → Genel → VPN ve
    Aygıt Yönetimi** altından geliştirici profiline güven.
@@ -180,13 +201,40 @@ oturumlarla deneyebilirsin.
 3. Telefon anahtarı Anahtar Zinciri’nde saklar ve kendiliğinden yeniden
    bağlanır. Telefonu kaybedersen Mac’te **Eşleştirmeyi sıfırla…** seç.
 
-Kodu gören ve Tailscale ağına erişebilen biri Mac’ini yönetebilir; kodu
-paylaşma. Bağlantı iki tarafta aynı sürümü istediği için Mac ve iPhone
-uygulamalarını birlikte güncelle.
+Kodsuz eşleştirmek için Mac’te **Telefon kodsuz eşleştirme isteyebilsin**
+seçeneğini de aç. Telefon o Mac’i **Ağdaki Mac’ler** altında listeler: aynı
+Wi-Fi’de, Kokpit’in içindeki Tailscale üzerinden ya da eşleşmiş başka bir Mac
+aracılığıyla. Mac’e dokun ve Mac’te açılan pencerede **İzin Ver**’i seç. Yeni
+Mac’leri sekme listesinin üstündeki Mac adından ekleyebilirsin.
 
-Arayüzü Mac olmadan denemek için Debug derlemesini simülatörde `-demo`
-başlatma parametresiyle çalıştır (**Product → Scheme → Edit Scheme →
-Arguments**). Kurgu projeler gösterir ve hiçbir yere bir şey göndermez.
+Kodu gören ve Tailscale ağına erişebilen biri Mac’ini yönetebilir; kodu
+paylaşma. Önce Mac uygulamasını, sonra iPhone uygulamasını güncelle: yeni Mac
+eski telefon uygulamasını kabul eder, tersi çalışmaz.
+
+**Telefondan uyanık tutma ve uyutma**
+
+Telefondaki menü Mac’in **Hep uyanık** ayarını gösterir ve **Mac'i uyut…**
+seçeneğini içerir. Uyutmak ek kurulum istemez, ama yalnızca Hep uyanık
+kapalıyken çalışır. Hep uyanık’ı değiştirmek yönetici izni ister: Mac’te Kokpit
+parolanı sorar, telefon soramaz ve uyarı gösterir. Telefondan da değiştirmek
+için yalnızca şu iki komuta parolasız izin verebilirsin:
+
+```sh
+sudo visudo -f /etc/sudoers.d/kokpit-keep-awake
+```
+
+`yourname` yerine macOS kısa kullanıcı adını (`id -un`) yazarak şu satırı ekle:
+
+```text
+yourname ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1
+```
+
+Geri almak için `sudo rm /etc/sudoers.d/kokpit-keep-awake` çalıştır.
+
+Arayüzü Mac olmadan denemek için ilk ekrandaki **Mac’in yok mu? Demoyu dene**
+düğmesine dokun. Simülatörde `-demo` başlatma parametresini de kullanabilirsin
+(**Product → Scheme → Edit Scheme → Arguments**). Demo kurgu projeler gösterir
+ve hiçbir yere bir şey göndermez.
 
 ## Katkı ve güvenlik
 

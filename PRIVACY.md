@@ -8,6 +8,12 @@ Sekmeyi kapatmak o sekmenin kaydını siler. Ayarı kapatmak Kokpit’in tüm te
 
 Varsayılan çalışma alanı `~/Library/Application Support/Kokpit/` altındadır. `workspace.json` proje yolları, sekme bilgileri ve tarayıcı adresleri içerebilir. Kokpit çalışma alanını, `scrollback/` içindeki kayıtları ve telefon anahtarını yalnızca dosya sahibine okuma ve yazma izniyle kaydeder. Bu izinler aynı macOS kullanıcısı adına çalışan diğer süreçlere karşı koruma sağlamaz. Hata bildirirken bu dosyaları paylaşma.
 
+## Dosyalar paneli
+
+Dosyalar panelinde düzenleyip kaydetmediğin metin, Kokpit kapansa da kaybolmasın diye çalışma alanının `drafts/` klasörüne düz metin olarak yedeklenir. `.env` gibi gizli dosyalar da buna dahildir. Yedek yalnızca dosya sahibine okuma ve yazma izniyle yazılır; dosyayı kaydedince ya da sekmeyi kaydetmeden kapatınca silinir.
+
+Markdown önizlemesi internetteki görselleri sen **Yükle** deyince indirir. Claude'un dosya gösterme aracı dosyayı panelde açar, içeriğini Claude'a döndürmez.
+
 ## Güncellemeler
 
 Kaynaktan derlenen Kokpit güncelleme denetlemez. İmzalı sürüm, güncellemeleri otomatik denetleyip denetlemeyeceğini ilk açılışlardan birinde sorar. İzin verirsen günde bir kez GitHub’daki `appcast.xml` dosyasını indirir. Bu istekte yalnızca Kokpit’in ve Sparkle’ın sürümü gider; sistem ve donanım bilgisi gönderilmez. Yeni sürüm, EdDSA imzası ve Developer ID imzası doğrulanınca, güncelleme penceresinde otomatik kurulumu seçmediysen senin onayınla kurulur. Tercihi **Ayarlar → Genel → Güncellemeler** altından değiştirebilirsin.
@@ -49,7 +55,7 @@ tarayıcıdaki veriler korunur.
 Erişim varsayılan olarak kapalıdır. Açıldığında eşleşen telefon tüm projeleri, terminal çıktılarını ve konuşmaları görebilir, terminalde komut çalıştırabilir. Erişimi yalnızca güvendiğin cihazlara ver.
 
 - Mac’te çalışan Tailscale ve komut satırı aracı gerekir. Kokpit yerel Tailscale durumunu etkin tünel adresiyle karşılaştırır. Doğrulama sağlanamazsa dinleme ve çıktı yakalama durur. Ağ durumu yaklaşık 10 saniyede bir denetlenir.
-- Bu sürümde telefon ve Mac, Tailscale üzerinden eşleştirme anahtarından türetilen bir anahtarla TLS kullanır. İki uygulamayı birlikte güncelle. Önceki sürümün şifresiz WebSocket bağlantısı desteklenmez.
+- Bu sürümde telefon ve Mac, Tailscale üzerinden eşleştirme anahtarından türetilen bir anahtarla TLS kullanır. Önce Mac, sonra iPhone uygulamasını güncelle. Önceki sürümün şifresiz WebSocket bağlantısı desteklenmez.
 - Erişim açıkken doğrulanan bağlantı adresinde sunucu çalıştığı sürece, telefon bağlı olmasa da terminal akışı için geçici dosyalar ve bellekte sekme başına son 384 KiB tutulabilir. Bu işlem terminal çıktısını saklama tercihinden bağımsızdır. Uygulama beklenmedik şekilde kapanırsa geçici dosyalar bir sonraki açılışa kadar kalabilir.
 - Eşleştirme kodu bir paroladır. QR kodunu tercih et. Bağlantıyı panoya kopyalarsan başka uygulamalar ve pano yöneticileri okuyabilir. Kokpit açık kaldığı sürece pano değişmediyse 60 saniye sonra temizlenir. Kodun kendisi geçerliliğini korur.
 - Mac anahtarı `remote-token` dosyasında tutar. iPhone’da yeni eşleştirmeler yalnızca cihaz kilidi açıkken erişilebilen Anahtar Zinciri kaydına yazılır.
