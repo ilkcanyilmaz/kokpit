@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Pencerenin altında hep görünen çubuk: solda Git, sağda etkin oturumun modeli, eforu ve hesabı.
+/// Pencerenin altında hep görünen çubuk: solda Git, sağda etkin oturumun modeli, eforu, hesabı ve performans göstergesi.
 struct BottomBar: View {
     let store: WorkspaceStore
     let usage: UsageMonitor
+    let performance: PerformanceMonitor
     let watcher: BranchWatcher
     let project: Project
     let directory: String
@@ -35,6 +36,10 @@ struct BottomBar: View {
             }
             Spacer(minLength: 8)
             if let session { sessionInfo(session) }
+            if performance.status != nil {
+                if session != nil { rule }
+                PerformanceGauge(monitor: performance, store: store)
+            }
         }
         .monospacedDigit()
         .font(.callout)

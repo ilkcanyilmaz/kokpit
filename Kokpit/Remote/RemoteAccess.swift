@@ -141,7 +141,7 @@ final class RemoteAccess {
     private var desk: PairingDesk?
     private var beacon: PairingBeacon?
     private let approver: PairingDesk.Approver
-    private var tap: TerminalTap?
+    private var capture: TerminalCapture?
     private var watcher: Task<Void, Never>?
     private let addressProvider: @Sendable () async -> String?
     private var token: String?
@@ -228,17 +228,10 @@ final class RemoteAccess {
             // Parçalar sırayla işlenmek zorundadır; ana kuyruk sırayı korur.
             DispatchQueue.main.async { MainActor.assumeIsolated { server?.output(sessionID, data) } }
         }
-        self.tap = tap
-        TerminalPane.onViewCreated = { [weak server] sessionID, view in
-            tap.attach(sessionID)
-            view.setHostLogging(directory: tap.directory(for: sessionID))
-            server?.reset(sessionID)
-        }
-        // Zaten açık sekmeler de bağlanır; onların o ana kadarki çıktısı yoktur, yeni çıktıyla birlikte dolar.
-        for (sessionID, view) in TerminalPane.views {
-            tap.attach(sessionID)
-            view.setHostLogging(directory: tap.directory(for: sessionID))
-        }
+        let capture = TerminalCapture(tap: tap, server: server)
+        self.capture = capture
+        TerminalPane.onViewCreated = { [weak capture] in capture?.viewCreated($0, $1) }
+        server.onClientsChanged = { [weak capture] in capture?.phonesChanged($0) }
         server.observe()
     }
 
@@ -266,7 +259,7 @@ final class RemoteAccess {
 
     /// Sekme kapandı: yakalanan çıktısı silinir.
     func forget(_ sessionID: UUID) {
-        tap?.detach(sessionID)
+        capture?.forget(sessionID)
         server?.forget(sessionID)
     }
 
@@ -278,11 +271,11 @@ final class RemoteAccess {
     }
 
     private func disconnect() {
-        if let tap {
+        if let capture {
             TerminalPane.onViewCreated = nil
-            for view in TerminalPane.views.values { view.setHostLogging(directory: nil) }
-            tap.stop()
-            self.tap = nil
+            server?.onClientsChanged = nil
+            capture.stop()
+            self.capture = nil
         }
         desk?.stop()
         desk = nil

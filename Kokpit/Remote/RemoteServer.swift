@@ -66,6 +66,8 @@ final class RemoteServer {
     @ObservationIgnored private var promptRefresh: Task<Void, Never>?
     @ObservationIgnored private let log = Logger(subsystem: "app.kokpit", category: "remote")
     private(set) var clientCount = 0
+    /// Bağlı telefon sayısı değişince, telefona ilk yanıt gitmeden önce çağrılır.
+    @ObservationIgnored var onClientsChanged: ((Int) -> Void)?
 
     init(store: WorkspaceStore, usage: UsageMonitor, token: String, sleepLock: SleepLock? = nil,
          sleeper: @escaping @MainActor () -> Void = { SleepLock.sleepNow() }) {
@@ -206,12 +208,15 @@ final class RemoteServer {
 
     private func sendReplay(of session: UUID, to client: Client) {
         let size = TerminalPane.sizes[session]
-        send(.output(session: session, data: buffers[session]?.replay ?? Data(), reset: true, cols: size?.cols ?? 0, rows: size?.rows ?? 0), to: client)
+        send(.output(session: session, data: replay(of: session), reset: true, cols: size?.cols ?? 0, rows: size?.rows ?? 0), to: client)
     }
 
     private func updateCount() {
         let count = clients.values.filter(\.isAuthenticated).count
-        if count != clientCount { clientCount = count }
+        if count != clientCount {
+            clientCount = count
+            onClientsChanged?(count)
+        }
         // Telefon bağlıyken Mac boşta uyumaz ve sistem arka plandaki Kokpit'i yavaşlatmaz (App Nap): yoksa çıktı takılır.
         if count > 0, activity == nil {
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Telefon Kokpit'e bağlı")
@@ -521,6 +526,19 @@ final class RemoteServer {
             send(.output(session: sessionID, data: Data(), reset: true, cols: 0, rows: 0), to: client)
         }
     }
+
+    /// Çıktı yakalanmaya başladı: saklanan çıktı sekmenin o anki ekranıyla başlar.
+    func seed(_ sessionID: UUID, with data: Data) {
+        var buffer = ReplayBuffer()
+        buffer.append(data)
+        buffers[sessionID] = buffer
+    }
+
+    /// Telefona gönderilecek ekran.
+    func replay(of sessionID: UUID) -> Data { buffers[sessionID]?.replay ?? Data() }
+
+    /// Çıktı yakalama durdu: eskiyen ekranlar bırakılır.
+    func dropBuffers() { buffers = [:] }
 
     // MARK: Durum
 

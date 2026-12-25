@@ -76,21 +76,7 @@ enum HistoryReader {
     }
 
     /// Claude Code'un konuşmaya verdiği ad: önce kullanıcının /rename ile verdiği, yoksa Claude'un ürettiği özet başlık.
-    /// Kayıt çok büyük olabildiği için satırlara bölünmez; ilgili satır sondan aranır.
-    static func sessionTitle(of file: URL) -> String? {
-        guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return nil }
-        let newline = Data([0x0A])
-        for (type, key) in [("custom-title", "customTitle"), ("ai-title", "aiTitle")] {
-            guard let hit = data.range(of: Data(#""type":"\#(type)""#.utf8), options: .backwards) else { continue }
-            let start = data.range(of: newline, options: .backwards, in: data.startIndex..<hit.lowerBound)?.upperBound ?? data.startIndex
-            let end = data.range(of: newline, in: hit.upperBound..<data.endIndex)?.lowerBound ?? data.endIndex
-            guard let object = try? JSONSerialization.jsonObject(with: data[start..<end]) as? [String: Any],
-                  object["type"] as? String == type,
-                  let title = (object[key] as? String).flatMap(cleanTitle) else { continue }
-            return title
-        }
-        return nil
-    }
+    static func sessionTitle(of file: URL) -> String? { TitleCache.shared.sessionTitle(of: file) }
 
     /// Claude Code başka hesaptan gelen ya da dallanan konuşmanın başlığına " (Branch)", " (Branch 2)" ekler; başlığı
     /// olmayan konuşmaya "Branched session" adını verir. İkisi de sekme adı olarak bir şey söylemez: ek atılır, genel ad
@@ -103,20 +89,23 @@ enum HistoryReader {
 
     /// Sekme adı: Claude'un başlığı, yoksa kullanıcının ilk iletisi.
     static func displayTitle(of file: URL) -> String? {
-        (sessionTitle(of: file) ?? title(of: file)).map { String($0.prefix(80)) }
+        TitleCache.shared.title(of: file).map { String($0.prefix(80)) }
+    }
+
+    /// Klasördeki kayıtlar, en yeni önce; içerikleri okunmaz.
+    private static func records(in directory: URL) -> [(file: URL, modified: Date)] {
+        let keys: [URLResourceKey] = [.contentModificationDateKey]
+        guard let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys) else { return [] }
+        return files.filter { $0.pathExtension == "jsonl" }.compactMap { file in
+            (try? file.resourceValues(forKeys: Set(keys)).contentModificationDate).map { (file, $0) }
+        }
+        .sorted { $0.modified > $1.modified }
     }
 
     /// En yeni konuşmalar önce. Başlık Claude'un özetidir; yoksa kullanıcının ilk iletisi.
     static func conversations(projectPath: String, configDir: String?, home: URL, limit: Int = 40) -> [Conversation] {
-        let directory = directory(projectPath: projectPath, configDir: configDir, home: home)
-        let keys: [URLResourceKey] = [.contentModificationDateKey]
-        guard let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys) else { return [] }
-        let dated = files.filter { $0.pathExtension == "jsonl" }.compactMap { file -> (URL, Date)? in
-            guard let date = try? file.resourceValues(forKeys: Set(keys)).contentModificationDate else { return nil }
-            return (file, date)
-        }
-        return dated.sorted { $0.1 > $1.1 }.prefix(limit).compactMap { file, date in
-            guard let title = sessionTitle(of: file) ?? title(of: file) else { return nil }
+        records(in: directory(projectPath: projectPath, configDir: configDir, home: home)).prefix(limit).compactMap { file, date in
+            guard let title = TitleCache.shared.title(of: file) else { return nil }
             return Conversation(id: file.deletingPathExtension().lastPathComponent, title: title, modified: date)
         }
     }
@@ -124,21 +113,28 @@ enum HistoryReader {
     /// Projenin tüm hesaplardaki son konuşmaları, en yeni önce. Açık sekmelerdeki konuşmalar (`open`) listelenmez.
     /// Hesapların konuşma klasörleri bağlantıyla paylaşılıyorsa aynı kayıt bir kez listelenir: önce `preferred` hesabı,
     /// sonra listedeki sırayla ilk hesap kaydı sahiplenir. Ayrı klasörlerdeki kopyalar ayrı konuşmalardır, ikisi de kalır.
+    /// Yalnızca listeye girecek kayıtlar açılır; görev iptal edilirse kalanlar okunmaz.
     static func recent(projectPath: String, accounts: [Account], excluding open: Set<String>, preferred: Account.ID? = nil,
-                       home: URL, limit: Int = 12) -> [RecentConversation] {
+                       home: URL, limit: Int = 12, perAccount: Int = 40) -> [RecentConversation] {
         let ordered = accounts.filter { $0.id == preferred } + accounts.filter { $0.id != preferred }
         var seen: Set<String> = []
-        var all: [RecentConversation] = []
+        var candidates: [(file: URL, id: String, modified: Date, account: Account)] = []
         for account in ordered {
             let folder = directory(projectPath: projectPath, configDir: account.configDir, home: home).resolvingSymlinksInPath()
-            for conversation in conversations(projectPath: projectPath, configDir: account.configDir, home: home)
-            where !open.contains(conversation.id) {
-                guard seen.insert(folder.appending(path: "\(conversation.id).jsonl").path(percentEncoded: false)).inserted else { continue }
-                all.append(RecentConversation(conversationID: conversation.id, title: conversation.title, modified: conversation.modified,
-                                              account: account.id, accountName: account.name))
+            for record in records(in: folder).prefix(perAccount) {
+                let id = record.file.deletingPathExtension().lastPathComponent
+                guard !open.contains(id), seen.insert(record.file.path(percentEncoded: false)).inserted else { continue }
+                candidates.append((record.file, id, record.modified, account))
             }
         }
-        return Array(all.sorted { $0.modified > $1.modified }.prefix(limit))
+        var found: [RecentConversation] = []
+        for candidate in candidates.sorted(by: { $0.modified > $1.modified }) {
+            guard found.count < limit, !Task.isCancelled else { break }
+            guard let title = TitleCache.shared.title(of: candidate.file) else { continue }
+            found.append(RecentConversation(conversationID: candidate.id, title: title, modified: candidate.modified,
+                                            account: candidate.account.id, accountName: candidate.account.name))
+        }
+        return found
     }
 
     /// Kullanıcının ilk iletisi. Sıkıştırılmış konuşmanın devamında ilk ileti Claude'un özetidir: özet kullanıcının asıl

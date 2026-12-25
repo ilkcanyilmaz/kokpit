@@ -38,7 +38,7 @@ struct KokpitApp: App {
 
     var body: some Scene {
         Window("Kokpit", id: "main") {
-            ContentView(store: store, browsers: services.browsers, usage: services.usage, turns: services.turns, sleep: services.sleep, devices: services.devices, files: services.files)
+            ContentView(store: store, browsers: services.browsers, usage: services.usage, turns: services.turns, sleep: services.sleep, performance: services.performance, devices: services.devices, files: services.files)
                 .environment(\.locale, Locale(identifier: "tr"))
                 .frame(minWidth: 760, minHeight: 440)
                 .modifier(HelpLauncher())

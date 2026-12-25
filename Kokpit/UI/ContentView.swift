@@ -7,6 +7,7 @@ struct ContentView: View {
     let usage: UsageMonitor
     let turns: TurnLog
     let sleep: SleepLock
+    let performance: PerformanceMonitor
     let devices: DeviceHub
     let files: FilesHub
     @State private var columns = NavigationSplitViewVisibility.automatic
@@ -21,7 +22,7 @@ struct ContentView: View {
             ZStack {
                 // Proje görünümü Genel bakış açıkken de ağaçta kalır; yoksa terminallerin süreçleri sonlanırdı.
                 if let project = store.selectedProject {
-                    ProjectView(context: SideContext(store: store, browsers: browsers, turns: turns, devices: devices, files: files), usage: usage, sleep: sleep, project: project,
+                    ProjectView(context: SideContext(store: store, browsers: browsers, turns: turns, devices: devices, files: files), usage: usage, sleep: sleep, performance: performance, project: project,
                                 isSidebarHidden: columns == .detailOnly)
                         .opacity(store.showsOverview ? 0 : 1)
                         .allowsHitTesting(!store.showsOverview)
@@ -214,6 +215,7 @@ private struct ProjectView: View {
     let context: SideContext
     let usage: UsageMonitor
     let sleep: SleepLock
+    let performance: PerformanceMonitor
     let project: Project
     let isSidebarHidden: Bool
     @AppStorage("sidePanelShare") private var sideShare = 0.5
@@ -313,7 +315,7 @@ private struct ProjectView: View {
                     .id(project.id)
                     .frame(height: min(max(historyHeight, 160), max(160, availableHeight * 0.62)))
             }
-            BottomBar(store: store, usage: usage, watcher: branch, project: project, directory: activeDirectory)
+            BottomBar(store: store, usage: usage, performance: performance, watcher: branch, project: project, directory: activeDirectory)
         }
         // Terminal zemini başlık çubuğunun altına kadar uzanır; başlık satırları onun yerinde çizilir.
         .background { Surface.terminal.ignoresSafeArea() }
@@ -704,9 +706,11 @@ private struct TabBar: View {
         let preferred = store.account(for: project).id
         let open = Set(store.projects.flatMap(\.sessions).map { store.conversationID(of: $0) })
         let home = FileManager.default.homeDirectoryForCurrentUser
-        let found = await Task.detached {
+        let reading = Task.detached(priority: .utility) {
             HistoryReader.recent(projectPath: path, accounts: accounts, excluding: open, preferred: preferred, home: home)
-        }.value
+        }
+        // Başka projeye geçilince süren okuma da durur; art arda geçişlerde taramalar üst üste binmez.
+        let found = await withTaskCancellationHandler { await reading.value } onCancel: { reading.cancel() }
         // Okuma sürerken proje ya da sekmeler değiştiyse sonuç atılır; yoksa eski projenin listesi yenisinin yerine geçebilir.
         guard !Task.isCancelled else { return }
         recent = found

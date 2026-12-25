@@ -2,7 +2,7 @@ import Foundation
 
 /// Terminal sekmelerinin ham çıktısını yakalar. Terminal kütüphanesi çıktıyı doğrudan vermediği için onun "kayıt"
 /// özelliği kullanılır: her çıktı parçası bir klasöre `log-0`, `log-1`… diye yazılır; burası onları sırayla okuyup siler.
-/// Yalnızca uzaktan erişim açıkken çalışır.
+/// Yalnızca bir telefon bağlıyken çalışır; kütüphane her parçayı ekrana vermeden önce diske yazdığı için boşuna açık tutulmaz.
 final class TerminalTap: @unchecked Sendable {
     private let base: String
     private let queue = DispatchQueue(label: "app.kokpit.tap")
@@ -35,6 +35,15 @@ final class TerminalTap: @unchecked Sendable {
         queue.sync {
             next[sessionID] = nil
             try? FileManager.default.removeItem(atPath: directory)
+        }
+    }
+
+    /// Bağlı sekme kalmadıysa klasörlere bakmayı bırakır.
+    func pause() {
+        queue.sync {
+            guard next.isEmpty else { return }
+            timer?.cancel()
+            timer = nil
         }
     }
 

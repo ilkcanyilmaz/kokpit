@@ -16,7 +16,13 @@ enum HelpContent {
                     "**Sekme çubuğu:** seçili projenin sekmeleri. Üstündeki satırda projenin adı, hesap seçici ve arama durur.",
                     "**Yan panel:** terminalin sağında açık gelir. Değişiklikler (⌘D), Dosyalar (⌘E), Tarayıcı (⌘B), iOS simülatörü (⇧⌘I), Android emülatörü (⇧⌘A), Tasarım (⇧⌘E) ve terminaller burada sekme olarak durur.",
                     "**Git alanı** (⌘Y) pencerenin altında açılır: dallar, commit'ler ve commit etme.",
-                    "**Alt çubuk:** solda Git, dal, commit edilmemiş dosya sayısı, Çek ve Gönder; sağda model, efor ve hesap.",
+                    "**Alt çubuk:** solda Git, dal, commit edilmemiş dosya sayısı, Çek ve Gönder; sağda model, efor, hesap ve performans göstergesi.",
+                ]),
+                .init(title: "Performans göstergesi", items: [
+                    "Alt çubuğun en sağındaki sayı, Kokpit ile oturumlarının (başlattıkları komutlar dahil) o an kullandığı bellektir; beş saniyede bir yenilenir.",
+                    "**Rengi** sayıya değil etkisine bakar. Gri: her şey yolunda. Sarı: Mac'in belleği daraldı ya da yazdığın harfler geç çiziliyor. Kırmızı: bellek doldu ya da yazma belirgin takılıyor.",
+                    "**Tıklayınca** nedeni, yazma gecikmesi ve oturumların bellek ile işlemci kullanımı açılır. Oturuma tıklayınca ona gidersin.",
+                    "Boştaki bir Claude oturumunun yanındaki ok onu yeniden başlatır: belleği boşalır, konuşma kaldığı yerden sürer. Kokpit hiçbir oturumu kendiliğinden kapatmaz.",
                 ]),
                 .init(title: "Kaldığın yerden açılış", items: [
                     "Uygulamayı kapatıp açtığında projelerin, sekmelerin ve açık paneller geri gelir.",
@@ -600,6 +606,7 @@ enum HelpContent {
                 .init(title: "Nerede ne saklanır", items: [
                     "Projelerin, sekmelerin, hesap listen, tercihlerin ve limit ölçümlerin: `~/Library/Application Support/Kokpit`.",
                     "Terminal çıktısı (açıksa) aynı klasörde, yalnızca senin okuyabileceğin dosyalarda.",
+                    "Geç çizilen harflerin kaydı aynı klasörde, `yazma-gecikmesi.json` dosyasında: yalnızca süreler, saat ve sekmenin kimliği. Yazdığın metin ve bastığın tuşlar kaydedilmez.",
                     "Konuşmaların Kokpit'te değil, Claude Code'un kendi klasörlerinde durur; Kokpit onları okur ve hesaplar arası taşırken kopyalar.",
                 ]),
                 .init(title: "Ağa çıkanlar", items: [

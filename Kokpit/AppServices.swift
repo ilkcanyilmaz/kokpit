@@ -13,6 +13,7 @@ final class AppServices {
     let sleep = SleepLock()
     let updater = Updater()
     let remote: RemoteAccess
+    let performance: PerformanceMonitor
     private var scrollbackTimer: Timer?
     private var termination: (any DispatchSourceSignal)?
     private let bridge: HookBridge?
@@ -25,6 +26,8 @@ final class AppServices {
         let store = WorkspaceStore(fileURL: WorkspaceStore.defaultFileURL)
         self.store = store
         sleep.start()
+        performance = PerformanceMonitor(store: store, workspace: WorkspaceStore.defaultFileURL)
+        performance.start()
         let turns = turns
         let directory = RuntimeDirectory.make(beside: WorkspaceStore.defaultFileURL)
         remote = RemoteAccess(store: store, usage: usage, workspace: WorkspaceStore.defaultFileURL, temporary: directory, sleepLock: sleep)

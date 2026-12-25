@@ -90,6 +90,7 @@ struct TerminalPane: NSViewRepresentable {
         view.wantsMetal = usesMetal
         Self.views[sessionID] = view
         context.coordinator.sessionID = sessionID
+        view.watchOutput()
         Self.onViewCreated?(sessionID, view)
 
         // Önceki açılıştan kalan çıktı, süreç başlamadan önce soluk olarak geri yazılır.
@@ -331,7 +332,84 @@ final class KokpitTerminalView: LocalProcessTerminalView {
             // Kütüphane, macOS pencereyi "görünmüyor" bildirince çizimi durdurur ve yazılan harf ancak bildirim değişince
             // ekrana gelir. Bildirimin yanlış ya da geç gelmesi yazmayı bekletmesin diye gösterilen terminal hep çizer; gizliler durur.
             suspendsRenderingWhenNotVisible = !isShown
+            probe.isActive = isShown
+            if isShown, !oldValue { shownAt = ProcessInfo.processInfo.systemUptime }
         }
+    }
+
+    // MARK: Gecikme
+
+    nonisolated let probe = TypingProbe()
+    private(set) var shownAt: TimeInterval?
+    /// Yazılan bir harf ekrana çizildi; süreleriyle bildirilir.
+    static var onTyped: ((KokpitTerminalView, TypingSample) -> Void)?
+    /// Karesi hazırlanmış, ekrana verilmeyi bekleyen harfi olan terminaller.
+    private static var framedViews: [KokpitTerminalView] = []
+
+    /// Çıktıyı izlemeye başlar. Kütüphane yalnızca "çıktı işlendi" der, içeriğini vermez.
+    func watchOutput() {
+        // Hazırlanan her karede `rangeChanged` çağrılsın diye.
+        notifyUpdateChanges = true
+        setProcessOutputHandler { [weak self] in self?.outputApplied() }
+    }
+
+    /// Ayrıştırma iş parçacığında çalışır.
+    nonisolated func outputApplied() {
+        if probe.output(now: ProcessInfo.processInfo.systemUptime) { scheduleRedrawCheck() }
+    }
+
+    nonisolated private func scheduleRedrawCheck() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + TypingProbe.redrawDelay) { [weak self] in
+            MainActor.assumeIsolated { self?.checkRedraw() }
+        }
+    }
+
+    /// Kütüphane, çizimi ekranın tazeleme sinyaline bırakır; sinyal gelmezse yazılan harf ekranda görünmez. Sinyal
+    /// zamanında gelmediyse kare burada çizilir.
+    private func checkRedraw() {
+        switch probe.check(now: ProcessInfo.processInfo.systemUptime) {
+        case .done: break
+        case .later: scheduleRedrawCheck()
+        case .redraw: redrawNow()
+        }
+    }
+
+    private func redrawNow() {
+        guard window != nil else { return }
+        // Kütüphanenin kareyi sinyal beklemeden hazırlayan tek açık yolu.
+        viewDidUnhide()
+        guard !isUsingMetalRenderer else { return }
+        noteFrame()
+        displayIfNeeded()
+    }
+
+    override func rangeChanged(source: TerminalView, startY: Int, endY: Int) {
+        super.rangeChanged(source: source, startY: startY, endY: endY)
+        noteFrame()
+    }
+
+    private func noteFrame() {
+        guard probe.framed(now: ProcessInfo.processInfo.systemUptime) else { return }
+        // Metal kareyi kendi iş parçacığında verir; orada ölçüm kare hazırlanınca biter.
+        if isUsingMetalRenderer { finishSample() } else if !Self.framedViews.contains(self) { Self.framedViews.append(self) }
+    }
+
+    /// Bir terminal çizimini bitirdi (`TerminalView.onFramePresented`).
+    static func framePresented() {
+        guard !framedViews.isEmpty else { return }
+        let views = framedViews
+        framedViews = []
+        views.forEach { $0.finishSample() }
+    }
+
+    private func finishSample() {
+        if let sample = probe.presented(now: ProcessInfo.processInfo.systemUptime) { Self.onTyped?(self, sample) }
+    }
+
+    /// Tuş yazı mı: ⌘/⌃ kısayolları, oklar, Return, Esc ve silme sayılmaz.
+    static func isText(_ characters: String?, _ modifiers: NSEvent.ModifierFlags) -> Bool {
+        guard modifiers.isDisjoint(with: [.command, .control]), let scalar = characters?.unicodeScalars.first else { return false }
+        return scalar.value >= 0x20 && scalar.value != 0x7F && !(0xF700...0xF8FF).contains(scalar.value)
     }
 
     // MARK: Çizim
