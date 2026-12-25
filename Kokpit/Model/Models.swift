@@ -68,6 +68,8 @@ struct Session: Identifiable, Codable, Hashable, Sendable {
     var accountID: Account.ID?
     /// Geçmişten açılan sekmede sürdürülen Claude Code konuşması. `nil`: konuşmanın kimliği sekmenin kimliğidir.
     var conversationID: String?
+    /// Kullanıcının sekmeye Kokpit'te verdiği ad; her zaman öne geçer. `nil`: ad kendiliğinden belirlenir.
+    var name: String?
     /// Claude Code'un konuşmaya verdiği özet başlık (ya da /rename ile verilen ad); sekme adı olarak gösterilir.
     var summary: String?
     /// Paralel oturumun kendi çalışma kopyası ve dalı; yoksa sekme proje klasöründe çalışır.

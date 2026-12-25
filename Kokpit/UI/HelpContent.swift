@@ -35,7 +35,8 @@ enum HelpContent {
             sections: [
                 .init(title: "Sekme açmak ve kapatmak", items: [
                     "Sekme çubuğunda + ile Claude oturumu aç. Yanındaki ok terminal, yeni görev ve başka hesap seçeneklerini gösterir.",
-                    "Sekmeye sağ tıklayınca: **Yan panele al**, **Başka hesapla devam et**, **Sekmeyi kapat**.",
+                    "Sekmeye sağ tıklayınca: **Yeniden adlandır…**, **Yan panele al**, **Başka hesapla devam et**, **Sekmeyi kapat**.",
+                    "Sekmenin adını Claude'un konuşmaya verdiği başlık belirler. **Yeniden adlandır…** ile verdiğin ad kalıcıdır: yeni iletiler, hesap değişikliği ve yeniden başlatma onu değiştirmez. Adı boş kaydedersen sekme otomatik adına döner. Kenar çubuğundaki ve yan paneldeki sekmelerde de sağ tıkla açılır.",
                     "⌘W odağın bulunduğu sekmeyi kapatır: ana alandaki ya da yan paneldeki terminali, tarayıcıdaysan tarayıcı sekmesini, Dosyalar'daysan açık dosyayı. Çalışan ya da seni bekleyen sekme kapanmadan önce sorulur.",
                     "Kenar çubuğunda projenin yanındaki oka tıklayınca altındaki sekmeler gizlenir. Gizliyken projenin yanındaki simge, sekmelerinden en çok ilgi isteyenin durumunu gösterir.",
                     "Bir simgenin adını ve ne işe yaradığını görmek için imleci üzerinde beklet.",
@@ -91,6 +92,7 @@ enum HelpContent {
                     "Araç çubuğundaki hesap menüsünden başka bir hesap seçince proje o hesaba geçer: yeni sekmeler o hesapla açılır.",
                     "O projede başka hesapla açık Claude sekmeleri de geçer: sekmedeki Claude kapatılır ve yeni hesapta yeniden başlatılır. Sekme yerinde kalır; eski hesaptaki konuşma kaydı silinmez.",
                     "Önce bir uyarı çıkar. **Konuşmayı taşı** konuşmayı öbür hesabın klasörüne kopyalar ve orada sürdürür. Claude Code taşınan konuşmayı başka hesaba ait sayar ve ilk açılışta \"This session belongs to another account\" diye onay ister; **Copy to … and continue** seçilince devam eder.",
+                    "Taşınan konuşmada sekmenin adı değişmez.",
                     "**Yeni konuşma başlat** konuşmayı taşımaz: sekme yeni hesapta boş bir konuşmayla açılır, Claude Code'un hesap sorusu çıkmaz. Claude önceki konuşmayı bilmez; eski konuşma eski hesabın geçmişinde kalır ve oradan açılabilir.",
                     "**Yalnızca yeni sekmeler** açık sekmelere dokunmaz. **Bir daha sorma; hep böyle yap** işaretliyse seçimin hatırlanır ve uyarı bir daha çıkmaz.",
                     "Claude çalışıyorsa geçiş tur bitimini bekler; sekmenin üstündeki şerit bunu söyler. **Şimdi geç** turu keser ve hemen geçer (yarım kalan adım kaybolur), **Vazgeç** sekmeyi eski hesabında bırakır.",

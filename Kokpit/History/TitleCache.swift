@@ -8,7 +8,9 @@ final class TitleCache: @unchecked Sendable {
     /// Bir başlık türünün son bulunan değeri ve o türün nereye kadar arandığı.
     private struct Mark {
         var scanned = 0
-        var title: String?
+        /// Kayıttaki ad, olduğu gibi.
+        var raw: String?
+        var title: String? { raw.flatMap(HistoryReader.cleanTitle) }
     }
 
     private struct Entry {
@@ -19,6 +21,8 @@ final class TitleCache: @unchecked Sendable {
         var generated = Mark()
         /// Claude'un başlığı yoksa kullanıcının ilk iletisi; henüz bakılmadıysa dıştaki `nil`.
         var first: String??
+        /// Konuşma başka bir konuşmanın dalıysa onun kimliği; ilk ileti satırı henüz yazılmadıysa dıştaki `nil`.
+        var origin: String??
     }
 
     private let lock = NSLock()
@@ -34,8 +38,17 @@ final class TitleCache: @unchecked Sendable {
     }
 
     /// Claude'un başlığı, yoksa kullanıcının ilk iletisi.
-    func title(of file: URL) -> String? {
+    /// Başka hesaba taşınan konuşmayı Claude Code yeni kimlikli bir dala kopyalar ve dala, konuşmadaki kısa bir iletiyi
+    /// ("evet", "tamam") ad olarak verir. Konuşma aynı konuşma olduğundan dalın değil ilk konuşmanın adı kullanılır;
+    /// kullanıcı dala /rename ile kendisi ad verdiyse o geçerlidir.
+    func title(of file: URL) -> String? { title(of: file, visited: []) }
+
+    private func title(of file: URL, visited: Set<String>) -> String? {
         guard var entry = entry(for: file) else { return nil }
+        if let raw = entry.custom.raw, !HistoryReader.isBranchName(raw) { return entry.custom.title }
+        let visited = visited.union([file.deletingPathExtension().lastPathComponent.lowercased()])
+        if let origin = entry.origin ?? nil, !visited.contains(origin),
+           let title = title(of: file.deletingLastPathComponent().appending(path: "\(origin).jsonl"), visited: visited) { return title }
         if let title = entry.custom.title ?? entry.generated.title { return title }
         if let first = entry.first { return first }
         let first = HistoryReader.title(of: file)
@@ -57,7 +70,9 @@ final class TitleCache: @unchecked Sendable {
         if let known, known.inode == inode, known.size < size, known.custom.scanned <= data.count, known.generated.scanned <= data.count {
             entry.custom = known.custom
             entry.generated = known.generated
+            entry.origin = known.origin
         }
+        if entry.origin == nil { entry.origin = Self.origin(in: data) }
         var read = advance(&entry.custom, in: data, type: "custom-title", key: "customTitle")
         if entry.custom.title == nil { read += advance(&entry.generated, in: data, type: "ai-title", key: "aiTitle") }
         lock.withLock {
@@ -65,6 +80,20 @@ final class TitleCache: @unchecked Sendable {
             bytes += read
         }
         return entry
+    }
+
+    /// Dalın kopyalanan satırları kaynak konuşmayı `forkedFrom` ile gösterir; ilk ileti satırına bakmak yeter.
+    /// - Returns: o satır henüz yazılmadıysa `nil`, konuşma dal değilse içteki `nil`.
+    private static func origin(in data: Data) -> String?? {
+        var start = data.startIndex
+        while let end = data.range(of: Data([0x0A]), in: start..<data.endIndex)?.lowerBound {
+            defer { start = end + 1 }
+            guard let object = (try? JSONSerialization.jsonObject(with: data[start..<end])) as? [String: Any], object["uuid"] is String else { continue }
+            // Kimlik dosya adına gider; yalnızca UUID biçimindeki değer kabul edilir.
+            let id = (object["forkedFrom"] as? [String: Any])?["sessionId"] as? String
+            return .some(id.flatMap { UUID(uuidString: $0) != nil ? $0.lowercased() : nil })
+        }
+        return nil
     }
 
     /// Henüz bakılmamış satırlarda türün son satırını sondan arar. Kayıt çok büyük olabildiği için satırlara bölünmez.
@@ -79,7 +108,7 @@ final class TitleCache: @unchecked Sendable {
             let start = data.range(of: newline, options: .backwards, in: tail.lowerBound..<hit.lowerBound)?.upperBound ?? tail.lowerBound
             let end = data.range(of: newline, in: hit.upperBound..<data.count)?.lowerBound ?? data.count
             let object = (try? JSONSerialization.jsonObject(with: data[start..<end])) as? [String: Any]
-            mark.title = object?["type"] as? String == type ? (object?[key] as? String).flatMap(HistoryReader.cleanTitle) : nil
+            mark.raw = object?["type"] as? String == type ? object?[key] as? String : nil
         }
         mark.scanned = data.range(of: newline, options: .backwards, in: tail)?.upperBound ?? tail.lowerBound
         return read

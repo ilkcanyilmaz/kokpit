@@ -23,6 +23,8 @@ struct HookEvent: Equatable, Sendable {
     var message: String?
     /// Claude Code'un o anki konuşma kimliği; /clear ya da /resume sonrasında değişir.
     var claudeSessionID: String?
+    /// Konuşmanın neden başladığı: `startup`, `resume`, `clear`, `compact`.
+    var source: String?
 
     static func parse(_ line: some StringProtocol) -> HookEvent? {
         let parts = line.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
@@ -31,6 +33,7 @@ struct HookEvent: Equatable, Sendable {
         if parts.count == 3, let payload = try? JSONSerialization.jsonObject(with: Data(parts[2].utf8)) as? [String: Any] {
             event.notificationType = payload["notification_type"] as? String
             event.message = payload["message"] as? String
+            event.source = payload["source"] as? String
             // Kimlik komut satırına gider; yalnızca UUID biçimindeki değer kabul edilir.
             event.claudeSessionID = (payload["session_id"] as? String).flatMap { UUID(uuidString: $0) != nil ? $0.lowercased() : nil }
         }

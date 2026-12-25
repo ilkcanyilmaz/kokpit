@@ -87,7 +87,12 @@ enum HistoryReader {
         return text.isEmpty || text == "Branched session" ? nil : text
     }
 
-    /// Sekme adı: Claude'un başlığı, yoksa kullanıcının ilk iletisi.
+    /// Adı Claude Code mu verdi: başka hesaba taşınan ya da dallanan konuşmanın adı " (Branch)" ile biter ya da genel addır.
+    static func isBranchName(_ title: String) -> Bool {
+        cleanTitle(title) != title.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Sekme adı: Claude'un başlığı, yoksa kullanıcının ilk iletisi. Dallanan konuşmada ilk konuşmanın adıdır.
     static func displayTitle(of file: URL) -> String? {
         TitleCache.shared.title(of: file).map { String($0.prefix(80)) }
     }

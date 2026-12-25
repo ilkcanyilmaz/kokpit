@@ -130,6 +130,7 @@ final class WorkspaceStore {
     }
 
     func title(for session: Session) -> String {
+        if let name = session.name { return name }
         // Claude sekmesinde konuşmanın özeti, terminalin kendi başlığından ("Claude Code") daha çok şey söyler.
         // Eski kayıtlarda Claude Code'un dallanma adı ("Branched session (Branch 2)") kalmış olabilir.
         if session.kind == .claude, let summary = session.summary.flatMap(HistoryReader.cleanTitle) { return summary }
@@ -862,9 +863,11 @@ final class WorkspaceStore {
         if event.name == .sessionStart, let current = event.claudeSessionID, current != conversationID(of: session) {
             update(session.id) {
                 $0.conversationID = current
-                $0.summary = nil
+                // Başka hesaba taşınan konuşmayı Claude Code yeni kimlikli bir dalda sürdürür: konuşma aynıdır, ad da kalır.
+                if !movedConversations.contains(session.id) || event.source == "clear" { $0.summary = nil }
             }
         }
+        if event.name == .userPromptSubmit || event.source == "clear" { movedConversations.remove(session.id) }
         answered[session.id] = nil
         let old = status(of: session.id)
         // Aynı anda çalışan başka bir aracın olayı, ekranda bekleyen izin sorusunu kapatmış sayılmasın.
@@ -966,6 +969,11 @@ final class WorkspaceStore {
         }
         guard let new = addSession(.claude, to: project.id, account: accountID, conversationID: conversation,
                                    worktreePath: session.worktreePath, branch: session.branch) else { return nil }
+        update(new) {
+            if $0.name == nil { $0.name = session.name }
+            if !isOpen { $0.summary = session.summary }
+        }
+        if !isOpen { movedConversations.insert(new) }
         if !isOpen, let draft = draft?.trimmingCharacters(in: .whitespacesAndNewlines), !draft.isEmpty { drafts[new] = draft }
         if moveProject, account(for: project).id == old.id { setAccount(accountID, for: project.id) }
         let position = project.sessions.firstIndex { $0.id == sessionID }
@@ -1039,6 +1047,7 @@ final class WorkspaceStore {
                 $0.summary = nil
             }
             newConversations.insert(sessionID)
+            movedConversations.remove(sessionID)
         } else {
             let conversation = conversationID(of: session)
             if project.sessions.contains(where: { $0.id != sessionID && conversationID(of: $0) == conversation && account($0.accountID).id == accountID }) {
@@ -1048,6 +1057,7 @@ final class WorkspaceStore {
             // Kesilen turda Claude o an yazıyor olabilir: yarım kalmış son satır kopyalanmaz.
             guard transfer(session, in: project, to: target, wholeLinesOnly: busy, home: home) else { return false }
             update(sessionID) { $0.accountID = accountID }
+            movedConversations.insert(sessionID)
         }
         statuses[sessionID] = nil
         dropInputs(of: sessionID)
@@ -1069,6 +1079,8 @@ final class WorkspaceStore {
     /// Hesap değişince yeni konuşma kimliği verilen sekmeler: konuşma dosyası henüz yoksa o kimlikle yeni konuşma başlatılır.
     /// Diske yazılmaz; uygulama kapanınca dosya hâlâ yoksa sekme kimliksiz başlar.
     private(set) var newConversations: Set<Session.ID> = []
+    /// Konuşması başka hesaba taşınan ve orada henüz ileti yazılmamış sekmeler. Diske yazılmaz.
+    private var movedConversations: Set<Session.ID> = []
 
     /// Konuşma kaydını sekmenin hesabından hedef hesabın klasörüne kopyalar; olmazsa nedenini `errorMessage`a yazar.
     private func transfer(_ session: Session, in project: Project, to target: Account, wholeLinesOnly: Bool = false, home: URL) -> Bool {
@@ -1147,6 +1159,15 @@ final class WorkspaceStore {
     func setRemoteFitIgnored(_ ignored: Bool, for sessionID: Session.ID) {
         guard remoteFits[sessionID] != nil else { return }
         if ignored { remoteFitsIgnored.insert(sessionID) } else { remoteFitsIgnored.remove(sessionID) }
+    }
+
+    /// Adı değiştirilen sekme.
+    var sessionRenaming: Session.ID?
+
+    /// Sekmeye kullanıcının verdiği adı yazar; boş ad sekmeyi kendiliğinden belirlenen adına döndürür.
+    func rename(_ sessionID: Session.ID, to name: String) {
+        let line = name.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(80).trimmingCharacters(in: .whitespaces)
+        update(sessionID) { $0.name = line.isEmpty ? nil : line }
     }
 
     /// Açılış komutu düzenlenen terminal sekmesi.
@@ -1367,6 +1388,7 @@ final class WorkspaceStore {
     }
 
     private func forget(_ sessionID: Session.ID) {
+        movedConversations.remove(sessionID)
         started.remove(sessionID)
         exits[sessionID] = nil
         liveTitles[sessionID] = nil

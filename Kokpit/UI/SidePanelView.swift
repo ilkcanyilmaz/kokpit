@@ -282,6 +282,7 @@ private struct SideHeader: View {
         .onHover { hovered = $0 ? chip.id : (hovered == chip.id ? nil : hovered) }
         .help(title)
         .contextMenu {
+            if let id = chip.tab.sessionID { Button("Yeniden adlandır…") { context.store.sessionRenaming = id } }
             Button("Yeni pencereye taşı") { context.detach(chip, in: project) }
             if let id = chip.tab.sessionID { Button("Ana alana al") { store.returnToMain(id) } }
             Divider()

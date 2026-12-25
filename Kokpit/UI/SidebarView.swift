@@ -189,6 +189,8 @@ struct SidebarView: View {
         .tag(Item.session(project.id, session.id))
         .help(store.accounts.count > 1 ? "\(title)\nSekme hesabı: \(account.name)" : title)
         .contextMenu {
+            Button("Yeniden adlandır…") { store.sessionRenaming = session.id }
+            Divider()
             Button("Sekmeyi kapat") { store.requestClose(session.id) }
         }
     }

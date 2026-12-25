@@ -80,6 +80,9 @@ struct ContentView: View {
         .sheet(item: Binding { store.sessionEditingStartup.map(SessionReference.init) } set: { store.sessionEditingStartup = $0?.id }) { reference in
             StartupCommandSheet(store: store, sessionID: reference.id)
         }
+        .sheet(item: Binding { store.sessionRenaming.map(SessionReference.init) } set: { store.sessionRenaming = $0?.id }) { reference in
+            RenameSheet(store: store, sessionID: reference.id)
+        }
         .confirmationDialog(
             "Sekme kapatılsın mı?",
             isPresented: Binding { store.sessionPendingClose != nil } set: { if !$0 { store.sessionPendingClose = nil } },
@@ -131,6 +134,46 @@ private struct StartupCommandSheet: View {
 
     private func save() {
         store.setStartupCommand(command, for: sessionID)
+        dismiss()
+    }
+}
+
+/// Sekmenin adı: kullanıcının verdiği ad kalıcıdır, boş bırakılırsa ad yeniden kendiliğinden belirlenir.
+struct RenameSheet: View {
+    let store: WorkspaceStore
+    let sessionID: Session.ID
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @FocusState private var isFocused: Bool
+
+    private var session: Session? { store.project(containing: sessionID)?.sessions.first { $0.id == sessionID } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Sekmeyi yeniden adlandır").font(.headline)
+            Text("Verdiğin ad, sen değiştirene kadar kalır. Boş bırakırsan sekme otomatik adına döner.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            TextField("Sekme adı", text: $name, prompt: Text("Otomatik ad"))
+                .textFieldStyle(.roundedBorder)
+                .focused($isFocused)
+                .onSubmit(save)
+            HStack {
+                Spacer()
+                Button("Vazgeç", role: .cancel) { dismiss() }
+                Button("Kaydet", action: save).keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 400)
+        .onAppear {
+            name = session.map(store.title(for:)) ?? ""
+            isFocused = true
+        }
+    }
+
+    private func save() {
+        store.rename(sessionID, to: name)
         dismiss()
     }
 }
@@ -778,6 +821,7 @@ private struct TabBar: View {
         .onTapGesture { store.selectSession(session.id, in: project.id) }
         .onHover { hovered = $0 ? session.id : (hovered == session.id ? nil : hovered) }
         .contextMenu {
+            Button("Yeniden adlandır…") { store.sessionRenaming = session.id }
             if sessions.count > 1 {
                 Button("Yan panele al") { store.moveToSide(session.id) }
             }
