@@ -111,6 +111,9 @@ struct PerformanceDetails: View {
             }
         }
         .monospacedDigit()
+        // Pencere, açıldığı alt çubuğun tek satır sınırını ve soluk rengini devralır; uyarı cümlesi kesilmesin.
+        .lineLimit(nil)
+        .foregroundStyle(.primary)
         .padding(16)
         .frame(width: 400)
     }

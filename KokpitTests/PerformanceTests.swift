@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import SwiftTerm
+import SwiftUI
 import Testing
 @testable import Kokpit
 
@@ -248,6 +249,21 @@ struct PerformanceTests {
         status.typing = summary([200, 220])
         #expect(PerformanceMonitor.explanation(.strained, status) { _ in nil }.contains("programın yanıtı geç geldi"))
         #expect(PerformanceMonitor.explanation(.normal, status) { _ in nil } == "Her şey yolunda.")
+    }
+
+    /// Pencere tek satırlık alt çubuktan açılır; onun sınırını devralıp uyarı cümlesini kesmemelidir.
+    @MainActor @Test func uyariCumlesiAltCubugunTekSatirinaSigdirilmaz() throws {
+        let folder = try temporaryFolder()
+        let store = WorkspaceStore(fileURL: folder.appending(path: "workspace.json"))
+        let monitor = PerformanceMonitor(store: store, workspace: folder.appending(path: "workspace.json"))
+        let status = PerformanceMonitor.Status(pressure: 2, largestOutside: .init(name: "com.apple.Virtualization.VirtualMachine", bytes: 14 << 30))
+        monitor.apply(status)
+        monitor.apply(status)
+        #expect(monitor.level == .strained)
+        let details = PerformanceDetails(monitor: monitor, store: store) {}
+        let free = NSHostingView(rootView: details).fittingSize.height
+        let inBar = NSHostingView(rootView: details.lineLimit(1)).fittingSize.height
+        #expect(free > 0 && inBar == free)
     }
 
     @Test func surecBellegiAltSurecleriyleToplanir() throws {
