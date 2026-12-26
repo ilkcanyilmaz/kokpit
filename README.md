@@ -19,7 +19,7 @@
 
 [![Kokpit on macOS showing a Claude Code session and a local hiking app preview alongside the project sidebar](docs/media/browser.png)](docs/media/browser.png)
 
-**macOS 26+** · **iOS 26+ companion (experimental)** · **Native SwiftUI** · **Turkish interface** · **MIT**
+**macOS 26+** · **iOS 26+ companion (experimental)** · **Native SwiftUI** · **English and Turkish interface** · **MIT**
 
 Kokpit keeps terminals and Claude Code sessions together by project. A side panel
 next to them holds the diff, your files, a browser, a phone simulator or another
@@ -51,7 +51,7 @@ sample project shown here.* [View stills](#inside-the-workspace)
 - **Keep accounts distinct.** Choose a default Claude account per project or a different account for a tab. Colored indicators identify the account in use.
 - **Read and edit files.** Open the file panel with **⌘E**, a file by name with **⌘P** or search the project with **⇧⌘F**. Code is highlighted and Markdown is rendered. If Claude changes a file you are editing, nothing is overwritten until you choose.
 - **Preview a change.** Open the browser with **⌘B**. Select an element to send its context to Claude. Claude can click, type and check the page itself, and you can take back control at any time.
-- **Try it on a phone.** Open an iOS simulator or Android emulator in the side panel with **+**. **Çalıştır** runs the project's own command, and Claude can tap, type and take screenshots on the device. iOS needs Xcode; Android needs Android Studio with a virtual device.
+- **Try it on a phone.** Open an iOS simulator or Android emulator in the side panel with **+**. **Run** starts the project's own command, and Claude can tap, type and take screenshots on the device. iOS needs Xcode; Android needs Android Studio with a virtual device.
 - **Pick up where you left off.** Reopen project tabs and resume Claude conversations. Shell tabs start new processes. Optional saved output is read-only.
 
 ## On your iPhone
@@ -85,8 +85,14 @@ You need a Mac with macOS 26 or later.
    **⌘T** starts Claude Code, which you install and sign in to separately.
 
 The app is signed and notarized by Apple. It can check for updates once a day
-if you allow it, or on request from **Kokpit → Güncellemeleri Denetle…**.
+if you allow it, or on request from **Kokpit → Check for Updates…**.
 Git features need Apple's command line tools (`xcode-select --install`).
+
+Kokpit follows the system language: Turkish on a Turkish Mac, English on any
+other. You can choose one yourself in **Settings → General → Language**.
+Version 0.2.0 is in Turkish only; English comes with the next release and is
+already in a [build from source](#build-from-source). The iPhone companion is
+in Turkish for now.
 
 ## Build from source
 
@@ -131,7 +137,7 @@ author and has no remote.
 2. Press **⌥⌘T** and run `./count.sh`. It should print `2`.
 3. Run `printf '%s\n' '[ ] Write a test' >> tasks.txt` once. Run `./count.sh`
    again. The result should be `3`.
-4. Press **⌘D** for **Değişiklikler** and select `tasks.txt`. You should see
+4. Press **⌘D** for **Changes** and select `tasks.txt`. You should see
    one added line. In the terminal, `git diff -- tasks.txt` shows the same change.
 5. If you have Claude Code installed and signed in, press **⌘T**. Ask
    “Explain how count.sh counts tasks without changing any files.”
@@ -196,19 +202,19 @@ to try the app with sample sessions.
 
 **Pair**
 
-1. On the Mac, open **Kokpit → Ayarlar → Telefon** and turn on
-   **Telefondan erişime izin ver**. Kokpit listens only on the Mac's Tailscale
+1. On the Mac, open **Kokpit → Settings → Phone** and turn on
+   **Allow access from the phone**. Kokpit listens only on the Mac's Tailscale
    address.
-2. Choose **Eşleştirme kodunu göster**. On the phone, tap **QR kodunu tara**
+2. Choose **Show pairing code**. On the phone, tap **QR kodunu tara**
    and scan the code. Without a camera, copy the pairing link on the Mac and
    paste it under **Bağlantıyla eşleştir**.
 3. The phone stores the key in its Keychain and reconnects on its own.
-   If you lose the phone, choose **Eşleştirmeyi sıfırla…** on the Mac.
+   If you lose the phone, choose **Reset pairing…** on the Mac.
 
-To pair without the code, also turn on **Telefon kodsuz eşleştirme isteyebilsin**
+To pair without the code, also turn on **Let phones ask to pair without a code**
 on the Mac. The phone then lists the Mac under **Ağdaki Mac’ler**: on the same
 Wi-Fi, through the Tailscale built into Kokpit, or through a Mac it is already
-paired with. Tap it and choose **İzin Ver** in the window that opens on the Mac.
+paired with. Tap it and choose **Allow** in the window that opens on the Mac.
 Add more Macs from the Mac name at the top of the session list.
 
 Anyone who has the code and can reach your tailnet can control the Mac. Do not
@@ -217,11 +223,12 @@ older iPhone app, but not the other way around.
 
 **Keep-awake and sleep from the phone**
 
-The phone menu shows the Mac's **Hep uyanık** setting and has **Mac'i uyut…**.
-Sleep works without extra setup, but only while Hep uyanık is off. Changing
-Hep uyanık needs administrator rights. On the Mac, Kokpit asks for your
-password. The phone cannot do that, so it shows a notice instead, unless you
-allow exactly these two commands without a password:
+The phone menu shows the Mac's **Hep uyanık** (Always awake) setting and has
+**Mac'i uyut…** (Put the Mac to sleep). Sleep works without extra setup, but
+only while Hep uyanık is off. Changing Hep uyanık needs administrator rights.
+On the Mac, Kokpit asks for your password. The phone cannot do that, so it
+shows a notice instead, unless you allow exactly these two commands
+without a password:
 
 ```sh
 sudo visudo -f /etc/sudoers.d/kokpit-keep-awake

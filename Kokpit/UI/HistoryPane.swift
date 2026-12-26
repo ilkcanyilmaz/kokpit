@@ -45,31 +45,33 @@ struct HistoryPane: View {
 
         var title: String {
             switch self {
-            case .dropStash: "Stash silinsin mi?"
-            case .deleteTag: "Etiket silinsin mi?"
-            case .pushTag: "Etiket uzak depoya gönderilsin mi?"
-            case .removeWorktree: "Çalışma kopyası kaldırılsın mı?"
-            case .rebase(let ref, let head): "\(head) dalı \(ref.name) üzerine taşınsın mı?"
+            case .dropStash: String(localized: "Stash silinsin mi?")
+            case .deleteTag: String(localized: "Etiket silinsin mi?")
+            case .pushTag: String(localized: "Etiket uzak depoya gönderilsin mi?")
+            case .removeWorktree: String(localized: "Çalışma kopyası kaldırılsın mı?")
+            case .rebase(let ref, let head): String(localized: "\(head) dalı \(ref.name) üzerine taşınsın mı?")
             }
         }
 
         var action: String {
             switch self {
-            case .dropStash: "Stash'i sil"
-            case .deleteTag: "Etiketi sil"
-            case .pushTag: "Gönder"
-            case .removeWorktree: "Kopyayı kaldır"
-            case .rebase: "Rebase yap"
+            case .dropStash: String(localized: "Stash'i sil")
+            case .deleteTag: String(localized: "Etiketi sil")
+            case .pushTag: String(localized: "git.push", defaultValue: "Gönder")
+            case .removeWorktree: String(localized: "Kopyayı kaldır")
+            case .rebase: String(localized: "Rebase yap")
             }
         }
 
         var message: String {
             switch self {
-            case .dropStash(let stash): "\(stash.title)\n\nStash'teki değişiklikler listeden kalkar. Sonuç iletisindeki komutla bir süre geri getirilebilir."
-            case .deleteTag(let ref): "\(ref.name) etiketi yalnızca bu Mac'ten silinir; uzak depodaki etikete dokunulmaz. Gösterdiği commit silinmez."
-            case .pushTag(let ref): "\(ref.name) etiketi uzak depoya gönderilir ve depoyu kullanan herkes görür. Gönderilmiş etiketi geri almak zordur."
-            case .removeWorktree(let tree): "\(tree.path) klasörü kaldırılır. \(tree.branch.map { "\($0) dalı" } ?? "Commit'leri") silinmez. Klasörde kaydedilmemiş değişiklik varsa git kaldırmayı reddeder."
-            case .rebase(let ref, let head): "\(head) dalının \(ref.name) dalında olmayan commit'leri \(ref.name) dalının ucuna yeniden yazılır; hash'leri değişir. Bu commit'ler henüz gönderilmemiş. Çakışma çıkarsa çakışma bölümünde çözersin ya da vazgeçersin."
+            case .dropStash(let stash): String(localized: "\(stash.title)\n\nStash'teki değişiklikler listeden kalkar. Sonuç iletisindeki komutla bir süre geri getirilebilir.")
+            case .deleteTag(let ref): String(localized: "\(ref.name) etiketi yalnızca bu Mac'ten silinir; uzak depodaki etikete dokunulmaz. Gösterdiği commit silinmez.")
+            case .pushTag(let ref): String(localized: "\(ref.name) etiketi uzak depoya gönderilir ve depoyu kullanan herkes görür. Gönderilmiş etiketi geri almak zordur.")
+            case .removeWorktree(let tree):
+                tree.branch.map { String(localized: "\(tree.path) klasörü kaldırılır. \($0) dalı silinmez. Klasörde kaydedilmemiş değişiklik varsa git kaldırmayı reddeder.") }
+                    ?? String(localized: "\(tree.path) klasörü kaldırılır. Commit'leri silinmez. Klasörde kaydedilmemiş değişiklik varsa git kaldırmayı reddeder.")
+            case .rebase(let ref, let head): String(localized: "\(head) dalının \(ref.name) dalında olmayan commit'leri \(ref.name) dalının ucuna yeniden yazılır; hash'leri değişir. Bu commit'ler henüz gönderilmemiş. Çakışma çıkarsa çakışma bölümünde çözersin ya da vazgeçersin.")
             }
         }
 
@@ -101,9 +103,15 @@ struct HistoryPane: View {
     @AppStorage("historyDetailWidth") private var detailWidth = 310.0
 
     private enum CompactPane: String, CaseIterable {
-        case branches = "Dallar"
-        case commits = "Commit’ler"
-        case detail = "Commit"
+        case branches, commits, detail
+
+        var label: LocalizedStringKey {
+            switch self {
+            case .branches: "Dallar"
+            case .commits: "Commit’ler"
+            case .detail: "Commit"
+            }
+        }
     }
 
     @State private var compactPane = CompactPane.commits
@@ -184,7 +192,7 @@ struct HistoryPane: View {
                 Button("Commit'i sil", role: .destructive) { Task { await model.drop(commit) } }
                 Button("Vazgeç", role: .cancel) {}
             } message: { commit in
-                Text("\(commit.shortID) · \(commit.subject)\n\nCommit ve getirdiği değişiklikler \(model.headBranch?.name ?? "bu") dalının geçmişinden çıkarılır; sonraki commit'ler yeniden yazılır. Sonraki commit'ler buna dayanıyorsa işlem yapılmaz.")
+                Text("\(commit.shortID) · \(commit.subject)\n\nCommit ve getirdiği değişiklikler \(model.headBranch?.name ?? String(localized: "bu")) dalının geçmişinden çıkarılır; sonraki commit'ler yeniden yazılır. Sonraki commit'ler buna dayanıyorsa işlem yapılmaz.")
             }
             .confirmationDialog(model.pendingBranchDeletion?.ref.kind == .remote ? "Dal uzak depodan silinsin mi?" : "Dal silinsin mi?",
                                 isPresented: Binding { model.pendingBranchDeletion != nil } set: { if !$0 { model.pendingBranchDeletion = nil } },
@@ -215,7 +223,7 @@ struct HistoryPane: View {
                     .disabled(tagName.trimmingCharacters(in: .whitespaces).isEmpty)
                 Button("Vazgeç", role: .cancel) {}
             } message: { target in
-                Text("\(target.commit?.subject ?? "Üzerinde olduğun commit") etiketlenir. Açıklama yazarsan açıklamalı (annotated) etiket olur. Etiket yalnızca bu Mac'te oluşur; uzak depoya ayrıca gönderirsin.")
+                Text("\(target.commit?.subject ?? String(localized: "Üzerinde olduğun commit")) etiketlenir. Açıklama yazarsan açıklamalı (annotated) etiket olur. Etiket yalnızca bu Mac'te oluşur; uzak depoya ayrıca gönderirsin.")
             }
     }
 
@@ -224,7 +232,7 @@ struct HistoryPane: View {
         VStack(spacing: 0) {
             HStack {
                 Picker("Git geçmişi", selection: $compactPane) {
-                    ForEach(CompactPane.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    ForEach(CompactPane.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -286,9 +294,9 @@ struct HistoryPane: View {
                     Label("Bütün dallar", systemImage: "arrow.triangle.branch").tag(HistoryModel.Scope.all)
                 }
                 worktreeGroup
-                refGroup("Yerel", .local, key: "local", symbol: "arrow.triangle.branch")
-                refGroup("Uzak", .remote, key: "remote", symbol: "arrow.triangle.branch")
-                refGroup("Etiketler", .tag, key: "tags", symbol: "tag")
+                refGroup(String(localized: "Yerel"), .local, key: "local", symbol: "arrow.triangle.branch")
+                refGroup(String(localized: "Uzak"), .remote, key: "remote", symbol: "arrow.triangle.branch")
+                refGroup(String(localized: "Etiketler"), .tag, key: "tags", symbol: "tag")
                 stashGroup
                 if isFilteringRefs, RefTree.filter(model.refs, query: refFilter).isEmpty, matching(model.stashes.map(\.title)).isEmpty {
                     Text("Eşleşen dal ya da etiket yok.").font(.caption).foregroundStyle(.secondary)
@@ -332,7 +340,9 @@ struct HistoryPane: View {
         .padding(.bottom, 4)
         .help(tree.path)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Şu an bakılan: \(tree.isMain ? "ana klasör" : "çalışma kopyası") \(tree.name)")
+        .accessibilityLabel(tree.isMain
+            ? String(localized: "Şu an bakılan: ana klasör \(tree.name)")
+            : String(localized: "Şu an bakılan: çalışma kopyası \(tree.name)"))
     }
 
     @ViewBuilder
@@ -355,7 +365,7 @@ struct HistoryPane: View {
             Image(systemName: tree.isMain ? "house.fill" : "square.on.square.fill").foregroundStyle(color).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(tree.name).lineLimit(1).truncationMode(.middle)
-                Text(tree.isPrunable ? "klasör yok" : (tree.branch ?? "dalsız · \(tree.head.prefix(7))"))
+                Text(tree.isPrunable ? String(localized: "klasör yok") : (tree.branch ?? String(localized: "dalsız · \(tree.head.prefix(7))")))
                     .font(.caption2)
                     .foregroundStyle(tree.isPrunable ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                     .lineLimit(1)
@@ -371,7 +381,11 @@ struct HistoryPane: View {
         .tag(HistoryModel.Scope.ref(tree.branch.map { "refs/heads/\($0)" } ?? tree.head))
         .help(tree.path)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(tree.isMain ? "Ana klasör" : "Çalışma kopyası") \(tree.name), \(tree.branch ?? "dalsız")\(tree.isCurrent ? ", şu an burada" : "")")
+        .accessibilityLabel([
+            tree.isMain ? String(localized: "Ana klasör \(tree.name)") : String(localized: "Çalışma kopyası \(tree.name)"),
+            tree.branch ?? String(localized: "dalsız"),
+            tree.isCurrent ? String(localized: "şu an burada") : nil,
+        ].compactMap(\.self).joined(separator: ", "))
         .contextMenu {
             Button("Terminal sekmesinde aç", systemImage: "terminal") { open(tree, kind: .shell) }
                 .disabled(tree.isPrunable)
@@ -498,7 +512,7 @@ struct HistoryPane: View {
             }
         }
         .tag(HistoryModel.Scope.ref(ref.full))
-        .accessibilityLabel(ref.isHead ? "\(ref.name), geçerli dal" : ref.name)
+        .accessibilityLabel(ref.isHead ? String(localized: "\(ref.name), geçerli dal") : ref.name)
         .help(ref.name)
         .contextMenu {
             if ref.kind != .tag {
@@ -546,8 +560,8 @@ struct HistoryPane: View {
     private var scopeLabel: String {
         switch model.scope {
         case .head: "HEAD"
-        case .all: "Bütün dallar"
-        case .ref(let full): model.refs.first { $0.full == full }?.name ?? model.stashes.first { $0.id == full }.map { "stash · \($0.title)" } ?? String(full.prefix(8))
+        case .all: String(localized: "Bütün dallar")
+        case .ref(let full): model.refs.first { $0.full == full }?.name ?? model.stashes.first { $0.id == full }.map { String(localized: "stash · \($0.title)") } ?? String(full.prefix(8))
         }
     }
 
@@ -624,7 +638,7 @@ struct HistoryPane: View {
         let isBlocked = isWorking || model.isSwitching || model.conflict != nil
         return Menu {
             Button("Uzak depoya bak (fetch)") { Task { await model.perform(.fetch) } }.disabled(isBlocked)
-            Section("\(head?.name ?? "Dal") dalı") {
+            Section(head.map { String(localized: "\($0.name) dalı") } ?? String(localized: "Dal dalı")) {
                 Button("Çek (git ayarındaki yöntemle)") { Task { await model.perform(.pull(.configured)) } }
                 Button("Merge ile çek") { Task { await model.perform(.pull(.merge)) } }
                 Button("Rebase ile çek") { Task { await model.perform(.pull(.rebase)) } }
@@ -643,7 +657,7 @@ struct HistoryPane: View {
         .help("Fetch, çekme yöntemi, gönderme ve yenileme")
         .accessibilityLabel("Uzak depo işlemleri")
         .confirmationDialog("\(head?.name ?? "") dalı uzak depoya gönderilsin mi?", isPresented: $confirmsPush) {
-            Button("Gönder") { Task { await model.perform(.push) } }
+            Button(String(localized: "git.push", defaultValue: "Gönder")) { Task { await model.perform(.push) } }
             Button("Vazgeç", role: .cancel) {}
         } message: {
             Text(pushMessage(head))
@@ -737,21 +751,21 @@ struct HistoryPane: View {
         let prompt = GitService.conflictPrompt(conflict, directory: directory)
         if let session = store.activeSession, session.kind == .claude {
             store.requestInput(prompt)
-            model.notice = "İstem Claude sekmesine yazıldı; göndermek için Return'e bas."
+            model.notice = String(localized: "İstem Claude sekmesine yazıldı; göndermek için Return'e bas.")
         } else {
             store.addSession(.claude, initialPrompt: prompt)
-            model.notice = "Çakışmaları çözmesi için yeni bir Claude sekmesi açıldı."
+            model.notice = String(localized: "Çakışmaları çözmesi için yeni bir Claude sekmesi açıldı.")
         }
     }
 
     private func pushMessage(_ head: GitRef?) -> String {
         guard let head else { return "" }
         let ahead = head.track.split(separator: " ").first { $0.hasPrefix("↑") }.map { String($0.dropFirst()) }
-        if let ahead { return "\(ahead) commit gönderilecek. Gönderilen commit'ler uzak depoda herkese görünür." }
+        if let ahead { return BottomBar.pushMessage(ahead: Int(ahead) ?? 0) }
         if head.track.isEmpty, !model.refs.contains(where: { $0.kind == .remote && GitService.localName(ofRemote: $0.name) == head.name }) {
-            return "Bu dal uzak depoda yok; oluşturulacak. Gönderilen commit'ler uzak depoda herkese görünür."
+            return String(localized: "Bu dal uzak depoda yok; oluşturulacak.") + " " + BottomBar.pushMessage(ahead: 0)
         }
-        return "Gönderilen commit'ler uzak depoda herkese görünür."
+        return BottomBar.pushMessage(ahead: 0)
     }
 
     /// Listenin ilk satırı: commit edilmemiş dosyalar. Hiçbir commit seçili değilken bu satır seçilidir.
@@ -831,7 +845,7 @@ struct HistoryPane: View {
         }
         .contextMenu {
             Button("Hash'i kopyala") { copy(commit.id) }
-            Button("Claude'a gönder") { store.requestInput("\(commit.shortID) commit'i (\(commit.subject)) hakkında: ") }
+            Button("Claude'a gönder") { store.requestInput(String(localized: "\(commit.shortID) commit'i (\(commit.subject)) hakkında: ")) }
                 .disabled(store.activeSession == nil)
             Divider()
             Button("Bu commit'e etiket ekle…") { tagName = ""; tagMessage = ""; tagTarget = TagTarget(commit: commit) }
@@ -849,19 +863,19 @@ struct HistoryPane: View {
         .id(commit.id)
     }
 
-    private static let locale = Locale(identifier: "tr")
+    private static let locale = AppLanguage.locale
 
     static func deletionMessage(_ deletion: HistoryModel.BranchDeletion) -> String {
         let name = deletion.ref.name
         if deletion.ref.kind == .remote {
-            let shared = "\(name) uzak depodan silinir; bu, depoyu kullanan herkesi etkiler. Yerel dalın varsa silinmez."
-            return deletion.unique > 0
-                ? "\(shared)\n\nSon fetch'e göre bu dalda bu Mac'teki başka hiçbir dalda olmayan \(deletion.unique) commit var; silinirse onlara yalnızca hash'leriyle ulaşılır."
-                : "\(shared)\n\nSon fetch'e göre bütün commit'leri bu Mac'te başka bir dalda da duruyor."
+            let shared = String(localized: "\(name) uzak depodan silinir; bu, depoyu kullanan herkesi etkiler. Yerel dalın varsa silinmez.")
+            return shared + "\n\n" + (deletion.unique > 0
+                ? String(localized: "Son fetch'e göre bu dalda bu Mac'teki başka hiçbir dalda olmayan \(deletion.unique) commit var; silinirse onlara yalnızca hash'leriyle ulaşılır.")
+                : String(localized: "Son fetch'e göre bütün commit'leri bu Mac'te başka bir dalda da duruyor."))
         }
         return deletion.unique > 0
-            ? "\(name) dalında başka hiçbir dalda ya da uzak depoda olmayan \(deletion.unique) commit var. Dal silinirse bu commit'lere yalnızca hash'leriyle ulaşılır ve git bir süre sonra onları temizler."
-            : "\(name) yerel dalı silinir. Bütün commit'leri başka bir dalda ya da uzak depoda duruyor; hiçbir commit kaybolmaz. Uzak depodaki dal silinmez."
+            ? String(localized: "\(name) dalında başka hiçbir dalda ya da uzak depoda olmayan \(deletion.unique) commit var. Dal silinirse bu commit'lere yalnızca hash'leriyle ulaşılır ve git bir süre sonra onları temizler.")
+            : String(localized: "\(name) yerel dalı silinir. Bütün commit'leri başka bir dalda ya da uzak depoda duruyor; hiçbir commit kaybolmaz. Uzak depodaki dal silinmez.")
     }
 
     static func dateLabel(_ date: Date, now: Date = Date()) -> String {

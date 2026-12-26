@@ -35,15 +35,15 @@ struct LaunchView: View {
             }
             VStack(spacing: 0) {
                 if let project {
-                    LaunchAction("agent", "Claude oturumu aç", "⌘T") { store.addSession(.claude, to: project.id) }
+                    LaunchAction("agent", String(localized: "Claude oturumu aç"), "⌘T") { store.addSession(.claude, to: project.id) }
                     Divider().padding(.leading, 44)
-                    LaunchAction("terminal", "Terminal aç", "⌥⌘T") { store.addSession(.shell, to: project.id) }
+                    LaunchAction("terminal", String(localized: "Terminal aç"), "⌥⌘T") { store.addSession(.shell, to: project.id) }
                     Divider().padding(.leading, 44)
-                    LaunchAction("branch", "Ayrı çalışma kopyasında görev aç", "⇧⌘T") { store.isNamingWorktree = true }
+                    LaunchAction("branch", String(localized: "Ayrı çalışma kopyasında görev aç"), "⇧⌘T") { store.isNamingWorktree = true }
                 } else {
-                    LaunchAction("folder-add", "Proje klasörü aç…", "⌘O") { store.isPickingProject = true }
+                    LaunchAction("folder-add", String(localized: "Proje klasörü aç…"), "⌘O") { store.isPickingProject = true }
                     Divider().padding(.leading, 44)
-                    LaunchAction("cockpit", "Başlangıç rehberi", "⌘?") { openWindow(id: "help") }
+                    LaunchAction("cockpit", String(localized: "Başlangıç rehberi"), "⌘?") { openWindow(id: "help") }
                 }
             }.padding(4).card()
             Button { store.isPaletteOpen = true } label: {

@@ -19,9 +19,9 @@ enum LiveLimits {
 
         var message: String? {
             switch self {
-            case .missingCLI: "Claude Code bulunamadı."
-            case .login: "Bu hesapla Claude Code’a giriş yap."
-            case .project: "Bu hesapla Kokpit’te güvendiğin bir projede Claude Code’u aç."
+            case .missingCLI: String(localized: "Claude Code bulunamadı.")
+            case .login: String(localized: "Bu hesapla Claude Code’a giriş yap.")
+            case .project: String(localized: "Bu hesapla Kokpit’te güvendiğin bir projede Claude Code’u aç.")
             case .unavailable: nil
             }
         }

@@ -200,7 +200,7 @@ final class RemoteAccess {
     private func storageFailed() {
         stop()
         store.preferences.remoteAccess = false
-        failure = "Eşleştirme anahtarı güvenle okunamadı veya kaydedilemedi. Erişim kapalı. Dosya izinlerini kontrol et veya eşleştirmeyi sıfırla."
+        failure = String(localized: "Eşleştirme anahtarı güvenle okunamadı veya kaydedilemedi. Erişim kapalı. Dosya izinlerini kontrol et veya eşleştirmeyi sıfırla.")
     }
 
     private func updateAddress(_ address: String?) {
@@ -211,7 +211,7 @@ final class RemoteAccess {
         }
         disconnect()
         guard let address, RemoteNetwork.isTailscale(address) else {
-            failure = "Tailscale doğrulanamadı. Mac’te Tailscale ve komut satırı aracını kontrol et."
+            failure = String(localized: "Tailscale doğrulanamadı. Mac’te Tailscale ve komut satırı aracını kontrol et.")
             return
         }
         let server = RemoteServer(store: store, usage: usage, token: token, sleepLock: sleepLock)

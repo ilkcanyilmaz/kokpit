@@ -6,11 +6,11 @@ struct PaletteItem: Identifiable, Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .sessions: "Açık oturumlar"
-            case .history: "Geçmiş konuşmalar"
-            case .commands: "Komutlar"
-            case .prompts: "Kayıtlı istemler"
-            case .search: "Konuşmalarda geçenler (bütün projeler)"
+            case .sessions: String(localized: "Açık oturumlar")
+            case .history: String(localized: "Geçmiş konuşmalar")
+            case .commands: String(localized: "Komutlar")
+            case .prompts: String(localized: "Kayıtlı istemler")
+            case .search: String(localized: "Konuşmalarda geçenler (bütün projeler)")
             }
         }
     }

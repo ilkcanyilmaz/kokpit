@@ -84,19 +84,24 @@ final class WorkspaceStore {
                 let copied = (try? FileManager.default.copyItem(at: fileURL, to: backup)) != nil
                 canSave = copied
                 errorMessage = copied
-                    ? "Projeler ve sekmeler okunamadı; boş bir çalışma alanı açıldı. Eski dosya duruyor:\n\(backup.path(percentEncoded: false).abbreviatingHome)"
-                    : "Projeler ve sekmeler okunamadı ve dosyanın yedeği alınamadı. Üzerine yazmamak için bu oturumda değişiklikler kaydedilmeyecek:\n\(fileURL.path(percentEncoded: false).abbreviatingHome)"
+                    ? String(localized: "Projeler ve sekmeler okunamadı; boş bir çalışma alanı açıldı. Eski dosya duruyor:\n\(backup.path(percentEncoded: false).abbreviatingHome)")
+                    : String(localized: "Projeler ve sekmeler okunamadı ve dosyanın yedeği alınamadı. Üzerine yazmamak için bu oturumda değişiklikler kaydedilmeyecek:\n\(fileURL.path(percentEncoded: false).abbreviatingHome)")
             }
         }
         if state.selectedProjectID == nil { state.selectedProjectID = state.projects.first?.id }
         if !state.accounts.contains(where: \.isDefault) {
-            state.accounts.insert(Account(name: "Varsayılan"), at: 0)
+            state.accounts.insert(Account(name: Self.defaultAccountName), at: 0)
+        } else if let index = state.accounts.firstIndex(where: { $0.isDefault && ["Varsayılan", "Default"].contains($0.name) }) {
+            // Adı değiştirilmemiş varsayılan hesap arayüzün dilini izler.
+            state.accounts[index].name = Self.defaultAccountName
         }
         for index in state.projects.indices { migrateSide(at: index) }
         if let id = state.selectedProjectID { applySideStart(to: id) }
         // Açılışta bütün sekmeler kaldığı yerden başlar: Claude sekmeleri konuşmalarına döner, terminaller klasörlerinde açılır.
         started = Set(state.projects.flatMap { $0.sessions.map(\.id) })
     }
+
+    private static let defaultAccountName = String(localized: "Varsayılan")
 
     /// Geliştirme ve deneme için `KOKPIT_WORKSPACE` ile başka bir durum dosyası verilebilir.
     static var defaultFileURL: URL {
@@ -476,12 +481,12 @@ final class WorkspaceStore {
         guard let session = project(containing: sessionID)?.sessions.first(where: { $0.id == sessionID }) else { return nil }
         var parts: [String] = []
         switch status(of: sessionID) {
-        case .working: parts.append("Claude bu sekmede hâlâ çalışıyor; süreç sonlanır.")
-        case .waiting: parts.append("Claude bu sekmede yanıtını bekliyor; süreç sonlanır.")
+        case .working: parts.append(String(localized: "Claude bu sekmede hâlâ çalışıyor; süreç sonlanır."))
+        case .waiting: parts.append(String(localized: "Claude bu sekmede yanıtını bekliyor; süreç sonlanır."))
         case .idle, .done: break
         }
         if let path = session.worktreePath {
-            parts.append("Çalışma kopyası (\(path)) ve \(session.branch ?? "") dalı silinmez, yerinde kalır. Sonradan dönmek için o klasörü proje olarak ekleyebilirsin.")
+            parts.append(String(localized: "Çalışma kopyası (\(path)) ve \(session.branch ?? "") dalı silinmez, yerinde kalır. Sonradan dönmek için o klasörü proje olarak ekleyebilirsin."))
         }
         return parts.isEmpty ? nil : parts.joined(separator: "\n\n")
     }
@@ -576,7 +581,7 @@ final class WorkspaceStore {
     var quitWarning: String? {
         let busy = statuses.filter { isRunning($0.key) && !canContinueElsewhere($0.key) }.count
         guard busy > 0 else { return nil }
-        return "\(busy) sekmede Claude çalışıyor ya da yanıtını bekliyor. Çıkarsan o turlar yarıda kalır; konuşmalar kaybolmaz, uygulama yeniden açılınca sürer."
+        return String(localized: "\(busy) sekmede Claude çalışıyor ya da yanıtını bekliyor. Çıkarsan o turlar yarıda kalır; konuşmalar kaybolmaz, uygulama yeniden açılınca sürer.")
     }
 
     /// Sekmenin Claude Code konuşma kimliği.
@@ -598,7 +603,7 @@ final class WorkspaceStore {
 
     /// Bilinmeyen ya da boş kimlik varsayılan hesaba düşer.
     func account(_ id: Account.ID?) -> Account {
-        state.accounts.first { $0.id == id } ?? state.accounts.first(where: \.isDefault) ?? Account(name: "Varsayılan")
+        state.accounts.first { $0.id == id } ?? state.accounts.first(where: \.isDefault) ?? Account(name: Self.defaultAccountName)
     }
 
     /// Klasörün hesabı: o klasördeki projenin hesabı; proje yoksa klasör kuralına uyan; o da yoksa varsayılan.
@@ -962,7 +967,7 @@ final class WorkspaceStore {
         let isOpen = project.sessions.contains { conversationID(of: $0) == conversation && account($0.accountID).id == accountID }
         if !isOpen {
             guard limitReached || canContinueElsewhere(sessionID) else {
-                errorMessage = "Claude bu sekmede çalışıyor. Tur bitince \(target.name) hesabına geçebilirsin; şimdi kopyalanan konuşma yarım kalırdı."
+                errorMessage = String(localized: "Claude bu sekmede çalışıyor. Tur bitince \(target.name) hesabına geçebilirsin; şimdi kopyalanan konuşma yarım kalırdı.")
                 return nil
             }
             guard transfer(session, in: project, to: target, home: home) else { return nil }
@@ -1051,7 +1056,7 @@ final class WorkspaceStore {
         } else {
             let conversation = conversationID(of: session)
             if project.sessions.contains(where: { $0.id != sessionID && conversationID(of: $0) == conversation && account($0.accountID).id == accountID }) {
-                errorMessage = "Bu konuşma \(target.name) hesabıyla başka bir sekmede zaten açık. Sekme olduğu gibi bırakıldı."
+                errorMessage = String(localized: "Bu konuşma \(target.name) hesabıyla başka bir sekmede zaten açık. Sekme olduğu gibi bırakıldı.")
                 return false
             }
             // Kesilen turda Claude o an yazıyor olabilir: yarım kalmış son satır kopyalanmaz.
@@ -1092,11 +1097,11 @@ final class WorkspaceStore {
                 to: HistoryReader.directory(projectPath: directory, configDir: target.configDir, home: home).appending(path: name),
                 wholeLinesOnly: wholeLinesOnly)
             if case .backedUp(let backup) = outcome {
-                errorMessage = "\(target.name) hesabında bu konuşmanın farklı ilerlemiş bir sürümü vardı. Üzerine yazmadan önce yedeği alındı:\n\(backup.path(percentEncoded: false).abbreviatingHome)"
+                errorMessage = String(localized: "\(target.name) hesabında bu konuşmanın farklı ilerlemiş bir sürümü vardı. Üzerine yazmadan önce yedeği alındı:\n\(backup.path(percentEncoded: false).abbreviatingHome)")
             }
             return true
         } catch {
-            errorMessage = "Konuşma \(target.name) hesabına kopyalanamadı: \(error.localizedDescription)\nSekme olduğu gibi duruyor."
+            errorMessage = String(localized: "Konuşma \(target.name) hesabına kopyalanamadı: \(error.localizedDescription)\nSekme olduğu gibi duruyor.")
             return false
         }
     }

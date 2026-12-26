@@ -209,10 +209,10 @@ final class PairingDesk {
     /// "İzin Ver" hiçbir tuşa bağlı değildir ve odak "Reddet"te başlar; Esc reddeder.
     static func alert(device: String) -> NSAlert {
         let alert = NSAlert()
-        alert.messageText = "“\(device)” bu Mac’e bağlanmak istiyor"
-        alert.informativeText = "İzin verirsen bu telefon Mac’teki sekmeleri görebilir ve terminalde komut çalıştırabilir. İsteği sen göndermediysen reddet."
-        let allow = alert.addButton(withTitle: "İzin Ver")
-        let decline = alert.addButton(withTitle: "Reddet")
+        alert.messageText = String(localized: "“\(device)” bu Mac’e bağlanmak istiyor")
+        alert.informativeText = String(localized: "İzin verirsen bu telefon Mac’teki sekmeleri görebilir ve terminalde komut çalıştırabilir. İsteği sen göndermediysen reddet.")
+        let allow = alert.addButton(withTitle: String(localized: "İzin Ver"))
+        let decline = alert.addButton(withTitle: String(localized: "Reddet"))
         alert.layout()
         allow.keyEquivalent = ""
         decline.keyEquivalent = "\u{1b}"

@@ -15,9 +15,27 @@ struct LimitWindow: Equatable, Sendable, Codable {
     }
 }
 
+/// Limitin adı: penceresi ve varsa modeli ("haftalık Fable"). Arayüzün dilinde yazılır, telefona hep Türkçe gider.
+struct LimitName: Hashable, Sendable, Codable {
+    var isWeekly: Bool
+    var model: String?
+
+    private var text: LocalizedStringResource {
+        switch (isWeekly, model) {
+        case (false, nil): "5 saatlik"
+        case (false, let model?): "5 saatlik \(model)"
+        case (true, nil): "haftalık"
+        case (true, let model?): "haftalık \(model)"
+        }
+    }
+
+    var label: String { String(localized: text) }
+    var phoneLabel: String { .forPhone(text) }
+}
+
 /// Plana göre modele özel limit ("haftalık Fable").
 struct ScopedLimit: Equatable, Sendable, Codable {
-    var label: String
+    var name: LimitName
     var window: LimitWindow
 }
 
@@ -34,20 +52,22 @@ struct LimitSnapshot: Equatable, Sendable, Codable {
     var scoped: [ScopedLimit] = []
 
     /// Gösterim sırasıyla bütün limitler. 5 saatlik ve haftalık her zaman listelenir; ölçümü yoksa `nil` taşır.
-    var all: [(label: String, window: LimitWindow?)] {
-        var list: [(label: String, window: LimitWindow?)] = [("5 saatlik", fiveHour), ("haftalık", sevenDay)]
-        if let sevenDayOpus { list.append(("haftalık Opus", sevenDayOpus)) }
-        if let sevenDaySonnet { list.append(("haftalık Sonnet", sevenDaySonnet)) }
-        for item in scoped where !list.contains(where: { $0.label == item.label }) {
-            list.append((item.label, item.window))
+    var named: [(name: LimitName, window: LimitWindow?)] {
+        var list: [(name: LimitName, window: LimitWindow?)] = [(LimitName(isWeekly: false), fiveHour), (LimitName(isWeekly: true), sevenDay)]
+        if let sevenDayOpus { list.append((LimitName(isWeekly: true, model: "Opus"), sevenDayOpus)) }
+        if let sevenDaySonnet { list.append((LimitName(isWeekly: true, model: "Sonnet"), sevenDaySonnet)) }
+        for item in scoped where !list.contains(where: { $0.name == item.name }) {
+            list.append((item.name, item.window))
         }
         return list
     }
 
+    var all: [(label: String, window: LimitWindow?)] { named.map { ($0.name.label, $0.window) } }
+
     /// Adı verilen modelin limiti ("Fable" → "haftalık Fable"); yoksa `nil`.
     func window(model name: String) -> LimitWindow? {
-        let key = name.lowercased()
-        return all.first { $0.label.lowercased().hasSuffix(" " + key) }?.window
+        let key = " " + name.lowercased()
+        return named.first { item in item.name.model.map { (" " + $0.lowercased()).hasSuffix(key) } ?? false }?.window
     }
 
     /// Henüz sıfırlanmamış pencereler içinde en dolu olanı.
@@ -93,9 +113,9 @@ struct LimitSnapshot: Equatable, Sendable, Codable {
             let session = item["group"] as? String == "session"
             guard let value = make((item["percent"] as? NSNumber)?.doubleValue, resets: item["resets_at"],
                                    length: session ? 5 * 3600 : week) else { continue }
-            let label = (session ? "5 saatlik " : "haftalık ") + name
-            if !snapshot.scoped.contains(where: { $0.label == label }) {
-                snapshot.scoped.append(ScopedLimit(label: label, window: value))
+            let limit = LimitName(isWeekly: !session, model: name)
+            if !snapshot.scoped.contains(where: { $0.name == limit }) {
+                snapshot.scoped.append(ScopedLimit(name: limit, window: value))
             }
         }
         return snapshot.all.contains { $0.window != nil } ? snapshot : nil
@@ -112,10 +132,13 @@ enum UsageFormat {
     static func duration(_ interval: TimeInterval) -> String {
         let minutes = max(Int(interval / 60), 0)
         let (days, hours, rest) = (minutes / 1440, (minutes % 1440) / 60, minutes % 60)
-        if days > 0 { return hours > 0 ? "\(days) gün \(hours) sa" : "\(days) gün" }
-        if hours > 0 { return rest > 0 ? "\(hours) sa \(rest) dk" : "\(hours) sa" }
-        return "\(max(rest, 1)) dk"
+        if days > 0 { return hours > 0 ? String(localized: "\(days) gün \(hours) sa") : String(localized: "\(days) gün") }
+        if hours > 0 { return rest > 0 ? String(localized: "\(hours) sa \(rest) dk") : String(localized: "\(hours) sa") }
+        return String(localized: "\(max(rest, 1)) dk")
     }
+
+    /// "2 sa 10 dk sonra sıfırlanır".
+    static func resets(in interval: TimeInterval) -> String { String(localized: "\(duration(interval)) sonra sıfırlanır") }
 
     /// "claude-haiku-5-5" → "Haiku 5.5", "claude-opus-4-1-20250805" → "Opus 4.1". Tanınmayan ad olduğu gibi kalır.
     static func model(_ id: String) -> String {

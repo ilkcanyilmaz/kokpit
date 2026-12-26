@@ -26,9 +26,9 @@ final class FileDocument: Identifiable {
         case preview, source, split
         var label: String {
             switch self {
-            case .preview: "Önizleme"
-            case .source: "Kaynak"
-            case .split: "Yan yana"
+            case .preview: String(localized: "Önizleme")
+            case .source: String(localized: "Kaynak")
+            case .split: String(localized: "Yan yana")
             }
         }
     }
@@ -249,7 +249,7 @@ final class FileDocument: Identifiable {
             noticeDisk(TextFile.load(path))
         } catch .missing {
             disk = .deleted
-            failure = "Dosya diskten silinmiş. Yeniden oluşturmak için şeritteki düğmeyi kullan."
+            failure = String(localized: "Dosya diskten silinmiş. Yeniden oluşturmak için şeritteki düğmeyi kullan.")
         } catch {
             failure = error.message
         }
@@ -494,6 +494,8 @@ final class FileDocument: Identifiable {
         // Kodun içindeki çit metni erken kapatmasın.
         var fence = "```"
         while code.contains(fence) { fence += "`" }
-        return "`\(path)` satır \(lines.count == 1 ? "\(lines.lowerBound)" : "\(lines.lowerBound)–\(lines.upperBound)"):\n\(fence)\(language?.id ?? "")\n\(code)\(code.hasSuffix("\n") ? "" : "\n")\(fence)\n"
+        let first = String(lines.lowerBound), last = String(lines.upperBound)
+        let place = first == last ? String(localized: "`\(path)` satır \(first):") : String(localized: "`\(path)` satır \(first)–\(last):")
+        return "\(place)\n\(fence)\(language?.id ?? "")\n\(code)\(code.hasSuffix("\n") ? "" : "\n")\(fence)\n"
     }
 }

@@ -111,9 +111,9 @@ struct PaletteView: View {
                 }
                 Divider().padding(.horizontal, 12)
                 HStack(spacing: 14) {
-                    key("↑↓", "gez")
-                    key("↵", "aç")
-                    key("esc", "kapat")
+                    key("↑↓", String(localized: "gez"))
+                    key("↵", String(localized: "aç"))
+                    key("esc", String(localized: "kapat"))
                     Spacer()
                 }
                 .font(.caption)
@@ -168,7 +168,7 @@ struct PaletteView: View {
             let account = store.account(accountID)
             return PaletteItem(id: "f-\(account.id)-\(hit.id)", group: .search, title: hit.title,
                                subtitle: URL(filePath: hit.directory).lastPathComponent + (accounts.count > 1 ? " · \(account.name)" : "") + (hit.snippet.isEmpty ? "" : " · …\(hit.snippet)…"),
-                               hint: "devam et", date: hit.modified,
+                               hint: String(localized: "devam et"), date: hit.modified,
                                action: .resumeAt(path: hit.directory, conversationID: hit.conversationID, account: account.id))
         }
         found = items.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
@@ -246,12 +246,12 @@ struct PaletteView: View {
             project.sessions.map { session in
                 let status: String = switch store.status(of: session.id) {
                 case .idle: ""
-                case .working: " · çalışıyor"
-                case .waiting: " · seni bekliyor"
-                case .done: " · bitti"
+                case .working: String(localized: " · çalışıyor")
+                case .waiting: String(localized: " · seni bekliyor")
+                case .done: String(localized: " · bitti")
                 }
                 return PaletteItem(id: "s-\(session.id)", group: .sessions, title: store.title(for: session),
-                                   subtitle: project.name + status, hint: "sekmeye geç", action: .reveal(session.id))
+                                   subtitle: project.name + status, hint: String(localized: "sekmeye geç"), action: .reveal(session.id))
             }
         }
     }
@@ -259,37 +259,37 @@ struct PaletteView: View {
     private var commandItems: [PaletteItem] {
         var items: [PaletteItem] = []
         if let project = store.selectedProject {
-            items.append(PaletteItem(id: "c-claude", group: .commands, title: "Yeni Claude sekmesi", subtitle: project.name, hint: "⌘T", action: .newSession(.claude)))
-            items.append(PaletteItem(id: "c-shell", group: .commands, title: "Yeni terminal sekmesi", subtitle: project.name, hint: "⌥⌘T", action: .newSession(.shell)))
-            items.append(PaletteItem(id: "c-worktree", group: .commands, title: "Yeni görev", subtitle: "ayrı worktree ve dal açar, istemi Claude'a gönderir", hint: "⇧⌘T", action: .newWorktree))
-            items.append(PaletteItem(id: "c-open-file", group: .commands, title: "Dosya aç…", subtitle: "\(project.name) içinde adıyla ara", hint: "⌘P", action: .quickOpen))
+            items.append(PaletteItem(id: "c-claude", group: .commands, title: String(localized: "Yeni Claude sekmesi"), subtitle: project.name, hint: "⌘T", action: .newSession(.claude)))
+            items.append(PaletteItem(id: "c-shell", group: .commands, title: String(localized: "Yeni terminal sekmesi"), subtitle: project.name, hint: "⌥⌘T", action: .newSession(.shell)))
+            items.append(PaletteItem(id: "c-worktree", group: .commands, title: String(localized: "Yeni görev"), subtitle: String(localized: "ayrı worktree ve dal açar, istemi Claude'a gönderir"), hint: "⇧⌘T", action: .newWorktree))
+            items.append(PaletteItem(id: "c-open-file", group: .commands, title: String(localized: "Dosya aç…"), subtitle: String(localized: "\(project.name) içinde adıyla ara"), hint: "⌘P", action: .quickOpen))
             let visible = store.visibleSideTab(of: project)
             for tab in SideTab.choices {
-                items.append(PaletteItem(id: "c-\(tab.rawValue)", group: .commands, title: visible == tab ? "\(tab.title): yan paneli küçült" : "\(tab.title): yan panelde aç",
+                items.append(PaletteItem(id: "c-\(tab.rawValue)", group: .commands, title: visible == tab ? String(localized: "\(tab.title): yan paneli küçült") : String(localized: "\(tab.title): yan panelde aç"),
                                          subtitle: project.name, hint: tab.shortcut ?? "", action: .toggleSideTab(tab)))
             }
             if store.sideSession != nil || store.mainSessions(of: project).count > 1 {
-                items.append(PaletteItem(id: "c-split", group: .commands, title: store.sideSession == nil ? "Oturumu yan panele al" : "Yandaki oturumu ana alana al",
+                items.append(PaletteItem(id: "c-split", group: .commands, title: store.sideSession == nil ? String(localized: "Oturumu yan panele al") : String(localized: "Yandaki oturumu ana alana al"),
                                          subtitle: project.name, hint: "⌘\\", action: .toggleSideSession))
             }
             let current = store.account(for: project).id
             for account in store.accounts where account.id != current {
-                items.append(PaletteItem(id: "c-acc-\(account.id)", group: .commands, title: "Hesap değiştir: \(account.name)",
-                                         subtitle: "\(project.name) projesinde yeni sekmeler için", action: .setAccount(account.id)))
+                items.append(PaletteItem(id: "c-acc-\(account.id)", group: .commands, title: String(localized: "Hesap değiştir: \(account.name)"),
+                                         subtitle: String(localized: "\(project.name) projesinde yeni sekmeler için"), action: .setAccount(account.id)))
             }
         }
-        items.append(PaletteItem(id: "c-overview", group: .commands, title: "Genel bakış", action: .overview))
-        items.append(PaletteItem(id: "c-project", group: .commands, title: "Proje ekle…", hint: "⌘O", action: .addProject))
-        items.append(PaletteItem(id: "c-settings", group: .commands, title: "Ayarlar…", subtitle: "Hesaplar ve kayıtlı istemler", hint: "⌘,", action: .settings))
-        items.append(PaletteItem(id: "c-relaunch", group: .commands, title: "Kokpit'i yeniden başlat",
-                                 subtitle: "Sekmeler yeniden açılır, Claude konuşmaları kaldığı yerden sürer", hint: store.preferences.relaunchShortcut ? "⇧⌘P" : "", action: .relaunch))
+        items.append(PaletteItem(id: "c-overview", group: .commands, title: String(localized: "Genel bakış"), action: .overview))
+        items.append(PaletteItem(id: "c-project", group: .commands, title: String(localized: "Proje ekle…"), hint: "⌘O", action: .addProject))
+        items.append(PaletteItem(id: "c-settings", group: .commands, title: String(localized: "Ayarlar…"), subtitle: String(localized: "Hesaplar ve kayıtlı istemler"), hint: "⌘,", action: .settings))
+        items.append(PaletteItem(id: "c-relaunch", group: .commands, title: String(localized: "Kokpit'i yeniden başlat"),
+                                 subtitle: String(localized: "Sekmeler yeniden açılır, Claude konuşmaları kaldığı yerden sürer"), hint: store.preferences.relaunchShortcut ? "⇧⌘P" : "", action: .relaunch))
         return items
     }
 
     private var promptItems: [PaletteItem] {
         guard store.activeSession != nil, !store.showsOverview else { return [] }
         return store.prompts.map {
-            PaletteItem(id: "p-\($0.id)", group: .prompts, title: $0.title, subtitle: $0.text, hint: "etkin sekmeye yazar", action: .insertPrompt($0.text))
+            PaletteItem(id: "p-\($0.id)", group: .prompts, title: $0.title, subtitle: $0.text, hint: String(localized: "etkin sekmeye yazar"), action: .insertPrompt($0.text))
         }
     }
 
@@ -304,7 +304,7 @@ struct PaletteView: View {
                 .map { conversation in
                     PaletteItem(id: "h-\(conversation.account)-\(conversation.conversationID)", group: .history, title: conversation.title,
                                 subtitle: accounts.count > 1 ? "\(project.name) · \(conversation.accountName)" : project.name,
-                                hint: "devam et", date: conversation.modified,
+                                hint: String(localized: "devam et"), date: conversation.modified,
                                 action: .resume(conversationID: conversation.conversationID, account: conversation.account))
                 }
         }.value

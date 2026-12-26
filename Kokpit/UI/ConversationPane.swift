@@ -40,7 +40,7 @@ struct ConversationPane: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 if case .waiting(let message) = status { waiting(message) }
-                Composer(placeholder: isAsked ? "Önce yukarıdaki soruyu yanıtla" : "Claude’a bir istem yaz…", suggestion: isAsked ? nil : suggestion, text: $draft, focus: $draftFocused,
+                Composer(placeholder: isAsked ? String(localized: "Önce yukarıdaki soruyu yanıtla") : String(localized: "Claude’a bir istem yaz…"), suggestion: isAsked ? nil : suggestion, text: $draft, focus: $draftFocused,
                          canSend: (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || suggestion != nil) && store.canPrompt(session.id) && !isAsked,
                          isWorking: isWorking, onSend: send, onStop: { store.sendKey("\u{1B}", to: session.id) })
             }

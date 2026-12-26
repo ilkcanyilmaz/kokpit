@@ -132,7 +132,7 @@ final class DeviceHub {
             if output.status == 0 {
                 owned.insert(device.id)
             } else if !output.error.contains("current state: Booted") {
-                failure[device.id] = "Simülatör açılamadı: \(output.error.trimmingCharacters(in: .whitespacesAndNewlines))"
+                failure[device.id] = String(localized: "Simülatör açılamadı: \(output.error.trimmingCharacters(in: .whitespacesAndNewlines))")
             }
             await refresh(.ios)
             if failure[device.id] == nil { _ = await simctl(["bootstatus", device.id]) }
@@ -151,7 +151,7 @@ final class DeviceHub {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         do { try process.run() } catch {
-            failure[device.id] = "Emülatör başlatılamadı: \(error.localizedDescription)"
+            failure[device.id] = String(localized: "Emülatör başlatılamadı: \(error.localizedDescription)")
             return
         }
         emulators[device.id] = process
@@ -160,7 +160,7 @@ final class DeviceHub {
         while ContinuousClock.now < deadline {
             try? await Task.sleep(for: .seconds(1))
             guard process.isRunning else {
-                failure[device.id] = "Emülatör açılmadan kapandı. Aynı cihaz Android Studio'da açıksa önce orada kapat."
+                failure[device.id] = String(localized: "Emülatör açılmadan kapandı. Aynı cihaz Android Studio'da açıksa önce orada kapat.")
                 emulators[device.id] = nil
                 owned.remove(device.id)
                 return
@@ -173,7 +173,7 @@ final class DeviceHub {
                 return
             }
         }
-        failure[device.id] = "Emülatör üç dakikada açılmadı."
+        failure[device.id] = String(localized: "Emülatör üç dakikada açılmadı.")
     }
 
     func stop(_ device: VirtualDevice) async {

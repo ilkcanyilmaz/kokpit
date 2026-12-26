@@ -71,10 +71,10 @@ enum CookieImportError: Error, Equatable {
 
     var message: String {
         switch self {
-        case .notFound(let browser): "\(browser) bu Mac'te bulunamadı ya da hiç çerezi yok."
-        case .needsFullDiskAccess: "macOS, Safari'nin çerezlerini yalnızca Tam Disk Erişimi verilen uygulamalara açar. Bu izin Kokpit'in terminallerinde çalışan komutları da kapsar. İzni verdikten sonra Kokpit'i yeniden başlat; aktarma bitince izni geri alabilirsin."
-        case .keychainDenied: "Anahtar Zinciri izni verilmedi; hiçbir çerez aktarılmadı. Chrome çerezlerini bu izinle açılan bir anahtarla şifreler."
-        case .unreadable(let detail): "Çerezler okunamadı: \(detail)"
+        case .notFound(let browser): String(localized: "\(browser) bu Mac'te bulunamadı ya da hiç çerezi yok.")
+        case .needsFullDiskAccess: String(localized: "macOS, Safari'nin çerezlerini yalnızca Tam Disk Erişimi verilen uygulamalara açar. Bu izin Kokpit'in terminallerinde çalışan komutları da kapsar. İzni verdikten sonra Kokpit'i yeniden başlat; aktarma bitince izni geri alabilirsin.")
+        case .keychainDenied: String(localized: "Anahtar Zinciri izni verilmedi; hiçbir çerez aktarılmadı. Chrome çerezlerini bu izinle açılan bir anahtarla şifreler.")
+        case .unreadable(let detail): String(localized: "Çerezler okunamadı: \(detail)")
         }
     }
 }
@@ -175,7 +175,7 @@ enum ChromeCookies {
                                         kSecReturnData: true, kSecMatchLimit: kSecMatchLimitOne]
         var item: CFTypeRef?
         let status = SecItemCopyMatching(request as CFDictionary, &item)
-        if status == errSecItemNotFound { throw .notFound("Chrome'un şifreleme anahtarı") }
+        if status == errSecItemNotFound { throw .notFound(String(localized: "Chrome'un şifreleme anahtarı")) }
         guard status == errSecSuccess, let data = item as? Data else { throw .keychainDenied }
         return data
     }
@@ -229,7 +229,7 @@ enum ChromeCookies {
         }
         guard sqlite3_open_v2(folder.appending(path: "Cookies").path(percentEncoded: false), &handle, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK,
               sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
-            throw .unreadable(handle.map { String(cString: sqlite3_errmsg($0)) } ?? "veritabanı açılamadı")
+            throw .unreadable(handle.map { String(cString: sqlite3_errmsg($0)) } ?? String(localized: "veritabanı açılamadı"))
         }
         var step = sqlite3_step(statement)
         while step == SQLITE_ROW {
@@ -256,7 +256,7 @@ enum SafariCookies {
         } catch {
             throw .notFound("Safari")
         }
-        guard let cookies = parse(data) else { throw .unreadable("dosya biçimi tanınmadı") }
+        guard let cookies = parse(data) else { throw .unreadable(String(localized: "dosya biçimi tanınmadı")) }
         return cookies.filter { $0.expires.map { $0 > now } ?? true }
     }
 

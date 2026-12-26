@@ -11,9 +11,9 @@ struct OverviewView: View {
 
         var title: String {
             switch self {
-            case .waiting: "Yanıt bekliyor"
-            case .working: "Çalışıyor"
-            case .done: "Tamamlandı"
+            case .waiting: String(localized: "Yanıt bekliyor")
+            case .working: String(localized: "Çalışıyor")
+            case .done: String(localized: "Tamamlandı")
             }
         }
 
@@ -171,8 +171,14 @@ private struct UsageStrip: View {
     private static let dayCount = 14
     @State private var days: [Day]?
     private enum Mode: String, CaseIterable {
-        case summary = "Özet"
-        case breakdown = "Döküm"
+        case summary, breakdown
+
+        var label: LocalizedStringKey {
+            switch self {
+            case .summary: "Özet"
+            case .breakdown: "Döküm"
+            }
+        }
     }
 
     @State private var mode = Mode.summary
@@ -191,7 +197,7 @@ private struct UsageStrip: View {
             HStack {
                 Label { Text("Kullanım") } icon: { Glyph("usage", 18).foregroundStyle(Surface.accent) }.font(.headline)
                 Picker("Görünüm", selection: $mode) {
-                    ForEach(Mode.allCases, id: \.self) { Text($0.rawValue) }
+                    ForEach(Mode.allCases, id: \.self) { Text($0.label) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -234,7 +240,7 @@ private struct UsageStrip: View {
                             .frame(height: 120)
                             .accessibilityLabel("Günlük token kullanımı, son \(Self.dayCount) gün")
                         } else {
-                            placeholder("Son 14 gün için yerel token kaydı yok.")
+                            placeholder(String(localized: "Son 14 gün için yerel token kaydı yok."))
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -258,7 +264,7 @@ private struct UsageStrip: View {
                             .frame(height: 120)
                             .accessibilityLabel("5 saatlik limit doluluğu, son 24 saat")
                         } else {
-                            placeholder("Grafik için aynı hesaptan iki ayrı ölçüm gerekiyor.")
+                            placeholder(String(localized: "Grafik için aynı hesaptan iki ayrı ölçüm gerekiyor."))
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -373,7 +379,7 @@ private struct SpendBreakdown: View {
     private static func share(_ part: Int, of total: Int) -> String {
         guard total > 0 else { return "" }
         let percent = Double(part) / Double(total) * 100
-        return percent < 1 ? "<%1" : "%\(Int(percent.rounded()))"
+        return percent < 1 ? String(localized: "<%1") : String(localized: "%\(Int(percent.rounded()))")
     }
 
     @ViewBuilder private func row(_ group: SpendReport.Group, total: Int) -> some View {
@@ -419,7 +425,7 @@ private struct SpendBreakdown: View {
                     let account = store.account(item.account)
                     HStack(spacing: 8) {
                         Circle().fill(account.tint.color).frame(width: 7, height: 7).accessibilityHidden(true)
-                        Text(item.title ?? "Adsız konuşma").lineLimit(1).foregroundStyle(item.title == nil ? .secondary : .primary)
+                        Text(item.title ?? String(localized: "Adsız konuşma")).lineLimit(1).foregroundStyle(item.title == nil ? .secondary : .primary)
                         Text(account.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         Spacer(minLength: 8)
                         Text(Self.share(item.tokens(period), of: tokens)).foregroundStyle(.secondary).frame(width: 40, alignment: .trailing)

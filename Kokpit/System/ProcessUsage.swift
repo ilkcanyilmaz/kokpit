@@ -78,7 +78,7 @@ enum ProcessUsage {
 
     static func name(of pid: pid_t) -> String {
         var buffer = [CChar](repeating: 0, count: 256)
-        guard proc_name(pid, &buffer, UInt32(buffer.count)) > 0 else { return "süreç \(pid)" }
+        guard proc_name(pid, &buffer, UInt32(buffer.count)) > 0 else { return String(localized: "süreç \(String(pid))") }
         return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
     }
 
@@ -124,6 +124,6 @@ enum ProcessUsage {
     static func format(_ bytes: UInt64) -> String {
         let megabytes = Double(bytes) / 1_048_576
         if megabytes < 1000 { return "\(Int(megabytes.rounded())) MB" }
-        return (megabytes / 1024).formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "tr"))) + " GB"
+        return (megabytes / 1024).formatted(.number.precision(.fractionLength(1)).locale(AppLanguage.locale)) + " GB"
     }
 }

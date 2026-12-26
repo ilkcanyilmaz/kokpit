@@ -65,7 +65,7 @@ struct DesignPane: View {
                 Text(board.file).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
             } else {
                 Glyph("design", 16).foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(project?.title ?? "Tasarım").font(.headline).lineLimit(1)
+                Text(project?.title ?? String(localized: "Tasarım")).font(.headline).lineLimit(1)
                 if let count = project?.boards.count { Text("\(count) çerçeve").font(.caption).foregroundStyle(.secondary) }
             }
             Spacer(minLength: 0)
@@ -188,13 +188,13 @@ struct DesignPane: View {
         let prompt = DesignLibrary.prompt(board: board, selection: selection, request: request)
         if let session = store.activeSession, session.kind == .claude {
             guard store.requestInput(prompt) else {
-                notice = "Etkin sekmedeki Claude çalışmıyor; istem yazılmadı. Sekmeyi yeniden başlatıp tekrar dene."
+                notice = String(localized: "Etkin sekmedeki Claude çalışmıyor; istem yazılmadı. Sekmeyi yeniden başlatıp tekrar dene.")
                 return
             }
-            notice = "İstem Claude sekmesine yazıldı; göndermek için Return'e bas. Dosya değişince çerçeve kendiliğinden yenilenir."
+            notice = String(localized: "İstem Claude sekmesine yazıldı; göndermek için Return'e bas. Dosya değişince çerçeve kendiliğinden yenilenir.")
         } else {
             store.addSession(.claude, initialPrompt: prompt)
-            notice = "Yeni bir Claude sekmesi istemle açıldı. Dosya değişince çerçeve kendiliğinden yenilenir."
+            notice = String(localized: "Yeni bir Claude sekmesi istemle açıldı. Dosya değişince çerçeve kendiliğinden yenilenir.")
         }
         request = ""
     }
@@ -203,16 +203,16 @@ struct DesignPane: View {
         guard textDraft != editable.text else { return }
         guard let html = try? String(contentsOfFile: board.path, encoding: .utf8),
               let updated = DesignLibrary.replaceText(in: html, editable, with: textDraft) else {
-            notice = "Bu metin dosyada doğrudan bulunamadı (başka biçimde yazılmış ya da birden fazla yerde farklı geçiyor). Claude'a düzenlet ya da dosyayı editörde aç."
+            notice = String(localized: "Bu metin dosyada doğrudan bulunamadı (başka biçimde yazılmış ya da birden fazla yerde farklı geçiyor). Claude'a düzenlet ya da dosyayı editörde aç.")
             return
         }
         do {
             try updated.write(toFile: board.path, atomically: true, encoding: .utf8)
-            notice = "Metin değiştirildi."
+            notice = String(localized: "Metin değiştirildi.")
             selection = nil
             Task { await reload() }
         } catch {
-            notice = "Dosya yazılamadı: \(error.localizedDescription)"
+            notice = String(localized: "Dosya yazılamadı: \(error.localizedDescription)")
         }
     }
 }

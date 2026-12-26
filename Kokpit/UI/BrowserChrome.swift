@@ -54,7 +54,7 @@ struct BrowserAddressField: View {
             }
             .overlay {
                 if !isEditing.wrappedValue {
-                    Text(controller.addressText.isEmpty ? "Adres yaz" : BrowserController.shortAddress(controller.addressText))
+                    Text(controller.addressText.isEmpty ? String(localized: "Adres yaz") : BrowserController.shortAddress(controller.addressText))
                         .foregroundStyle(controller.addressText.isEmpty ? .secondary : .primary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -71,7 +71,7 @@ struct BrowserAddressField: View {
             .contentShape(Capsule())
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Surface.accent, lineWidth: isEditing.wrappedValue ? 1.5 : 0).allowsHitTesting(false))
             .onTapGesture { isEditing.wrappedValue = true }
-            .help(controller.currentURL ?? "Adres")
+            .help(controller.currentURL ?? String(localized: "Adres"))
             .onChange(of: isEditing.wrappedValue) { _, editing in
                 // Alan düzenleyicisi bir sonraki turda kurulur; adresin tamamı seçili gelir.
                 if editing { Task { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) } }
@@ -134,7 +134,7 @@ struct BrowserImportBanner: View {
                         Text("İçe aktar").font(.callout).padding(.horizontal, 12).frame(height: 28).browserControlSurface().contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
-                    ChromeButton(symbol: "xmark", label: "Bu öneriyi bir daha gösterme") { isHidden = true }
+                    ChromeButton(symbol: "xmark", label: String(localized: "Bu öneriyi bir daha gösterme")) { isHidden = true }
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)

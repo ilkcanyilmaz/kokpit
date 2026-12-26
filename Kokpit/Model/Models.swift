@@ -51,7 +51,7 @@ enum SessionViewMode: String, Codable, Sendable, CaseIterable {
     var label: String {
         switch self {
         case .terminal: "Terminal"
-        case .chat: "Konuşma"
+        case .chat: String(localized: "Konuşma")
         }
     }
 }
@@ -141,9 +141,9 @@ enum Appearance: String, Codable, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .system: "Sistemle aynı"
-        case .light: "Açık"
-        case .dark: "Koyu"
+        case .system: String(localized: "Sistemle aynı")
+        case .light: String(localized: "Açık")
+        case .dark: String(localized: "Koyu")
         }
     }
 }
@@ -154,7 +154,7 @@ enum Editor: String, Codable, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .system: "Sistemin varsayılanı"
+        case .system: String(localized: "Sistemin varsayılanı")
         case .xcode: "Xcode"
         case .vscode: "VS Code"
         case .cursor: "Cursor"
@@ -188,11 +188,11 @@ enum ClaudeOption {
 
     static func effortLabel(_ effort: String) -> String {
         switch effort {
-        case "low": "düşük"
-        case "medium": "orta"
-        case "high": "yüksek"
-        case "xhigh": "çok yüksek"
-        case "max": "en yüksek"
+        case "low": String(localized: "düşük")
+        case "medium": String(localized: "orta")
+        case "high": String(localized: "yüksek")
+        case "xhigh": String(localized: "çok yüksek")
+        case "max": String(localized: "en yüksek")
         default: effort
         }
     }
@@ -221,7 +221,7 @@ enum SidePanel: String, Codable, Sendable {
 enum DevicePlatform: String, Codable, CaseIterable, Sendable {
     case ios, android
 
-    var label: String { self == .ios ? "iOS simülatörü" : "Android emülatörü" }
+    var label: String { self == .ios ? String(localized: "iOS simülatörü") : String(localized: "Android emülatörü") }
 }
 
 /// Yan panelin bir sekmesi. Tarayıcı tek sekme olarak saklanır; açık sayfalarının her biri şeritte ayrı görünür.
@@ -263,11 +263,11 @@ enum SideTab: Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .changes: "Değişiklikler"
-        case .files: "Dosyalar"
-        case .browser: "Tarayıcı"
+        case .changes: String(localized: "Değişiklikler")
+        case .files: String(localized: "Dosyalar")
+        case .browser: String(localized: "Tarayıcı")
         case .device(let platform): platform.label
-        case .design: "Tasarım"
+        case .design: String(localized: "Tasarım")
         case .session: "Terminal"
         }
     }
@@ -333,17 +333,17 @@ enum SidePanelStart: String, Codable, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .remember: "Bıraktığım gibi"
-        case .open: "Hep açık"
-        case .shrunk: "Hep küçültülmüş"
+        case .remember: String(localized: "Bıraktığım gibi")
+        case .open: String(localized: "Hep açık")
+        case .shrunk: String(localized: "Hep küçültülmüş")
         }
     }
 
     var help: String {
         switch self {
-        case .remember: "Yeni projede açık gelir, sonra projedeki son hâlini hatırlar."
-        case .open: "Her projede terminalin yanında açık gelir."
-        case .shrunk: "Sağda yalnızca sekme simgeleri görünür."
+        case .remember: String(localized: "Yeni projede açık gelir, sonra projedeki son hâlini hatırlar.")
+        case .open: String(localized: "Her projede terminalin yanında açık gelir.")
+        case .shrunk: String(localized: "Sağda yalnızca sekme simgeleri görünür.")
         }
     }
 }

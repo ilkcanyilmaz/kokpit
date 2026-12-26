@@ -479,7 +479,7 @@ enum HelpContent {
                     "Kayıt varsayılan olarak kapalıdır. Açarsan terminal sekmelerinin son 1500 satırı bu Mac’te saklanır ve uygulama yeniden açılınca salt okunur olarak geri gösterilir.",
                     "Kayıt düz metindir; ekrana yazdırdığın gizli bilgiler de içinde olabilir. Ayarlar › Genel'den kapatırsan saklananlar silinir.",
                 ]),
-                .init(title: "Görünüm", items: [
+                .init(title: .init("settings.appearance", defaultValue: "Görünüm"), items: [
                     "⌘+ ve ⌘− yazı boyutunu değiştirir.",
                     "Terminalin renkleri uygulamanın görünümüyle (koyu, açık, sistem) birlikte değişir. Claude Code'un kendi teması ayrıdır; sekmede `/theme` ile seçilir.",
                 ]),
@@ -511,6 +511,7 @@ enum HelpContent {
             sections: [
                 .init(title: "Genel", items: [
                     "**Görünüm:** koyu, açık ya da sistemle aynı.",
+                    "**Dil:** Türkçe, English ya da sistemle aynı. Yeni dil, Kokpit yeniden başlayınca geçerli olur. Sistem dili Türkçe değilse Kokpit İngilizce açılır.",
                     "**Menü çubuğunda simge göster.**",
                     "**Yazı boyutu:** terminalin yazı boyutu.",
                     "**Dosya yollarını aç:** ⌘-tıklanan dosyalar Dosyalar panelinde mi dış editörde mi açılsın. **Dış editör** kullanılacak uygulamayı seçer.",
@@ -598,8 +599,8 @@ enum HelpContent {
                 .init(keys: "⌘,", action: "Ayarlar"),
                 .init(keys: "⇧⌘P", action: "Kokpit'i yeniden başlat (Ayarlar › Genel'den açılır)"),
                 .init(keys: "⌘?", action: "Bu yardım penceresi"),
-                .init(keys: "⌘-tık", action: "Terminalde bağlantıyı ya da dosya yolunu aç"),
-                .init(keys: "⌥⌘-tık", action: "Terminalde dosya yolunu dış editörde aç"),
+                .init(keys: String(localized: "⌘-tık"), action: "Terminalde bağlantıyı ya da dosya yolunu aç"),
+                .init(keys: String(localized: "⌥⌘-tık"), action: "Terminalde dosya yolunu dış editörde aç"),
             ]),
         HelpTopic(
             id: "gizlilik", title: "Veriler ve gizlilik", symbol: "lock.shield",

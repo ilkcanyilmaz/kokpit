@@ -51,9 +51,9 @@ struct DiffPageView: View {
     }
 
     private var emptyReason: String {
-        if file.change == .renamed { return "Dosya yalnızca taşındı; içeriği aynı." }
-        if file.added == nil { return "Dosyanın içeriği metin olarak gösterilemiyor." }
-        return "Dosya boş ya da yalnızca izinleri değişmiş."
+        if file.change == .renamed { return String(localized: "Dosya yalnızca taşındı; içeriği aynı.") }
+        if file.added == nil { return String(localized: "Dosyanın içeriği metin olarak gösterilemiyor.") }
+        return String(localized: "Dosya boş ya da yalnızca izinleri değişmiş.")
     }
 
     @ViewBuilder
@@ -110,9 +110,9 @@ struct DiffPageView: View {
     private func title(of section: DiffSection) -> String {
         if !section.title.isEmpty { return section.title }
         switch file.change {
-        case .added: return "Yeni dosya"
-        case .deleted: return "Silinen dosya"
-        default: return section.lineRange?.lowerBound == 1 ? "Dosya başı" : ""
+        case .added: return String(localized: "Yeni dosya")
+        case .deleted: return String(localized: "Silinen dosya")
+        default: return section.lineRange?.lowerBound == 1 ? String(localized: "Dosya başı") : ""
         }
     }
 
@@ -207,7 +207,7 @@ struct DiffPageView: View {
 
     private func styled(_ row: DiffRow) -> AttributedString {
         guard !row.text.isEmpty else { return AttributedString(" ") }
-        guard row.text.utf8.count <= Self.longestLine else { return AttributedString(row.text.prefix(Self.longestLine) + " … (uzun satır kısaltıldı)") }
+        guard row.text.utf8.count <= Self.longestLine else { return AttributedString(row.text.prefix(Self.longestLine) + String(localized: " … (uzun satır kısaltıldı)")) }
         var text = AttributedString()
         for token in SyntaxHighlighter.tokens(row.text, language: language) {
             var part = AttributedString(token.text)

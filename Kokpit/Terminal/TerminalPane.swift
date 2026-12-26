@@ -39,7 +39,13 @@ struct TerminalPane: NSViewRepresentable {
         TerminalTheme.background(dark: appearance.bestMatch(from: [.darkAqua, .aqua]) != .aqua)
     }
 
-    static let scrollbackMarker = "önceki oturumun çıktısı (salt okunur)"
+    private static let scrollbackNote: LocalizedStringResource = "önceki oturumun çıktısı (salt okunur)"
+    static let scrollbackMarker = String(localized: scrollbackNote)
+
+    /// Satır, önceki açılışlardan birinin ayırıcısı mı. O açılışta arayüz başka dilde olabilir; iki dil de tanınır.
+    static func isScrollbackMarker(_ line: some StringProtocol) -> Bool { scrollbackMarkers.contains { line.contains($0) } }
+
+    private static let scrollbackMarkers = [String(scrollbackNote, in: .turkish), String(scrollbackNote, in: .english)]
 
     /// Açık terminal görünümleri; çıktıyı kaydetmek için. Görünüm kaldırılınca kayıt silinir.
     @MainActor static var views: [Session.ID: KokpitTerminalView] = [:]
@@ -98,7 +104,7 @@ struct TerminalPane: NSViewRepresentable {
             // Önceki açılışların ayırıcı satırları birikmesin diye atılır.
             let body = previous.replacingOccurrences(of: "\u{1B}", with: "")
                 .split(separator: "\n", omittingEmptySubsequences: false)
-                .filter { !$0.contains(Self.scrollbackMarker) }
+                .filter { !Self.isScrollbackMarker($0) }
                 .joined(separator: "\r\n")
             view.feed(text: "\u{1B}[2m" + body + "\r\n── \(Self.scrollbackMarker) ──\u{1B}[0m\r\n")
         }

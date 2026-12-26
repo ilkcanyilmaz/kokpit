@@ -3,6 +3,13 @@ import Foundation
 /// Bir Claude konuşmasının kaydını telefondaki okuma kipi için düz metne çevirir: istemler, yanıtlar ve araç
 /// çağrılarının tek satırlık özeti. Düşünme blokları ve araç çıktıları alınmaz. Hiçbir şey yazmaz.
 enum TranscriptText {
+    /// Telefona hazırlanan metin Türkçe kalır; Mac'in konuşma görünümü arayüzün dilini kullanır.
+    @TaskLocal static var isForPhone = false
+
+    private static func text(_ resource: LocalizedStringResource) -> String {
+        isForPhone ? .forPhone(resource) : String(localized: resource)
+    }
+
     struct Result: Equatable, Sendable {
         var text: String
         /// Konuşmanın başı sınıra sığmadığı için atıldı.
@@ -93,7 +100,7 @@ enum TranscriptText {
                 case "text":
                     if let text = item["text"] as? String { parts.append(ChatItem(role: .assistant, text: text)) }
                 case "tool_use" where type == "assistant":
-                    let name = item["name"] as? String ?? "araç", input = item["input"] as? [String: Any] ?? [:]
+                    let name = item["name"] as? String ?? text("araç"), input = item["input"] as? [String: Any] ?? [:]
                     parts.append(ChatItem(role: .tool, text: toolSummary(name: name, input: input), id: item["id"] as? String, detail: toolDetail(input: input)))
                 case "tool_result" where type == "user":
                     let output = resultText(item["content"])
@@ -101,7 +108,7 @@ enum TranscriptText {
                         results.append(ChatItem(role: .result, text: output, id: id, isError: item["is_error"] as? Bool == true ? true : nil))
                     }
                 case "image" where type == "user":
-                    parts.append(ChatItem(role: .assistant, text: "[görsel]"))
+                    parts.append(ChatItem(role: .assistant, text: text("[görsel]")))
                 default:
                     break
                 }
@@ -128,7 +135,7 @@ enum TranscriptText {
         }
         text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.count > limit else { return text }
-        return String(text.prefix(limit * 2 / 3)) + "\n… (\(text.count - limit) karakter atlandı) …\n" + String(text.suffix(limit / 3))
+        return String(text.prefix(limit * 2 / 3)) + "\n" + Self.text("… (\(text.count - limit) karakter atlandı) …") + "\n" + String(text.suffix(limit / 3))
     }
 
     /// Araç çağrısının tamamı: komut varsa o, yoksa girdiler satır satır.
@@ -152,7 +159,7 @@ enum TranscriptText {
         let text = items(from: line).compactMap { item -> String? in
             switch item.role {
             case .user: "❯ " + item.text
-            case .summary: "── Önceki konuşmanın özeti ──\n" + item.text
+            case .summary: text("── Önceki konuşmanın özeti ──") + "\n" + item.text
             case .tool: "⏺ " + item.text
             case .assistant: item.text
             case .result: nil

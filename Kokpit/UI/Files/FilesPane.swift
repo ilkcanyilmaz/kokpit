@@ -351,7 +351,7 @@ private struct ProjectSearchView: View {
             HStack {
                 Text("Projede ara").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 Spacer()
-                PanelCloseButton(title: "Aramayı kapat") { model.isSearching = false }
+                PanelCloseButton(title: String(localized: "Aramayı kapat")) { model.isSearching = false }
             }
             .padding(.leading, 12)
             .padding(.trailing, 6)
@@ -359,8 +359,8 @@ private struct ProjectSearchView: View {
             HStack(spacing: 4) {
                 TextField("Aranacak metin", text: $model.searchQuery).textFieldStyle(.plain).focused($isFocused)
                     .onKeyPress(.escape) { model.isSearching = false; return .handled }
-                SearchToggle(text: "Aa", title: "Büyük/küçük harf ayır", isOn: $model.searchOptions.matchesCase)
-                SearchToggle(text: ".*", title: "Düzenli ifade", isOn: $model.searchOptions.isRegex)
+                SearchToggle(text: "Aa", title: String(localized: "Büyük/küçük harf ayır"), isOn: $model.searchOptions.matchesCase)
+                SearchToggle(text: ".*", title: String(localized: "Düzenli ifade"), isOn: $model.searchOptions.isRegex)
             }
             .padding(.horizontal, 8)
             .frame(height: 30)
@@ -400,9 +400,11 @@ private struct ProjectSearchView: View {
 
     private var summary: String {
         if let error = result.error { return error }
-        if model.searchQuery.isEmpty { return "Yok sayılan dosyalarda aranmaz." }
-        if result.files.isEmpty { return isRunning ? "Aranıyor…" : "Sonuç yok." }
-        return "\(result.files.count) dosyada \(result.isCut ? "ilk " : "")\(result.count) sonuç"
+        if model.searchQuery.isEmpty { return String(localized: "Yok sayılan dosyalarda aranmaz.") }
+        if result.files.isEmpty { return isRunning ? String(localized: "Aranıyor…") : String(localized: "Sonuç yok.") }
+        return result.isCut
+            ? String(localized: "\(result.files.count) dosyada ilk \(result.count) sonuç")
+            : String(localized: "\(result.files.count) dosyada \(result.count) sonuç")
     }
 
     private func header(_ file: ProjectSearch.FileHits) -> some View {

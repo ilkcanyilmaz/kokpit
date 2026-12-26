@@ -41,15 +41,15 @@ struct QuestionCard: View {
         }
         let always = "Yes, and don't ask again for "
         let plain = text.replacingOccurrences(of: "\u{2019}", with: "'")
-        if plain.hasPrefix(always) { return ("Evet, bir daha sorma: \(plain.dropFirst(always.count))", false) }
-        if plain.hasPrefix("Yes, allow all edits during this session") { return ("Evet, bu oturumdaki bütün düzenlemelere izin ver", false) }
+        if plain.hasPrefix(always) { return (String(localized: "Evet, bir daha sorma: \(String(plain.dropFirst(always.count)))"), false) }
+        if plain.hasPrefix("Yes, allow all edits during this session") { return (String(localized: "Evet, bu oturumdaki bütün düzenlemelere izin ver"), false) }
         switch text {
-        case "Yes": return ("Evet", false)
-        case "No": return ("Hayır", false)
-        case "No, and tell Claude what to do differently (esc)": return ("Hayır, ne yapacağını ben söyleyeyim", false)
-        case "Submit answers": return ("Yanıtları gönder", false)
-        case "Cancel": return ("Vazgeç", false)
-        case "Chat about this": return ("Bunu konuşalım", false)
+        case "Yes": return (String(localized: "Evet"), false)
+        case "No": return (String(localized: "Hayır"), false)
+        case "No, and tell Claude what to do differently (esc)": return (String(localized: "Hayır, ne yapacağını ben söyleyeyim"), false)
+        case "Submit answers": return (String(localized: "Yanıtları gönder"), false)
+        case "Cancel": return (String(localized: "Vazgeç"), false)
+        case "Chat about this": return (String(localized: "Bunu konuşalım"), false)
         default: return (text, false)
         }
     }
@@ -61,8 +61,8 @@ struct QuestionCard: View {
     }
 
     private var title: String {
-        if isPermission { return "Claude izin istiyor" }
-        return isQuestion ? "Claude sana soruyor" : "Claude yanıtını bekliyor"
+        if isPermission { return String(localized: "Claude izin istiyor") }
+        return isQuestion ? String(localized: "Claude sana soruyor") : String(localized: "Claude yanıtını bekliyor")
     }
 
     var body: some View {
@@ -126,7 +126,7 @@ struct QuestionCard: View {
                             .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
                     }
                     if !parts.question.isEmpty {
-                        Text(parts.question == "Do you want to proceed?" ? "İzin veriyor musun?" : parts.question)
+                        Text(parts.question == "Do you want to proceed?" ? String(localized: "İzin veriyor musun?") : parts.question)
                             .font(.headline).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -135,7 +135,7 @@ struct QuestionCard: View {
                 VStack(spacing: 6) {
                     ForEach(options) { option in
                         if option.key == prompt?.customKey {
-                            row(option, name: "Kendi yanıtını yaz", detail: "Terminalde açılır; yazıp Return'e basarsın.", symbol: "pencil") { onCustom(option.key) }
+                            row(option, name: String(localized: "Kendi yanıtını yaz"), detail: String(localized: "Terminalde açılır; yazıp Return'e basarsın."), symbol: "pencil") { onCustom(option.key) }
                         } else {
                             row(option, name: Self.label(option.label).name, detail: option.detail, isRecommended: Self.label(option.label).isRecommended) { onChoose(option) }
                         }
@@ -194,7 +194,7 @@ struct QuestionCard: View {
         }
         .buttonStyle(OptionRowStyle())
         .disabled(chosen != nil)
-        .accessibilityLabel([name, isRecommended ? "önerilen" : nil, detail].compactMap(\.self).joined(separator: ", "))
+        .accessibilityLabel([name, isRecommended ? String(localized: "önerilen") : nil, detail].compactMap(\.self).joined(separator: ", "))
     }
 
     private var footer: some View {

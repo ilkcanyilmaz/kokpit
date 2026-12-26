@@ -5,11 +5,21 @@ struct HelpTopic: Identifiable, Hashable, Sendable {
     struct Section: Hashable, Sendable {
         var title: String
         var items: [String]
+
+        init(title: LocalizedStringResource, items: [LocalizedStringResource]) {
+            self.title = String(localized: title)
+            self.items = items.map { String(localized: $0) }
+        }
     }
 
     struct Shortcut: Hashable, Sendable {
         var keys: String
         var action: String
+
+        init(keys: String, action: LocalizedStringResource) {
+            self.keys = keys
+            self.action = String(localized: action)
+        }
     }
 
     var id: String
@@ -18,6 +28,15 @@ struct HelpTopic: Identifiable, Hashable, Sendable {
     var intro: String
     var sections: [Section] = []
     var shortcuts: [Shortcut] = []
+
+    init(id: String, title: LocalizedStringResource, symbol: String, intro: LocalizedStringResource, sections: [Section] = [], shortcuts: [Shortcut] = []) {
+        self.id = id
+        self.title = String(localized: title)
+        self.symbol = symbol
+        self.intro = String(localized: intro)
+        self.sections = sections
+        self.shortcuts = shortcuts
+    }
 
     /// Aramada bakılan bütün metin.
     var searchText: String {

@@ -22,8 +22,8 @@ struct RecentConversation: Identifiable, Equatable, Sendable {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .abbreviated
         formatter.dateTimeStyle = .named
-        // Foundation biçimleyicisine SwiftUI'nin `locale` ortamı ulaşmaz; arayüz Türkçe olduğundan dil sabitlenir.
-        formatter.locale = Locale(identifier: "tr")
+        // Foundation biçimleyicisine SwiftUI'nin `locale` ortamı ulaşmaz.
+        formatter.locale = AppLanguage.locale
         let when = formatter.localizedString(for: modified, relativeTo: now)
         return showsAccount ? "\(short) · \(when) · \(accountName)" : "\(short) · \(when)"
     }

@@ -14,8 +14,8 @@ struct SleepLockButton: View {
                 if showsTitle { Text(lock.isOn == true ? "Hep uyanık" : "Uyku normal").fixedSize() }
             }
         }
-        .tip(lock.isOn == true ? "Mac hiç uyumuyor" : "Mac normal uyuyor", shortcut: "⌃⌥⌘U",
-             "Uyku kilidi. Tıklayınca açıp kapatabilir, ne işe yaradığını görebilirsin.")
+        .tip(lock.isOn == true ? String(localized: "Mac hiç uyumuyor") : String(localized: "Mac normal uyuyor"), shortcut: "⌃⌥⌘U",
+             String(localized: "Uyku kilidi. Tıklayınca açıp kapatabilir, ne işe yaradığını görebilirsin."))
         .accessibilityLabel("Uyku kilidi")
         .accessibilityValue(lock.isOn == true ? "Açık, Mac hiç uyumuyor" : "Kapalı, Mac normal uyuyor")
         .popover(isPresented: $isShowingDetails, arrowEdge: .bottom) {
@@ -71,9 +71,9 @@ struct SleepLockDetails: View {
 
     private var status: String {
         switch lock.isOn {
-        case true?: "Şu an açık: Mac hiç uyumuyor."
-        case false?: "Şu an kapalı: Mac normal şekilde uyuyor."
-        case nil: "Durum okunamadı."
+        case true?: String(localized: "Şu an açık: Mac hiç uyumuyor.")
+        case false?: String(localized: "Şu an kapalı: Mac normal şekilde uyuyor.")
+        case nil: String(localized: "Durum okunamadı.")
         }
     }
 }

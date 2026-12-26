@@ -30,11 +30,13 @@ struct UpdaterTests {
         #expect(config.publicKey == key)
     }
 
-    /// Geliştirme dili İngilizce kalırsa Sparkle'ın pencereleri Türkçe bir Mac'te bile İngilizce açılır.
+    /// Sparkle'ın pencereleri Kokpit'in diliyle açılır: çerçeveler dilini ana paketten alır. Testler Türkçe çalışır.
     @Test func guncellemePencereleriTurkce() throws {
         #expect(Bundle.main.preferredLocalizations.first == "tr")
         let sparkle = try #require(Bundle(identifier: "org.sparkle-project.Sparkle"))
         #expect(sparkle.preferredLocalizations.first == "tr")
         #expect(sparkle.localizedString(forKey: "Cancel", value: nil, table: "Sparkle") == "Vazgeç")
+        // İngilizcesi paketin temel dilidir; anahtarlar zaten İngilizce metinlerdir.
+        #expect(sparkle.developmentLocalization == "en")
     }
 }

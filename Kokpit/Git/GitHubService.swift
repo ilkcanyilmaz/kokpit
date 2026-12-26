@@ -10,10 +10,10 @@ struct PullRequestStatus: Equatable, Sendable {
     var pending = 0
 
     var checksLabel: String {
-        if failed > 0 { return "\(failed) denetim başarısız" }
-        if pending > 0 { return "\(pending) denetim sürüyor" }
-        if passed > 0 { return "\(passed) denetim geçti" }
-        return "denetim yok"
+        if failed > 0 { return String(localized: "\(failed) denetim başarısız") }
+        if pending > 0 { return String(localized: "\(pending) denetim sürüyor") }
+        if passed > 0 { return String(localized: "\(passed) denetim geçti") }
+        return String(localized: "denetim yok")
     }
 }
 
@@ -54,8 +54,8 @@ enum GitHubService {
         guard output.ok else {
             let text = (output.stderr.isEmpty ? output.stdout : output.stderr).trimmingCharacters(in: .whitespacesAndNewlines)
             throw GitFailure(message: output.status == 127 || text.contains("No such file")
-                ? "GitHub komut satırı aracı (gh) bulunamadı. Dal gönderildi; `brew install gh` ve `gh auth login` sonrasında yeniden dene."
-                : "Dal gönderildi ama pull request açılamadı: \(text)")
+                ? String(localized: "GitHub komut satırı aracı (gh) bulunamadı. Dal gönderildi; `brew install gh` ve `gh auth login` sonrasında yeniden dene.")
+                : String(localized: "Dal gönderildi ama pull request açılamadı: \(text)"))
         }
         return output.stdout.split(whereSeparator: \.isNewline).last.map(String.init) ?? ""
     }

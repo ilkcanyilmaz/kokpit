@@ -128,18 +128,18 @@ final class PerformanceMonitor {
     /// Durumu ve nedenini tek cümlede söyler. `title` oturumun adını verir.
     static func explanation(_ level: Level, _ status: Status, title: (UUID) -> String?) -> String {
         if status.pressure > 1, level != .normal {
-            let head = status.pressure >= 4 ? "Mac'in belleği doldu." : "Mac'in belleği daraldı."
+            let head = status.pressure >= 4 ? String(localized: "Mac'in belleği doldu.") : String(localized: "Mac'in belleği daraldı.")
             let session = status.sessions.max { $0.value.bytes < $1.value.bytes }
             if let session, session.value.bytes > status.largestOutside?.bytes ?? 0 {
-                return "\(head) En çok yer tutan oturum: \(title(session.key) ?? "adsız"), \(ProcessUsage.format(session.value.bytes))."
+                return String(localized: "\(head) En çok yer tutan oturum: \(title(session.key) ?? String(localized: "adsız")), \(ProcessUsage.format(session.value.bytes)).")
             }
             guard let outside = status.largestOutside else { return head }
-            return "\(head) En çok yer tutan: \(outside.name), \(ProcessUsage.format(outside.bytes)) (Kokpit dışında)."
+            return String(localized: "\(head) En çok yer tutan: \(outside.name), \(ProcessUsage.format(outside.bytes)) (Kokpit dışında).")
         }
         if level != .normal, let typing = status.typing, typing.slowCount > 0 {
-            return "Yazdığın harfler geç çiziliyor: \(typing.worst.slowest.label)."
+            return String(localized: "Yazdığın harfler geç çiziliyor: \(typing.worst.slowest.label).")
         }
-        return level == .normal ? "Her şey yolunda." : "Durum düzeliyor."
+        return level == .normal ? String(localized: "Her şey yolunda.") : String(localized: "Durum düzeliyor.")
     }
 
     /// Oturum yeniden başlatılabilir mi: yalnızca boştaki Claude oturumu; konuşma kaldığı yerden sürer.

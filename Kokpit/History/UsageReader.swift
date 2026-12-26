@@ -220,9 +220,9 @@ extension UsageReader {
 }
 
 extension Int {
-    /// "184 B", "4,2 Mn" gibi kısa gösterim.
+    /// "184 B", "4,2 Mn" (İngilizcede "184K", "4.2M") gibi kısa gösterim.
     var compactTokens: String {
-        formatted(.number.notation(.compactName).locale(Locale(identifier: "tr")))
+        formatted(.number.notation(.compactName).locale(AppLanguage.locale))
     }
 }
 
@@ -233,8 +233,8 @@ struct SpendReport: Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .today: "Bugün"
-            case .week: "Son 7 gün"
+            case .today: String(localized: "Bugün")
+            case .week: String(localized: "Son 7 gün")
             }
         }
     }

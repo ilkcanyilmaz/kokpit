@@ -38,8 +38,11 @@ targets:
         SWIFT_VERSION: "6.0"
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: app.kokpit.dev
-        # Arayüz Türkçe: AppKit menüleri ve Sparkle pencereleri de sistem dilinden bağımsız Türkçe görünür.
-        DEVELOPMENT_LANGUAGE: tr
+        # Metinlerin kaynağı Türkçe (Kokpit/Localizable.xcstrings), geliştirme dili İngilizce: sistem dili ikisi de
+        # değilse macOS geliştirme dilini açar. AppKit menüleri ve Sparkle pencereleri de aynı dili izler.
+        DEVELOPMENT_LANGUAGE: en
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         CODE_SIGN_IDENTITY: "-"
@@ -169,6 +172,9 @@ schemes:
     run:
       config: Debug
     test:
+      # Testler Türkçe metinleri karşılaştırır; Mac'in dili sonucu değiştirmesin.
+      language: tr
+      region: TR
       targets: [KokpitTests]
   KokpitMobile:
     build:

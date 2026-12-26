@@ -11,7 +11,7 @@ struct CodeLanguage: Equatable, Sendable {
     var lineComment: String?
     var blockComment: [String]?
 
-    static let plain = CodeLanguage(id: "text", label: "Düz metin", badge: "≡", extensions: ["txt", "log", "text", "csv", "tsv"])
+    static let plain = CodeLanguage(id: "text", label: String(localized: "Düz metin"), badge: "≡", extensions: ["txt", "log", "text", "csv", "tsv"])
 
     static let all: [CodeLanguage] = [
         .init(id: "swift", label: "Swift", badge: "SW", extensions: ["swift"], lineComment: "//"),
@@ -45,7 +45,7 @@ struct CodeLanguage: Equatable, Sendable {
         .init(id: "haskell", label: "Haskell", badge: "HS", extensions: ["hs"], lineComment: "--"),
         .init(id: "ocaml", label: "OCaml / F#", badge: "ML", extensions: ["ml", "mli", "fs", "fsx"], blockComment: ["(*", "*)"]),
         .init(id: "clojure", label: "Clojure", badge: "CL", extensions: ["clj", "cljs", "cljc", "edn", "lisp", "el", "scm"], lineComment: ";"),
-        .init(id: "bash", label: "Kabuk", badge: "SH", extensions: ["sh", "bash", "zsh", "fish", "command"],
+        .init(id: "bash", label: String(localized: "Kabuk"), badge: "SH", extensions: ["sh", "bash", "zsh", "fish", "command"],
               names: [".zshrc", ".bashrc", ".zprofile", ".bash_profile", ".profile", ".zshenv"], lineComment: "#"),
         .init(id: "powershell", label: "PowerShell", badge: "PS", extensions: ["ps1", "psm1"], lineComment: "#"),
         .init(id: "batch", label: "Batch", badge: "BA", extensions: ["bat", "cmd"], lineComment: "REM"),
@@ -53,9 +53,9 @@ struct CodeLanguage: Equatable, Sendable {
         .init(id: "json", label: "JSON", badge: "{ }", extensions: ["json", "jsonc", "json5", "webmanifest", "geojson", "ipynb", "resolved"], names: [".prettierrc", ".babelrc", ".eslintrc"], lineComment: "//"),
         .init(id: "yaml", label: "YAML", badge: "YM", extensions: ["yaml", "yml"], names: [".clang-format"], lineComment: "#"),
         .init(id: "toml", label: "TOML", badge: "TM", extensions: ["toml"], names: ["cargo.lock", "poetry.lock"], lineComment: "#"),
-        .init(id: "ini", label: "Ayar dosyası", badge: "•", extensions: ["ini", "conf", "cfg", "properties", "xcconfig", "env", "editorconfig"],
+        .init(id: "ini", label: String(localized: "Ayar dosyası"), badge: "•", extensions: ["ini", "conf", "cfg", "properties", "xcconfig", "env", "editorconfig"],
               names: [".gitconfig", ".npmrc", ".editorconfig", ".env"], lineComment: "#"),
-        .init(id: "ignore", label: "Yok sayma listesi", badge: "•", extensions: ["gitignore", "dockerignore", "npmignore", "gitattributes"],
+        .init(id: "ignore", label: String(localized: "Yok sayma listesi"), badge: "•", extensions: ["gitignore", "dockerignore", "npmignore", "gitattributes"],
               names: [".gitignore", ".dockerignore", ".npmignore", ".gitattributes", ".prettierignore", ".eslintignore"], lineComment: "#"),
         .init(id: "dockerfile", label: "Dockerfile", badge: "DK", extensions: ["dockerfile"], names: ["dockerfile", "containerfile"], lineComment: "#"),
         .init(id: "make", label: "Makefile", badge: "MK", extensions: ["mk", "mak"], names: ["makefile", "gnumakefile", "justfile"], lineComment: "#"),
@@ -70,7 +70,7 @@ struct CodeLanguage: Equatable, Sendable {
         .init(id: "css", label: "CSS", badge: "#", extensions: ["css"], blockComment: ["/*", "*/"]),
         .init(id: "scss", label: "SCSS / Less", badge: "#", extensions: ["scss", "sass", "less"], lineComment: "//"),
         .init(id: "markdown", label: "Markdown", badge: "M↓", extensions: ["md", "markdown", "mdx", "mdown"], blockComment: ["<!--", "-->"]),
-        .init(id: "diff", label: "Fark", badge: "±", extensions: ["diff", "patch"]),
+        .init(id: "diff", label: String(localized: "Fark"), badge: "±", extensions: ["diff", "patch"]),
         plain,
     ]
 

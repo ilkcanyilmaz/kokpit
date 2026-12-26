@@ -330,7 +330,7 @@ final class RemoteServer {
             let file = store.transcriptFile(for: session)
             // Kayıt büyük olabilir; ana iş parçacığının dışında okunur.
             Task { [weak self, weak client] in
-                let result = await Task.detached { file.flatMap { TranscriptText.render(file: $0) } }.value
+                let result = await Task.detached { TranscriptText.$isForPhone.withValue(true) { file.flatMap { TranscriptText.render(file: $0) } } }.value
                 guard let self, let client else { return }
                 self.send(.transcript(session: session, text: result?.text, truncated: result?.truncated ?? false), to: client)
             }
@@ -351,7 +351,7 @@ final class RemoteServer {
                 // Telefondan istenince Mac'te parola penceresi açılmaz; parolasız izin yoksa telefona bildirilir.
                 guard let failure = await sleepLock.set(on, allowsPrompt: false), let self, let client,
                       !self.isStopped, self.clients[ObjectIdentifier(client)] === client else { return }
-                self.send(.notice(text: failure), to: client)
+                self.send(.notice(text: .forPhone(failure)), to: client)
             }
         case .sleepNow:
             goToSleep(for: client)
@@ -442,7 +442,9 @@ final class RemoteServer {
         Task { [weak self, weak client] in
             let tail = await Task.detached { () -> TranscriptText.Tail? in
                 guard let file else { return nil }
-                return restarts ? TranscriptText.tail(file: file) : TranscriptText.appended(file: file, from: offset)
+                return TranscriptText.$isForPhone.withValue(true) {
+                    restarts ? TranscriptText.tail(file: file) : TranscriptText.appended(file: file, from: offset)
+                }
             }.value
             guard let self, let client, var follow = client.follows[session], follow.id == id else { return }
             follow.isReading = false
@@ -544,9 +546,9 @@ final class RemoteServer {
 
     func snapshot(now: Date = Date()) -> RemoteSnapshot {
         let accounts = store.accounts.map { account in
-            RemoteAccount(id: account.id, name: account.name, tint: account.tint.rawValue, limits: (usage.limits[account.id]?.all ?? []).compactMap { item in
+            RemoteAccount(id: account.id, name: account.name, tint: account.tint.rawValue, limits: (usage.limits[account.id]?.named ?? []).compactMap { item in
                 guard let window = item.window, window.isCurrent(at: now) else { return nil }
-                return RemoteLimit(label: item.label, percent: window.percent, resetsAt: window.resetsAt)
+                return RemoteLimit(label: item.name.phoneLabel, percent: window.percent, resetsAt: window.resetsAt)
             }, limitsFetchedAt: usage.limits[account.id]?.fetchedAt)
         }
         let projects = store.projects.map { project in

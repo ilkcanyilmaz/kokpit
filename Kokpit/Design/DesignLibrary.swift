@@ -122,12 +122,15 @@ enum DesignLibrary {
 
     /// Çerçeveyi (ve varsa seçili öğeyi) düzenlemesi için Claude'a yazılacak istem.
     static func prompt(board: DesignBoard, selection: DesignSelection?, request: String) -> String {
-        var lines = ["\(board.path) tasarım dosyasında (\"\(board.title)\" çerçevesi) şu değişikliği yap: \(request.trimmingCharacters(in: .whitespacesAndNewlines))"]
+        let request = request.trimmingCharacters(in: .whitespacesAndNewlines)
+        var lines = [String(localized: "\(board.path) tasarım dosyasında (\"\(board.title)\" çerçevesi) şu değişikliği yap: \(request)")]
         if let selection {
-            lines.append("Değişiklik şu öğeyle ilgili (<\(selection.tag)>\(selection.text.isEmpty ? "" : ", metni: \"\(selection.text)\"")):")
+            lines.append(selection.text.isEmpty
+                ? String(localized: "Değişiklik şu öğeyle ilgili (<\(selection.tag)>):")
+                : String(localized: "Değişiklik şu öğeyle ilgili (<\(selection.tag)>, metni: \"\(selection.text)\"):"))
             lines.append(selection.html)
         }
-        lines.append("Dosya tek başına duran bir HTML çerçevesidir: <x-dc> içindeki işaretlemeyi ve satır içi stilleri düzenle, dosyanın geri kalan yapısını ve öbür çerçeveleri değiştirme. Bitince neyi değiştirdiğini bir iki cümleyle yaz.")
+        lines.append(String(localized: "Dosya tek başına duran bir HTML çerçevesidir: <x-dc> içindeki işaretlemeyi ve satır içi stilleri düzenle, dosyanın geri kalan yapısını ve öbür çerçeveleri değiştirme. Bitince neyi değiştirdiğini bir iki cümleyle yaz."))
         return lines.joined(separator: "\n")
     }
 }

@@ -164,28 +164,28 @@ struct FileDocumentView: View {
     @ViewBuilder private var banner: some View {
         switch document.disk {
         case .changed where !document.showsDiff:
-            FileBanner(symbol: "exclamationmark.circle", tint: Surface.waiting, title: "Bu dosya diskte değişti",
-                       text: "Kaydedilmemiş değişikliklerin burada duruyor; sen seçene kadar hiçbir şey yazılmaz.") {
+            FileBanner(symbol: "exclamationmark.circle", tint: Surface.waiting, title: String(localized: "Bu dosya diskte değişti"),
+                       text: String(localized: "Kaydedilmemiş değişikliklerin burada duruyor; sen seçene kadar hiçbir şey yazılmaz.")) {
                 Button("Farkı gör") { document.showsDiff = true }.buttonStyle(.borderedProminent)
                 Button("Diskteki hâli al") { document.takeTheirs() }.help("⌘Z ile geri alabilirsin")
                 Button("Benimkini kaydet") { document.keepMine() }
             }
         case .deleted:
-            FileBanner(symbol: "exclamationmark.circle", tint: Surface.removed, title: "Dosya silindi", text: "\(model.displayPath(document.path)) artık diskte yok. Metin bu sekmede duruyor.") {
+            FileBanner(symbol: "exclamationmark.circle", tint: Surface.removed, title: String(localized: "Dosya silindi"), text: String(localized: "\(model.displayPath(document.path)) artık diskte yok. Metin bu sekmede duruyor.")) {
                 if document.isEditable { Button("Yeniden oluştur") { document.save() }.buttonStyle(.borderedProminent) }
                 Button("Sekmeyi kapat") { model.requestClose(document) }
             }
         default:
             switch document.readOnly {
             case .outside:
-                FileBanner(symbol: "lock", tint: Surface.muted, title: "Proje dışındaki dosya", text: "\(document.path.abbreviatingHome) salt okunur açıldı.") {
+                FileBanner(symbol: "lock", tint: Surface.muted, title: String(localized: "Proje dışındaki dosya"), text: String(localized: "\(document.path.abbreviatingHome) salt okunur açıldı.")) {
                     Button("Düzenlemeyi aç") { document.allowEditing() }
                 }
             case .large:
-                FileBanner(symbol: "lock", tint: Surface.muted, title: "Büyük dosya: ilk \(TextFile.readLimit / 1_000_000) MB gösteriliyor",
-                           text: "\(ByteCountFormatter.string(fromByteCount: Int64(document.byteCount), countStyle: .file)). Renklendirme kapalı ve dosya salt okunur.") { external }
+                FileBanner(symbol: "lock", tint: Surface.muted, title: String(localized: "Büyük dosya: ilk \(TextFile.readLimit / 1_000_000) MB gösteriliyor"),
+                           text: String(localized: "\(ByteCountFormatter.string(fromByteCount: Int64(document.byteCount), countStyle: .file)). Renklendirme kapalı ve dosya salt okunur.")) { external }
             case .lossy:
-                FileBanner(symbol: "lock", tint: Surface.muted, title: "Dosya salt okunur açıldı", text: "Kodlaması tam çözülemedi; kaydedilirse bazı karakterler bozulurdu.") { external }
+                FileBanner(symbol: "lock", tint: Surface.muted, title: String(localized: "Dosya salt okunur açıldı"), text: String(localized: "Kodlaması tam çözülemedi; kaydedilirse bazı karakterler bozulurdu.")) { external }
             case nil: EmptyView()
             }
         }
@@ -217,14 +217,14 @@ struct FileDocumentView: View {
         case .image: ImageFileView(path: document.path, revision: document.revision)
         case .pdf: PDFFileView(path: document.path, revision: document.revision)
         case .binary(let size):
-            message("doc", "Bu dosya metin değil", "\(document.name) · \(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))") {
+            message("doc", String(localized: "Bu dosya metin değil"), "\(document.name) · \(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))") {
                 Button("Dış uygulamada aç") { NSWorkspace.shared.open(URL(filePath: document.path)) }.buttonStyle(.borderedProminent)
                 Button("Finder'da göster") { NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: document.path)]) }
             }
         case .missing:
-            message("questionmark.folder", "Dosya bulunamadı", model.displayPath(document.path)) { Button("Sekmeyi kapat") { model.close(document) } }
+            message("questionmark.folder", String(localized: "Dosya bulunamadı"), model.displayPath(document.path)) { Button("Sekmeyi kapat") { model.close(document) } }
         case .unreadable(let reason):
-            message("lock", "Dosya okunamadı", reason) { Button("Yeniden dene") { Task { await document.load() } } }
+            message("lock", String(localized: "Dosya okunamadı"), reason) { Button("Yeniden dene") { Task { await document.load() } } }
         }
     }
 
@@ -259,7 +259,7 @@ struct FileDocumentView: View {
     private var sendButton: some View {
         Button {
             guard let text = document.prompt(for: model.displayPath(document.path)) else { return }
-            if !store.requestInput(text) { notice = "Etkin oturum kapalı; seçim gönderilemedi." }
+            if !store.requestInput(text) { notice = String(localized: "Etkin oturum kapalı; seçim gönderilemedi.") }
         } label: {
             HStack(spacing: 6) {
                 Glyph("send", 12)
@@ -335,7 +335,8 @@ struct FileDocumentView: View {
         MarkdownPreview(page: markdown, folder: (document.path as NSString).deletingLastPathComponent, fontSize: store.preferences.fontSize, position: $previewPosition) { path, _ in
             var isDirectory: ObjCBool = false
             guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else {
-                notice = "Bağlantının gösterdiği dosya yok: \(model.displayPath(URL(filePath: path).standardizedFileURL.path(percentEncoded: false)))"
+                let shown = model.displayPath(URL(filePath: path).standardizedFileURL.path(percentEncoded: false))
+                notice = String(localized: "Bağlantının gösterdiği dosya yok: \(shown)")
                 return
             }
             if isDirectory.boolValue { return model.reveal(path + "/.") }
@@ -435,11 +436,11 @@ private struct FileFindBar: View {
                         .font(.caption).monospacedDigit().foregroundStyle(document.find.isInvalid ? Surface.removed : .secondary)
                 }
                 .modifier(FindField(isFocused: focus == .query))
-                SearchToggle(text: "Aa", title: "Büyük/küçük harf ayır", isOn: $document.find.options.matchesCase)
-                SearchToggle(text: ".*", title: "Düzenli ifade", isOn: $document.find.options.isRegex)
-                button("chevron.up", "Öncekini bul (⇧⌘G)") { document.findNext(-1) }
-                button("chevron.down", "Sonrakini bul (⌘G)") { document.findNext() }
-                button("xmark", "Aramayı kapat (Esc)") { document.closeFind() }
+                SearchToggle(text: "Aa", title: String(localized: "Büyük/küçük harf ayır"), isOn: $document.find.options.matchesCase)
+                SearchToggle(text: ".*", title: String(localized: "Düzenli ifade"), isOn: $document.find.options.isRegex)
+                button("chevron.up", String(localized: "Öncekini bul (⇧⌘G)")) { document.findNext(-1) }
+                button("chevron.down", String(localized: "Sonrakini bul (⌘G)")) { document.findNext() }
+                button("xmark", String(localized: "Aramayı kapat (Esc)")) { document.closeFind() }
             }
             if document.find.showsReplace, document.isEditable {
                 HStack(spacing: 6) {

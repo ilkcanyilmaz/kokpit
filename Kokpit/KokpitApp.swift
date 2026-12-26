@@ -39,7 +39,7 @@ struct KokpitApp: App {
     var body: some Scene {
         Window("Kokpit", id: "main") {
             ContentView(store: store, browsers: services.browsers, usage: services.usage, turns: services.turns, sleep: services.sleep, performance: services.performance, devices: services.devices, files: services.files)
-                .environment(\.locale, Locale(identifier: "tr"))
+                .environment(\.locale, AppLanguage.locale)
                 .frame(minWidth: 760, minHeight: 440)
                 .modifier(HelpLauncher())
                 .onChange(of: liveUsageEnabled, initial: true) { _, live in
@@ -170,7 +170,7 @@ struct KokpitApp: App {
         WindowGroup("Yan sekme", id: "side", for: WorkspaceStore.SideWindow.self) { $window in
             if let window {
                 SideWindowView(context: sideContext, window: window)
-                    .environment(\.locale, Locale(identifier: "tr"))
+                    .environment(\.locale, AppLanguage.locale)
                     .frame(minWidth: 360, minHeight: 320)
                     .tint(Surface.accent)
                     .preferredColorScheme(colorScheme)
@@ -183,7 +183,7 @@ struct KokpitApp: App {
 
         Window("Kokpit Yardımı", id: "help") {
             HelpView()
-                .environment(\.locale, Locale(identifier: "tr"))
+                .environment(\.locale, AppLanguage.locale)
                 .tint(Surface.accent)
                 .preferredColorScheme(colorScheme)
         }
@@ -198,12 +198,14 @@ struct KokpitApp: App {
                 Tab("Tarayıcı", image: "kp-browser", value: SettingsTab.browser.rawValue) { BrowserSettingsView(store: store) }
                 Tab("Telefon", image: "kp-phone", value: SettingsTab.phone.rawValue) { RemoteSettingsView(store: store, remote: services.remote) }
             }
+            .environment(\.locale, AppLanguage.locale)
             .tint(Surface.accent)
             .preferredColorScheme(colorScheme)
         }
 
         MenuBarExtra(isInserted: Binding { store.preferences.showsMenuBarIcon } set: { store.preferences.showsMenuBarIcon = $0 }) {
             MenuBarContent(store: store, usage: services.usage, sleep: services.sleep)
+                .environment(\.locale, AppLanguage.locale)
         } label: {
             // Bekleyen oturum varsa sayısı simgenin yanında görünür.
             let waiting = store.waitingCount
@@ -253,10 +255,10 @@ private struct MenuBarContent: View {
                     let now = usage.refreshedAt
                     let parts = limit.all.compactMap { item -> String? in
                         guard let window = item.window, window.isCurrent(at: now) else { return nil }
-                        return "\(item.label) %\(window.percent)"
+                        return String(localized: "\(item.label) %\(window.percent)")
                     }
-                    let stamp = limit.fetchedAt.formatted(date: .abbreviated, time: .shortened)
-                    Text("\(account.name) · " + (parts.isEmpty ? "sıfırlandı" : parts.joined(separator: " · ")) + " (\(stamp))")
+                    let stamp = limit.fetchedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: AppLanguage.locale))
+                    Text("\(account.name) · " + (parts.isEmpty ? String(localized: "sıfırlandı") : parts.joined(separator: " · ")) + " (\(stamp))")
                 } else {
                     Text("\(account.name) · ölçüm yok")
                 }

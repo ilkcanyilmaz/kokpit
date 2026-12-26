@@ -84,7 +84,7 @@ struct DevicePane: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .accessibilityLabel("Cihaz: \(device.name), \(device.isRunning ? "açık" : "kapalı")")
+        .accessibilityLabel(device.isRunning ? "Cihaz: \(device.name), açık" : "Cihaz: \(device.name), kapalı")
     }
 
     /// Cihazlar sistem sürümüne göre, yenisi üstte.
@@ -95,7 +95,7 @@ struct DevicePane: View {
     }
 
     private func deviceToggle(_ item: VirtualDevice, current: VirtualDevice) -> some View {
-        let title: String = item.isRunning ? "\(item.name) · açık" : item.name
+        let title: String = item.isRunning ? String(localized: "\(item.name) · açık") : item.name
         let isOn = Binding<Bool> {
             item.id == current.id
         } set: { _ in
@@ -162,13 +162,13 @@ struct DevicePane: View {
         switch platform {
         case .ios:
             if let xcode = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.dt.Xcode") { NSWorkspace.shared.open(xcode) }
-            notice = "Xcode'da Window › Devices and Simulators bölümünden yeni simülatör ekle; birkaç saniye içinde burada görünür."
+            notice = String(localized: "Xcode'da Window › Devices and Simulators bölümünden yeni simülatör ekle; birkaç saniye içinde burada görünür.")
         case .android:
             if let studio = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.android.studio") {
                 NSWorkspace.shared.open(studio)
-                notice = "Android Studio'da Device Manager'dan yeni cihaz oluştur; birkaç saniye içinde burada görünür."
+                notice = String(localized: "Android Studio'da Device Manager'dan yeni cihaz oluştur; birkaç saniye içinde burada görünür.")
             } else {
-                notice = "Yeni cihaz oluşturmak için Android Studio gerekir."
+                notice = String(localized: "Yeni cihaz oluşturmak için Android Studio gerekir.")
             }
         }
     }
@@ -202,17 +202,17 @@ struct DevicePane: View {
 
     private func controls(_ device: VirtualDevice, showsTitles: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            control("house", "Ana ekran", showsTitles) { hub.goHome(device) }
+            control("house", String(localized: "Ana ekran"), showsTitles) { hub.goHome(device) }
             if platform == .ios {
-                control("keyboard", "Klavye", showsTitles, help: "Ekran klavyesini gösterir ya da gizler") { hub.toggleKeyboard(device) }
+                control("keyboard", String(localized: "Klavye"), showsTitles, help: String(localized: "Ekran klavyesini gösterir ya da gizler")) { hub.toggleKeyboard(device) }
             } else {
-                control("arrow.uturn.backward", "Geri", showsTitles, help: "Geri tuşu; ekranda sağ tık da aynısını yapar") { hub.screens[device.id]?.press("GoBack") }
-                control("square.stack", "Son uygulamalar", showsTitles) { hub.screens[device.id]?.press("AppSwitch") }
+                control("arrow.uturn.backward", String(localized: "Geri"), showsTitles, help: String(localized: "Geri tuşu; ekranda sağ tık da aynısını yapar")) { hub.screens[device.id]?.press("GoBack") }
+                control("square.stack", String(localized: "Son uygulamalar"), showsTitles) { hub.screens[device.id]?.press("AppSwitch") }
             }
-            control("rotate.right", "Döndür", showsTitles) { Task { await hub.rotate(device) } }
+            control("rotate.right", String(localized: "Döndür"), showsTitles) { Task { await hub.rotate(device) } }
             let isDark = hub.darkDevices.contains(device.id)
-            control(isDark ? "sun.max" : "moon", isDark ? "Açık görünüm" : "Koyu görünüm", showsTitles) { Task { await hub.toggleAppearance(device) } }
-            control("camera", "Ekran görüntüsü", showsTitles, help: "Ekranın görüntüsünü panoya kopyalar") { Task { await copyShot(of: device) } }
+            control(isDark ? "sun.max" : "moon", isDark ? String(localized: "Açık görünüm") : String(localized: "Koyu görünüm"), showsTitles) { Task { await hub.toggleAppearance(device) } }
+            control("camera", String(localized: "Ekran görüntüsü"), showsTitles, help: String(localized: "Ekranın görüntüsünü panoya kopyalar")) { Task { await copyShot(of: device) } }
             Button { Task { await showClaude(device) } } label: {
                 Group {
                     if showsTitles { Text("Claude'a göster").fontWeight(.medium).padding(.horizontal, 12) } else { Glyph("agent", 16).frame(width: 30) }
@@ -248,32 +248,32 @@ struct DevicePane: View {
     }
 
     private func copyShot(of device: VirtualDevice) async {
-        guard let data = await hub.screenshot(of: device) else { return notice = "Ekran görüntüsü alınamadı." }
+        guard let data = await hub.screenshot(of: device) else { return notice = String(localized: "Ekran görüntüsü alınamadı.") }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setData(data, forType: .png)
         shot = data
-        notice = "Ekran görüntüsü panoya kopyalandı."
+        notice = String(localized: "Ekran görüntüsü panoya kopyalandı.")
     }
 
     private func save(_ data: Data) {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
-        panel.nameFieldStringValue = "\(device?.name ?? "Cihaz").png"
+        panel.nameFieldStringValue = "\(device?.name ?? String(localized: "Cihaz")).png"
         if panel.runModal() == .OK, let url = panel.url {
-            do { try data.write(to: url) } catch { notice = "Kaydedilemedi: \(error.localizedDescription)" }
+            do { try data.write(to: url) } catch { notice = String(localized: "Kaydedilemedi: \(error.localizedDescription)") }
         }
     }
 
     private func showClaude(_ device: VirtualDevice) async {
-        guard let data = await hub.screenshot(of: device) else { return notice = "Ekran görüntüsü alınamadı." }
+        guard let data = await hub.screenshot(of: device) else { return notice = String(localized: "Ekran görüntüsü alınamadı.") }
         let folder = RuntimeDirectory.make(beside: WorkspaceStore.defaultFileURL).appending(path: "shots")
         let file = folder.appending(path: "\(platform.rawValue)-\(Int(Date().timeIntervalSince1970)).png")
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try data.write(to: file)
-            store.requestInput("\(device.name) ekranının görüntüsü: \(file.path(percentEncoded: false)) ")
+            store.requestInput(String(localized: "\(device.name) ekranının görüntüsü: \(file.path(percentEncoded: false)) "))
         } catch {
-            notice = "Ekran görüntüsü kaydedilemedi: \(error.localizedDescription)"
+            notice = String(localized: "Ekran görüntüsü kaydedilemedi: \(error.localizedDescription)")
         }
     }
 
@@ -336,17 +336,17 @@ struct DevicePane: View {
 
     private func missingTitle(_ reason: DeviceHub.Missing) -> String {
         switch reason {
-        case .xcode: "iOS simülatörü bu Mac'te yok"
-        case .androidStudio: "Android emülatörü bu Mac'te yok"
-        case .noDevices: platform == .ios ? "Kurulu simülatör yok" : "Sanal cihaz yok"
+        case .xcode: String(localized: "iOS simülatörü bu Mac'te yok")
+        case .androidStudio: String(localized: "Android emülatörü bu Mac'te yok")
+        case .noDevices: platform == .ios ? String(localized: "Kurulu simülatör yok") : String(localized: "Sanal cihaz yok")
         }
     }
 
     private func missingText(_ reason: DeviceHub.Missing) -> String {
         switch reason {
-        case .xcode: "Simülatör Xcode ile gelir. Xcode kuruluysa bir kez açıp kurulumunu tamamla. Kokpit kendisi bir şey kurmaz."
-        case .androidStudio: "Emülatör Android Studio ile gelir. Kurup bir sanal cihaz oluşturunca burada görünür. Kokpit kendisi bir şey kurmaz."
-        case .noDevices: platform == .ios ? "Xcode'da Window › Devices and Simulators bölümünden bir iPhone ekle." : "Android Studio'da Device Manager'dan bir cihaz oluştur."
+        case .xcode: String(localized: "Simülatör Xcode ile gelir. Xcode kuruluysa bir kez açıp kurulumunu tamamla. Kokpit kendisi bir şey kurmaz.")
+        case .androidStudio: String(localized: "Emülatör Android Studio ile gelir. Kurup bir sanal cihaz oluşturunca burada görünür. Kokpit kendisi bir şey kurmaz.")
+        case .noDevices: platform == .ios ? String(localized: "Xcode'da Window › Devices and Simulators bölümünden bir iPhone ekle.") : String(localized: "Android Studio'da Device Manager'dan bir cihaz oluştur.")
         }
     }
 
@@ -359,7 +359,7 @@ struct DevicePane: View {
                 Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if let shot { Button("Dosyaya kaydet…") { save(shot) }.controlSize(.small) }
-                PanelCloseButton(title: "Bildirimi kapat") { notice = nil; shot = nil }
+                PanelCloseButton(title: String(localized: "Bildirimi kapat")) { notice = nil; shot = nil }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
@@ -374,7 +374,7 @@ struct DevicePane: View {
                 Text(hub.allowsClaude ? "Claude deniyor: \(activity)" : "Claude cihazları kullanamaz").font(.callout).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 0)
                 Button(hub.allowsClaude ? "Durdur" : "İzin ver") { hub.allowsClaude.toggle() }
-                if !hub.allowsClaude { PanelCloseButton(title: "Bildirimi kapat") { hub.agentActivity[platform] = nil } }
+                if !hub.allowsClaude { PanelCloseButton(title: String(localized: "Bildirimi kapat")) { hub.agentActivity[platform] = nil } }
             }
             .padding(.horizontal, 12)
             .frame(height: 40)

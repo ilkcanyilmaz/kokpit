@@ -101,7 +101,7 @@ struct SleepLockTests {
         let lock = SleepLock(tools: tools)
         await lock.refresh()
         let failure = await lock.set(true, allowsPrompt: false)
-        #expect(failure?.contains("parolasız izin") == true)
+        #expect(failure.map(String.forPhone)?.contains("parolasız izin") == true)
         #expect(lock.isOn == false)
         #expect(!lock.isChanging)
         #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "prompted").path))

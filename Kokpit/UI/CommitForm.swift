@@ -144,7 +144,7 @@ struct CommitFilePane: View {
             DiffPageView(file: shown.file, page: page, isSplit: false, canSend: store.activeSession != nil) {
                 await GitService.content(of: shown.file.path, tree: shown.detail.commit.id, in: shown.directory)
             } send: { text in
-                store.requestInput("\(shown.detail.commit.shortID) commit'inde `\(shown.file.path)` dosyasındaki şu satır hakkında:\n\(text)\n")
+                store.requestInput(String(localized: "\(shown.detail.commit.shortID) commit'inde `\(shown.file.path)` dosyasındaki şu satır hakkında:\n\(text)\n"))
             }
         }
         .background(Surface.panel)
@@ -156,6 +156,6 @@ struct CommitFilePane: View {
     }
 
     private var subtitle: String {
-        "commit \(shown.detail.commit.shortID) · \(shown.detail.commit.subject)"
+        String(localized: "commit \(shown.detail.commit.shortID) · \(shown.detail.commit.subject)")
     }
 }

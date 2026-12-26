@@ -12,46 +12,56 @@ struct SwitchBanner: View {
     let onDismiss: () -> Void
 
     /// Yarım kalan turun ardından yeni sekmenin giriş satırına yazılan taslak.
-    static let resumeDraft = "Kaldığın yerden devam et."
+    static let resumeDraft = String(localized: "Kaldığın yerden devam et.")
 
     static func message(account: String, reason: SwitchAdvice.Reason, hasTargets: Bool, now: Date) -> String {
         var text: String
         switch reason {
         case .near(let percent, let label, let resetsAt):
-            text = "\(account) hesabının \(label) limiti %\(percent) dolu"
-            if let resetsAt, resetsAt > now { text += " · \(UsageFormat.duration(resetsAt.timeIntervalSince(now))) sonra sıfırlanır" }
+            text = String(localized: "\(account) hesabının \(label) limiti %\(percent) dolu")
+            if let resetsAt, resetsAt > now { text += " · " + UsageFormat.resets(in: resetsAt.timeIntervalSince(now)) }
         case .hit(let label, let resetsAt, let resetsText):
-            text = "\(account) hesabının \(label) limiti doldu"
+            text = String(localized: "\(account) hesabının \(label) limiti doldu")
             if let resetsAt, resetsAt > now {
-                text += " · \(UsageFormat.duration(resetsAt.timeIntervalSince(now))) sonra sıfırlanır"
+                text += " · " + UsageFormat.resets(in: resetsAt.timeIntervalSince(now))
             } else if let resetsText {
-                text += " · sıfırlanma: \(resetsText)"
+                text += " · " + String(localized: "sıfırlanma: \(resetsText)")
             }
         }
-        return text + (hasTargets ? "." : ". Geçilebilecek başka hesap yok.")
+        return text + "." + (hasTargets ? "" : " " + String(localized: "Geçilebilecek başka hesap yok."))
     }
 
     /// Hesap değişince açık sekmeleri yeniden başlatmadan önce gösterilen uyarı.
     static func restartWarning(target: String, count: Int, busy: Int) -> String {
         var text = count == 1
-            ? "Bu projede başka hesapla açık 1 Claude sekmesi var. Sekmedeki Claude kapatılıp \(target) hesabında yeniden başlatılır."
-            : "Bu projede başka hesapla açık \(count) Claude sekmesi var. Hepsinde Claude kapatılıp \(target) hesabında yeniden başlatılır."
+            ? String(localized: "Bu projede başka hesapla açık 1 Claude sekmesi var. Sekmedeki Claude kapatılıp \(target) hesabında yeniden başlatılır.")
+            : String(localized: "Bu projede başka hesapla açık \(count) Claude sekmesi var. Hepsinde Claude kapatılıp \(target) hesabında yeniden başlatılır.")
         if busy > 0 {
-            text += busy == count && count == 1
-                ? " Claude şu an çalışıyor: geçiş tur bitince yapılır, o zamana kadar harcama eski hesaptan düşer."
-                : " \(busy) sekmede Claude çalışıyor: onlar turu bitince geçer, o zamana kadar harcamaları eski hesaptan düşer."
+            text += " " + (busy == count && count == 1
+                ? String(localized: "Claude şu an çalışıyor: geçiş tur bitince yapılır, o zamana kadar harcama eski hesaptan düşer.")
+                : String(localized: "\(busy) sekmede Claude çalışıyor: onlar turu bitince geçer, o zamana kadar harcamaları eski hesaptan düşer."))
         }
-        return text + "\n\nKonuşmayı taşı: konuşma yeni hesapta sürer. Claude Code onu başka hesaba ait sayar ve ilk açılışta onay ister "
-            + "(\"Copy to … and continue\" seçilir); yeni hesapta ilk mesaj konuşmanın tamamını yeniden okur."
-            + "\n\nYeni konuşma başlat: bu soru çıkmaz, ama Claude önceki konuşmayı bilmez. Eski konuşma eski hesabın geçmişinde kalır."
-            + "\n\nİki durumda da dosyalar korunur. Arka planda çalışan komutlar ve alt ajanlar durur, oturuma özel izinler sıfırlanır."
+        return [
+            text,
+            String(localized: "Konuşmayı taşı: konuşma yeni hesapta sürer. Claude Code onu başka hesaba ait sayar ve ilk açılışta onay ister (\"Copy to … and continue\" seçilir); yeni hesapta ilk mesaj konuşmanın tamamını yeniden okur."),
+            String(localized: "Yeni konuşma başlat: bu soru çıkmaz, ama Claude önceki konuşmayı bilmez. Eski konuşma eski hesabın geçmişinde kalır."),
+            String(localized: "İki durumda da dosyalar korunur. Arka planda çalışan komutlar ve alt ajanlar durur, oturuma özel izinler sıfırlanır."),
+        ].joined(separator: "\n\n")
     }
 
     /// Limit sıfırlanınca kendiliğinden devam edecek sekmede şeridin ikinci satırı.
     static func resumeNote(due: Date?, now: Date) -> String {
-        guard let due else { return "Sıfırlanma anı bilinmiyor; kendiliğinden devam edilemeyecek." }
-        if due <= now { return "Limit açılmış olmalı; birazdan kendiliğinden devam edecek." }
-        return "\(due.formatted(date: Calendar.current.isDate(due, inSameDayAs: now) ? .omitted : .abbreviated, time: .shortened)) sularında kendiliğinden devam edecek."
+        guard let due else { return String(localized: "Sıfırlanma anı bilinmiyor; kendiliğinden devam edilemeyecek.") }
+        if due <= now { return String(localized: "Limit açılmış olmalı; birazdan kendiliğinden devam edecek.") }
+        let time = due.formatted(date: Calendar.current.isDate(due, inSameDayAs: now) ? .omitted : .abbreviated, time: .shortened)
+        return String(localized: "\(time) sularında kendiliğinden devam edecek.")
+    }
+
+    private func continueHelp(target: Account, percent: Int) -> String {
+        var parts = [String(localized: "Konuşmayı \(target.name) hesabına (%\(percent) dolu) kopyalar ve o hesapla yeni bir sekmede sürdürür. Bu sekme açık kalır.")]
+        if store.preferences.switchMovesProject { parts.append(String(localized: "Bu projenin yeni sekmeleri de \(target.name) ile açılır.")) }
+        if isLimitReached { parts.append(String(localized: "Yeni sekmenin giriş satırına \"\(Self.resumeDraft)\" yazılır; göndermek sana kalır.")) }
+        return parts.joined(separator: " ")
     }
 
     private var isLimitReached: Bool { suggestion.reason.isHit }
@@ -91,10 +101,8 @@ struct SwitchBanner: View {
                 Button("\(target.name) ile devam et") { go(to: best.id) }
                     .disabled(!canSwitch)
                     .help(canSwitch
-                        ? "Konuşmayı \(target.name) hesabına (%\(best.percent) dolu) kopyalar ve o hesapla yeni bir sekmede sürdürür. Bu sekme açık kalır."
-                            + (store.preferences.switchMovesProject ? " Bu projenin yeni sekmeleri de \(target.name) ile açılır." : "")
-                            + (isLimitReached ? " Yeni sekmenin giriş satırına \"\(Self.resumeDraft)\" yazılır; göndermek sana kalır." : "")
-                        : "Claude çalışıyor. Tur bitince geçebilirsin; şimdi kopyalanan konuşma yarım kalırdı.")
+                        ? continueHelp(target: target, percent: best.percent)
+                        : String(localized: "Claude çalışıyor. Tur bitince geçebilirsin; şimdi kopyalanan konuşma yarım kalırdı."))
             }
             Menu {
                 if suggestion.targets.count > 1 {

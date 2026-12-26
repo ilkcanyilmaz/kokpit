@@ -120,7 +120,7 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     var displayTitle: String {
         if !pageTitle.isEmpty { return pageTitle }
         if let currentURL, let host = URL(string: currentURL)?.host() { return host }
-        return "Yeni sekme"
+        return String(localized: "Yeni sekme")
     }
 
     /// Sekme kapanırken çağrılır: yüklemeyi durdurur ve sayfayla bağını keser.
@@ -233,7 +233,7 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
         guard let loadedURL, let scheme = loadedURL.scheme?.lowercased(), ["http", "https"].contains(scheme),
               loadedURL.host()?.isEmpty == false else {
             let message = "Tarayıcı istenen web sayfasını yükleyemedi."
-            loadError = LoadError(message: message, address: target.absoluteString)
+            loadError = LoadError(message: String(localized: "Tarayıcı istenen web sayfasını yükleyemedi."), address: target.absoluteString)
             if !isEditingAddress { addressText = target.absoluteString }
             return .failure("Açılamadı: \(target.absoluteString)\n\(message)")
         }
@@ -426,7 +426,7 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        loadError = LoadError(message: "Sayfa beklenmedik biçimde kapandı.", address: currentURL)
+        loadError = LoadError(message: String(localized: "Sayfa beklenmedik biçimde kapandı."), address: currentURL)
         resumeWaiters(.failed("Sayfa beklenmedik biçimde kapandı."))
     }
 
@@ -451,10 +451,10 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     private func ask(_ message: String, frame: WKFrameInfo, cancellable: Bool, field: NSTextField? = nil) async -> Bool {
         guard let window = stage.visibleWindow else { return false }
         let alert = NSAlert()
-        alert.messageText = frame.securityOrigin.host.isEmpty ? "Sayfa" : "\(frame.securityOrigin.host) diyor ki"
+        alert.messageText = frame.securityOrigin.host.isEmpty ? String(localized: "Sayfa") : String(localized: "\(frame.securityOrigin.host) diyor ki")
         alert.informativeText = String(message.prefix(2000))
-        alert.addButton(withTitle: "Tamam")
-        if cancellable { alert.addButton(withTitle: "Vazgeç") }
+        alert.addButton(withTitle: String(localized: "Tamam"))
+        if cancellable { alert.addButton(withTitle: String(localized: "Vazgeç")) }
         if let field {
             alert.accessoryView = field
             alert.window.initialFirstResponder = field
@@ -538,8 +538,8 @@ struct PickedElement: Equatable, Sendable {
 
     /// Claude'a yazılacak metin. Sayfa içeriği güvenilmez olduğu için alıntı olarak verilir.
     func prompt(address: String) -> String {
-        var lines = ["Tarayıcıdaki şu öğe hakkında (\(address)):", "Seçici: \(selector)"]
-        if !text.isEmpty { lines.append("Görünen metin: \(text)") }
+        var lines = [String(localized: "Tarayıcıdaki şu öğe hakkında (\(address)):"), String(localized: "Seçici: \(selector)")]
+        if !text.isEmpty { lines.append(String(localized: "Görünen metin: \(text)")) }
         lines.append("HTML:\n\(html)")
         return lines.joined(separator: "\n") + "\n"
     }

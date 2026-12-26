@@ -21,23 +21,23 @@ extension DeviceHub {
         guard let device = chosen(platform), device.isRunning else { return .failure("Açık cihaz yok. Önce device_open kullan.") }
         switch name {
         case "device_screenshot":
-            agentActivity[platform] = "ekrana baktı"
+            agentActivity[platform] = String(localized: "ekrana baktı")
             guard let shot = await screenshot(of: device, prefersLive: true), let fitted = DeviceImage.fitted(shot, longSide: Self.agentLongSide) else { return .failure("Ekran görüntüsü alınamadı.") }
             return .image(fitted.data)
         case "device_tap":
             guard let point = await point(arguments, "x", "y", on: device) else { return .failure("x ve y son ekran görüntüsünün içinde olmalı.") }
-            agentActivity[platform] = "ekrana dokundu"
+            agentActivity[platform] = String(localized: "ekrana dokundu")
             let seconds = min(max(arguments["seconds"] as? Double ?? 0.08, 0.05), 5)
             return await drag(device, from: point, to: point, seconds: seconds)
         case "device_swipe":
             guard let from = await point(arguments, "x", "y", on: device), let to = await point(arguments, "to_x", "to_y", on: device) else {
                 return .failure("x, y, to_x ve to_y son ekran görüntüsünün içinde olmalı.")
             }
-            agentActivity[platform] = "ekranı kaydırdı"
+            agentActivity[platform] = String(localized: "ekranı kaydırdı")
             return await drag(device, from: from, to: to, seconds: min(max(arguments["seconds"] as? Double ?? 0.3, 0.1), 5))
         case "device_type":
             guard let text = arguments["text"] as? String, !text.isEmpty, text.count <= 5000 else { return .failure("text boş olamaz.") }
-            agentActivity[platform] = "yazı yazdı"
+            agentActivity[platform] = String(localized: "yazı yazdı")
             if platform == .android {
                 guard let screen = screen(of: device) else { return foreign }
                 await screen.type(text)
@@ -65,7 +65,7 @@ extension DeviceHub {
         }
         guard let device = chosen(platform) else { return .failure("Kurulu sanal cihaz yok.") }
         show(platform)
-        agentActivity[platform] = "\(device.name) cihazını açtı"
+        agentActivity[platform] = String(localized: "\(device.name) cihazını açtı")
         if !device.isRunning { await start(device) }
         if let failure = failure[device.id] { return .failure(failure) }
         guard let current = chosen(platform), current.isRunning else { return .failure("Cihaz açılamadı.") }
@@ -127,8 +127,8 @@ extension DeviceHub {
         case ("dark_mode", _): await toggleAppearance(device)
         default: return .failure("key şunlardan biri olmalı: home, enter, rotate, dark_mode; Android'de ayrıca back ve recents.")
         }
-        agentActivity[device.platform] = ["home": "ana ekrana döndü", "back": "geri gitti", "recents": "son uygulamaları açtı", "enter": "Enter'a bastı",
-                                          "rotate": "ekranı döndürdü", "dark_mode": "koyu görünümü değiştirdi"][key]
+        agentActivity[device.platform] = ["home": String(localized: "ana ekrana döndü"), "back": String(localized: "geri gitti"), "recents": String(localized: "son uygulamaları açtı"), "enter": String(localized: "Enter'a bastı"),
+                                          "rotate": String(localized: "ekranı döndürdü"), "dark_mode": String(localized: "koyu görünümü değiştirdi")][key]
         try? await Task.sleep(for: .milliseconds(600))
         return .text("Yapıldı. Sonucu görmek için device_screenshot kullan.")
     }

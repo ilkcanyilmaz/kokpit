@@ -12,10 +12,10 @@ struct LimitHit: Equatable, Sendable {
 
         var label: String {
             switch self {
-            case .fiveHour: "5 saatlik"
-            case .weekly: "haftalık"
+            case .fiveHour: String(localized: "5 saatlik")
+            case .weekly: String(localized: "haftalık")
             case .model(let name): "\(name)"
-            case .other: "kullanım"
+            case .other: String(localized: "kullanım")
             }
         }
     }

@@ -42,9 +42,9 @@ extension PerformanceMonitor.Level {
 
     var label: String {
         switch self {
-        case .normal: "yolunda"
-        case .strained: "zorlanıyor"
-        case .critical: "kritik"
+        case .normal: String(localized: "yolunda")
+        case .strained: String(localized: "zorlanıyor")
+        case .critical: String(localized: "kritik")
         }
     }
 }
@@ -130,7 +130,7 @@ struct PerformanceDetails: View {
                 Text("Yazma gecikmesi: son bir dakikada yazılmadı").foregroundStyle(.secondary)
             }
             if let last = monitor.records.last(where: { Double($0.totalMs) / 1000 >= TypingSummary.slow }) {
-                Text("Son geç çizilen harf: \(last.at.formatted(.dateTime.day().month().hour().minute().locale(Locale(identifier: "tr")))), \(last.totalMs) ms")
+                Text("Son geç çizilen harf: \(last.at.formatted(.dateTime.day().month().hour().minute().locale(AppLanguage.locale))), \(last.totalMs) ms")
                     .foregroundStyle(.secondary)
             }
         }

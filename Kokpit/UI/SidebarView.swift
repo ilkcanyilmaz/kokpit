@@ -132,7 +132,7 @@ struct SidebarView: View {
             }
         }
         .tag(Item.project(project.id))
-        .help(store.accounts.count > 1 ? "\(project.path)\nVarsayılan hesap: \(store.account(for: project).name)" : project.path)
+        .help(store.accounts.count > 1 ? String(localized: "\(project.path)\nVarsayılan hesap: \(store.account(for: project).name)") : project.path)
         .accessibilityValue(project.isCollapsed == true ? "\(project.sessions.count) sekme gizli" : "")
         .contextMenu {
             Button("Claude oturumu aç") { store.addSession(.claude, to: project.id) }
@@ -187,7 +187,7 @@ struct SidebarView: View {
             StatusIcon(status: store.status(of: session.id))
         }
         .tag(Item.session(project.id, session.id))
-        .help(store.accounts.count > 1 ? "\(title)\nSekme hesabı: \(account.name)" : title)
+        .help(store.accounts.count > 1 ? String(localized: "\(title)\nSekme hesabı: \(account.name)") : title)
         .contextMenu {
             Button("Yeniden adlandır…") { store.sessionRenaming = session.id }
             Divider()
@@ -227,16 +227,16 @@ extension Account.Tint {
 
     var label: String {
         switch self {
-        case .purple: "Mor"
-        case .teal: "Camgöbeği"
-        case .orange: "Turuncu"
-        case .pink: "Pembe"
-        case .blue: "Mavi"
-        case .green: "Yeşil"
-        case .red: "Kırmızı"
-        case .yellow: "Sarı"
-        case .lime: "Limon yeşili"
-        case .slate: "Arduvaz"
+        case .purple: String(localized: "Mor")
+        case .teal: String(localized: "Camgöbeği")
+        case .orange: String(localized: "Turuncu")
+        case .pink: String(localized: "Pembe")
+        case .blue: String(localized: "Mavi")
+        case .green: String(localized: "Yeşil")
+        case .red: String(localized: "Kırmızı")
+        case .yellow: String(localized: "Sarı")
+        case .lime: String(localized: "Limon yeşili")
+        case .slate: String(localized: "Arduvaz")
         }
     }
 }
@@ -343,10 +343,10 @@ private struct SidebarUsage: View {
                             }
                             if current, let date = snapshot?.fetchedAt {
                                 if showsAccountNames { Spacer(minLength: 0) }
-                                let time = date.formatted(.relative(presentation: .named, unitsStyle: .abbreviated).locale(Locale(identifier: "tr")))
-                                Text(showsAccountNames ? time : "Son ölçüm · \(time)")
+                                let time = date.formatted(.relative(presentation: .named, unitsStyle: .abbreviated).locale(AppLanguage.locale))
+                                Text(showsAccountNames ? time : String(localized: "Son ölçüm · \(time)"))
                                     .font(.caption).lineLimit(1)
-                                    .help("Son ölçüm · " + date.formatted(date: .abbreviated, time: .shortened))
+                                    .help(String(localized: "Son ölçüm · \(date.formatted(date: .abbreviated, time: .shortened))"))
                                     .accessibilityLabel("Son ölçüm, \(time)")
                             }
                         }
@@ -360,11 +360,11 @@ private struct SidebarUsage: View {
                             row(account, item.label, item.window)
                         }
                     } else if usage.identities[account.id] == nil {
-                        plain("Giriş yok", "—")
+                        plain(String(localized: "Giriş yok"), "—")
                             .help("Bu hesabın klasöründe Claude Code girişi bulunamadı. Bu hesapla bir Claude sekmesi açıp /login çalıştır.")
                     } else {
                         Text("Limit bilgisi yok").foregroundStyle(.secondary)
-                        plain("Bugün", usage.today[account.id].map { "\($0.processed.compactTokens) token" } ?? "…")
+                        plain(String(localized: "Bugün"), usage.today[account.id].map { "\($0.processed.compactTokens) token" } ?? "…")
                             .help("Bu hesap için limit ölçümü alınamadı. Bugün bu Mac'te işlenen token sayısı gösteriliyor; limit yüzdesi değildir.")
                     }
                 }
@@ -385,6 +385,7 @@ private struct SidebarUsage: View {
         let title = label.prefix(1).uppercased() + label.dropFirst()
         if let window, window.isCurrent(at: now) {
             let remaining = window.resetsAt.map { UsageFormat.duration($0.timeIntervalSince(now)) }
+            let resets = window.resetsAt.map { UsageFormat.resets(in: $0.timeIntervalSince(now)) }
             VStack(spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(title).lineLimit(1)
@@ -396,14 +397,14 @@ private struct SidebarUsage: View {
                     .controlSize(.small)
                     .tint(window.percent >= 90 ? Surface.waiting : account.tint.color)
             }
-            .help("\(title) limitin doluluğu" + (remaining.map { "; \($0) sonra sıfırlanır" } ?? ""))
+            .help([String(localized: "\(title) limitin doluluğu"), resets].compactMap(\.self).joined(separator: "; "))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(account.name), \(label) limit")
-            .accessibilityValue("yüzde \(window.percent)" + (remaining.map { ", \($0) sonra sıfırlanır" } ?? ""))
+            .accessibilityValue([String(localized: "yüzde \(window.percent)"), resets].compactMap(\.self).joined(separator: ", "))
         } else {
             // Pencere sıfırlandıysa eski yüzde bir şey söylemez.
             let expired = window != nil && window?.resetsAt == nil
-            plain(title, window == nil ? "—" : expired ? "eski ölçüm" : "sıfırlandı")
+            plain(title, window == nil ? "—" : expired ? String(localized: "eski ölçüm") : String(localized: "sıfırlandı"))
                 .help(window == nil ? "Bu limit için ölçüm yok."
                       : expired ? "Son ölçümde bu pencere henüz başlamamıştı ve ölçüm bir pencere boyundan eski; şimdiki doluluk bilinmiyor. Claude Code yeni bir ölçüm kaydedince güncellenir."
                       : "Bu pencere son ölçümden sonra sıfırlandı. Claude Code yeni bir ölçüm kaydedince güncellenir.")

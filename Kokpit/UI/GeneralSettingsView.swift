@@ -5,6 +5,7 @@ struct GeneralSettingsView: View {
     let updater: Updater
     @State private var deletionFailed = false
     @State private var checksForUpdates = false
+    @State private var language = AppLanguage.chosen
 
     var body: some View {
         Form {
@@ -15,9 +16,22 @@ struct GeneralSettingsView: View {
                 .pickerStyle(.segmented)
                 Toggle("Menü çubuğunda simge göster", isOn: $store.preferences.showsMenuBarIcon)
             } header: {
-                Text("Görünüm")
+                Text(String(localized: "settings.appearance", defaultValue: "Görünüm"))
             } footer: {
                 Text("Claude Code temasını ayrıca /theme komutuyla değiştirebilirsin.")
+            }
+            Section {
+                Picker("Dil", selection: $language) {
+                    ForEach(AppLanguage.allCases, id: \.self) { Text(verbatim: $0.label).tag($0) }
+                }
+                .onChange(of: language) { language.save() }
+                if language.resolved() != AppLanguage.current {
+                    LabeledContent("Yeni dil, Kokpit yeniden başlayınca geçerli olur.") {
+                        Button("Kokpit'i yeniden başlat") { Relaunch.request() }
+                    }
+                }
+            } footer: {
+                Text("Sistem dili Türkçe değilse Kokpit İngilizce açılır. Terminaldeki programların ve Claude'un dili değişmez.")
             }
             Section {
                 Toggle("⇧⌘P ile Kokpit'i yeniden başlat", isOn: $store.preferences.relaunchShortcut)
@@ -88,7 +102,7 @@ struct GeneralSettingsView: View {
             Section {
                 Toggle("Limit dolarken başka hesapla devam etmeyi öner", isOn: $store.preferences.suggestSwitch)
                 Stepper(value: $store.preferences.switchThreshold, in: 50...100, step: 5) {
-                    LabeledContent("Öneri eşiği", value: "%\(store.preferences.switchThreshold) dolunca")
+                    LabeledContent("Öneri eşiği", value: String(localized: "%\(store.preferences.switchThreshold) dolunca"))
                 }
                 .disabled(!store.preferences.suggestSwitch)
                 Toggle("Geçince projenin yeni sekmeleri de o hesapla açılsın", isOn: $store.preferences.switchMovesProject)

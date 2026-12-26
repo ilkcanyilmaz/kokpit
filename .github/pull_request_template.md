@@ -67,6 +67,6 @@ Manual steps:
 
 ## Checklist
 
-- [ ] User-facing strings are in Turkish and the in-app help is updated if a shortcut, setting or privacy choice changed
+- [ ] User-facing strings are in Turkish with an English translation (Mac app) and the in-app help is updated if a shortcut, setting or privacy choice changed
 - [ ] No real credentials, cookies, pairing codes, account details or personal paths in code, tests, logs or screenshots
 - [ ] `git diff --check` is clean and no build products or signing files are included

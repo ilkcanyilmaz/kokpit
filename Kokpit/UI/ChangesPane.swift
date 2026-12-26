@@ -86,7 +86,7 @@ struct ChangesPane: View {
     }
 
     private func label(for turn: Turn) -> String {
-        turn.id == sessionTurns.last?.id ? "Son tur · \(time(of: turn))" : "Tur \(turn.id) · \(time(of: turn))"
+        turn.id == sessionTurns.last?.id ? String(localized: "Son tur · \(time(of: turn))") : String(localized: "Tur \(turn.id) · \(time(of: turn))")
     }
 
     private func time(of turn: Turn) -> String { turn.date.formatted(date: .omitted, time: .shortened) }
@@ -232,12 +232,12 @@ struct ChangesPane: View {
     private var scopeBar: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 2) {
-                scopeButton(.uncommitted, "Commit edilmemiş", count: model.uncommitted.count,
-                            help: "Son commit'ten beri değişen dosyalar")
-                scopeButton(.branch, model.base?.isUnpushed == true ? "Gönderilmemiş" : "Bu dalın tamamı", count: model.base == nil ? nil : model.branchCount,
+                scopeButton(.uncommitted, String(localized: "Commit edilmemiş"), count: model.uncommitted.count,
+                            help: String(localized: "Son commit'ten beri değişen dosyalar"))
+                scopeButton(.branch, model.base?.isUnpushed == true ? String(localized: "Gönderilmemiş") : String(localized: "Bu dalın tamamı"), count: model.base == nil ? nil : model.branchCount,
                             help: branchHelp)
                     .disabled(model.base == nil)
-                scopeButton(.turn, "Tek tur", count: nil, help: turnHelp)
+                scopeButton(.turn, String(localized: "Tek tur"), count: nil, help: turnHelp)
                     .disabled(sessionTurns.isEmpty)
             }
             .padding(2)
@@ -266,13 +266,13 @@ struct ChangesPane: View {
     }
 
     private var branchHelp: String {
-        guard let base = model.base else { return "Karşılaştırılacak bir ana dal ya da uzak depo bulunamadı" }
-        return base.isUnpushed ? "\(base.name) dalına henüz gönderilmeyen her şey" : "\(base.name) dalından ayrıldığından beri değişen her şey"
+        guard let base = model.base else { return String(localized: "Karşılaştırılacak bir ana dal ya da uzak depo bulunamadı") }
+        return base.isUnpushed ? String(localized: "\(base.name) dalına henüz gönderilmeyen her şey") : String(localized: "\(base.name) dalından ayrıldığından beri değişen her şey")
     }
 
     private var turnHelp: String {
-        if !store.preferences.recordsClaudeTurns { return "Tur kaydı kapalı. Ayarlar › Genel'den açabilirsin." }
-        return sessionTurns.isEmpty ? "Bu sekmede henüz kaydedilmiş tur yok" : "Yalnızca bir istemden sonra değişenler"
+        if !store.preferences.recordsClaudeTurns { return String(localized: "Tur kaydı kapalı. Ayarlar › Genel'den açabilirsin.") }
+        return sessionTurns.isEmpty ? String(localized: "Bu sekmede henüz kaydedilmiş tur yok") : String(localized: "Yalnızca bir istemden sonra değişenler")
     }
 
     private func scopeButton(_ value: ScopeKind, _ title: String, count: Int?, help: String) -> some View {
@@ -305,10 +305,10 @@ struct ChangesPane: View {
     /// Hangi dalın hangi aralığına bakıldığını söyleyen cümle.
     private var scopeSentence: Text {
         let range = switch model.scope {
-        case .uncommitted: "son commit'ten beri değişenler."
-        case .branch where model.base?.isUnpushed == true: "\(model.base?.name ?? "") dalına henüz gönderilmeyen her şey."
-        case .branch: "\(model.base?.name ?? "") dalından ayrıldığından beri değişen her şey."
-        case .turn: "saat \(shownTurn.map(time) ?? "") isteminden sonra değişenler."
+        case .uncommitted: String(localized: "son commit'ten beri değişenler.")
+        case .branch where model.base?.isUnpushed == true: String(localized: "\(model.base?.name ?? "") dalına henüz gönderilmeyen her şey.")
+        case .branch: String(localized: "\(model.base?.name ?? "") dalından ayrıldığından beri değişen her şey.")
+        case .turn: String(localized: "saat \(shownTurn.map(time) ?? "") isteminden sonra değişenler.")
         }
         guard let branch = model.changeSet.branch else { return Text("Seçili dal yok (ayrık HEAD); \(range)") }
         return Text("\(Text(branch).fontWeight(.semibold).foregroundStyle(Surface.accent)) dalında, \(range)")
@@ -316,9 +316,9 @@ struct ChangesPane: View {
 
     private var scopeNote: String {
         switch model.scope {
-        case .uncommitted: "Bu dalda commit edilmiş olanlar ve diğer dallar burada görünmez."
-        case .branch: "Commit edilenler ve edilmeyenler birlikte. Diğer dallar burada görünmez."
-        case .turn: "Öteki turlar ve diğer dallar burada görünmez."
+        case .uncommitted: String(localized: "Bu dalda commit edilmiş olanlar ve diğer dallar burada görünmez.")
+        case .branch: String(localized: "Commit edilenler ve edilmeyenler birlikte. Diğer dallar burada görünmez.")
+        case .turn: String(localized: "Öteki turlar ve diğer dallar burada görünmez.")
         }
     }
 
@@ -454,9 +454,9 @@ struct ChangesPane: View {
                     }
                     if isWide { layoutPicker }
                     HStack(spacing: 4) {
-                        pageButton("chevron.left", "Önceki dosya") { model.selectedPath = files[(index + files.count - 1) % files.count].path }
+                        pageButton("chevron.left", String(localized: "Önceki dosya")) { model.selectedPath = files[(index + files.count - 1) % files.count].path }
                         Text("\(index + 1) / \(files.count)").font(.caption).monospacedDigit().fixedSize()
-                        pageButton("chevron.right", "Sonraki dosya") { model.selectedPath = files[(index + 1) % files.count].path }
+                        pageButton("chevron.right", String(localized: "Sonraki dosya")) { model.selectedPath = files[(index + 1) % files.count].path }
                     }
                     .disabled(files.count < 2)
                 }
@@ -466,7 +466,7 @@ struct ChangesPane: View {
                 DiffPageView(file: file, page: model.page, isSplit: isWide && isSideBySide, canSend: store.activeSession != nil) {
                     await model.content(of: file.path)
                 } send: { text in
-                    store.requestInput("`\(file.path)` dosyasındaki şu satır hakkında:\n\(text)\n")
+                    store.requestInput(String(localized: "`\(file.path)` dosyasındaki şu satır hakkında:\n\(text)\n"))
                 }
                 Divider()
                 reviewBar(files, index: index)
@@ -503,9 +503,9 @@ struct ChangesPane: View {
     }
 
     private func summary(of file: ChangedFile) -> String {
-        var parts = [file.folder, file.oldPath.map { "\($0) yolundan taşındı" } ?? file.change.title.lowercased(with: Locale(identifier: "tr"))]
-        if let added = file.added, added > 0 { parts.append("\(added) satır eklendi") }
-        if let removed = file.removed, removed > 0 { parts.append("\(removed) satır silindi") }
+        var parts = [file.folder, file.oldPath.map { String(localized: "\($0) yolundan taşındı") } ?? file.change.title.lowercased(with: AppLanguage.locale)]
+        if let added = file.added, added > 0 { parts.append(String(localized: "\(added) satır eklendi")) }
+        if let removed = file.removed, removed > 0 { parts.append(String(localized: "\(removed) satır silindi")) }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
@@ -576,9 +576,9 @@ struct ChangesPane: View {
 
     private var confirmationTitle: String {
         switch confirmation {
-        case .merge: "Dal birleştirilsin mi?"
-        case .removeWorktree: "Worktree silinsin mi?"
-        case .undoTurn: "Bu turdaki değişiklikler geri alınsın mı?"
+        case .merge: String(localized: "Dal birleştirilsin mi?")
+        case .removeWorktree: String(localized: "Worktree silinsin mi?")
+        case .undoTurn: String(localized: "Bu turdaki değişiklikler geri alınsın mı?")
         case nil: ""
         }
     }
@@ -609,7 +609,10 @@ struct ChangesPane: View {
     private var pullRequestSheet: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Pull request aç").font(.headline)
-            Text("\(model.changeSet.branch ?? "") dalı origin'e gönderilir ve GitHub'da pull request açılır. Yalnızca commit edilmiş değişiklikler gider\(model.uncommitted.isEmpty ? "." : "; commit edilmemiş \(model.uncommitted.count) dosya gitmez.") GitHub'ın `gh` aracı ve onun girişi kullanılır.")
+            let branch = model.changeSet.branch ?? ""
+            Text(model.uncommitted.isEmpty
+                ? "\(branch) dalı origin'e gönderilir ve GitHub'da pull request açılır. Yalnızca commit edilmiş değişiklikler gider. GitHub'ın `gh` aracı ve onun girişi kullanılır."
+                : "\(branch) dalı origin'e gönderilir ve GitHub'da pull request açılır. Yalnızca commit edilmiş değişiklikler gider; commit edilmemiş \(model.uncommitted.count) dosya gitmez. GitHub'ın `gh` aracı ve onun girişi kullanılır.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             TextField("Başlık", text: $pullRequestTitle)
@@ -626,9 +629,9 @@ struct ChangesPane: View {
                     let body = pullRequestBody
                     let branch = model.changeSet.branch ?? ""
                     let directory = directory
-                    run("Pull request açıldı.") { () async throws(GitFailure) in
+                    run(String(localized: "Pull request açıldı.")) { () async throws(GitFailure) in
                         let url = try await GitHubService.createPullRequest(title: title, body: body, branch: branch, in: directory)
-                        notice = "Pull request açıldı: \(url)"
+                        notice = String(localized: "Pull request açıldı: \(url)")
                         pullRequest = await GitHubService.pullRequest(in: directory)
                     }
                 }
@@ -643,9 +646,9 @@ struct ChangesPane: View {
     /// Geri alınan durumu yeniden kurar.
     private func redo(_ tree: String) {
         let directory = directory
-        run("Geri alma iptal edildi; dosyalar önceki haline döndü.") { () async throws(GitFailure) in
+        run(String(localized: "Geri alma iptal edildi; dosyalar önceki haline döndü.")) { () async throws(GitFailure) in
             guard let current = await GitService.snapshot(in: directory) else {
-                throw GitFailure(message: "Şu anki durum okunamadı; hiçbir şey değiştirilmedi.")
+                throw GitFailure(message: String(localized: "Şu anki durum okunamadı; hiçbir şey değiştirilmedi."))
             }
             try await GitService.restore(to: tree, from: current, in: directory)
             undone = nil
@@ -669,9 +672,10 @@ struct ChangesPane: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Commit").font(.headline)
             let chosen = files.filter { !excluded.contains($0.path) }
+            let branch = model.changeSet.branch ?? String(localized: "geçerli")
             Text(chosen.count == files.count
-                ? "\(files.count) dosyadaki bütün değişiklikler \(model.changeSet.branch ?? "geçerli") dalına commit edilir."
-                : "Seçili \(chosen.count) dosya \(model.changeSet.branch ?? "geçerli") dalına commit edilir; diğer \(files.count - chosen.count) dosya olduğu gibi kalır.")
+                ? "\(files.count) dosyadaki bütün değişiklikler \(branch) dalına commit edilir."
+                : "Seçili \(chosen.count) dosya \(branch) dalına commit edilir; diğer \(files.count - chosen.count) dosya olduğu gibi kalır.")
                 .foregroundStyle(.secondary)
             TextField("Commit iletisi", text: $message, axis: .vertical)
                 .lineLimit(3...8)
@@ -685,7 +689,7 @@ struct ChangesPane: View {
                     let chosen = files.filter { !excluded.contains($0.path) }.map(\.path)
                     let all = chosen.count == files.count
                     expireUndo()
-                    run("Commit edildi.") { () async throws(GitFailure) in
+                    run(String(localized: "Commit edildi.")) { () async throws(GitFailure) in
                         if all {
                             try await GitService.commitAll(message: text, in: directory)
                         } else {
@@ -705,10 +709,10 @@ struct ChangesPane: View {
         if kind == .undoTurn {
             guard let session, case .turn(let turnID, let from, _) = model.scope, turns.range(of: turnID, in: session.id)?.from == from else { return }
             let directory = directory
-            run("Geri alındı.") { () async throws(GitFailure) in
+            run(String(localized: "Geri alındı.")) { () async throws(GitFailure) in
                 // Önce şu anki durum kaydedilir: hem neyin değiştiğini bilmek hem de vazgeçebilmek için.
                 guard let current = await GitService.snapshot(in: directory) else {
-                    throw GitFailure(message: "Şu anki durum kaydedilemedi; hiçbir şey değiştirilmedi.")
+                    throw GitFailure(message: String(localized: "Şu anki durum kaydedilemedi; hiçbir şey değiştirilmedi."))
                 }
                 try await GitService.restore(to: from, from: current, in: directory)
                 undone = (current, directory)
@@ -722,7 +726,7 @@ struct ChangesPane: View {
         switch kind {
         case .undoTurn: break
         case .merge:
-            run("\(worktree.branch) birleştirildi.") { () async throws(GitFailure) in try await GitService.merge(branch: worktree.branch, into: project.path) }
+            run(String(localized: "\(worktree.branch) birleştirildi.")) { () async throws(GitFailure) in try await GitService.merge(branch: worktree.branch, into: project.path) }
         case .removeWorktree:
             // Sekmenin süreci klasörün içinde çalışır; önce sekme kapanır.
             store.closeSession(session.id)
@@ -730,7 +734,7 @@ struct ChangesPane: View {
                 do throws(GitFailure) {
                     try await GitService.removeWorktree(at: worktree.path, repository: project.path)
                 } catch {
-                    store.errorMessage = "Worktree kaldırılamadı: \(error.message)\nKlasör yerinde duruyor: \(worktree.path)"
+                    store.errorMessage = String(localized: "Worktree kaldırılamadı: \(error.message)\nKlasör yerinde duruyor: \(worktree.path)")
                 }
             }
         }
@@ -783,7 +787,7 @@ private struct StackedDiff: View {
             DiffPageView(file: file, page: page, isSplit: isSplit, canSend: store.activeSession != nil, scrolls: false) {
                 await model.content(of: file.path)
             } send: { text in
-                store.requestInput("`\(file.path)` dosyasındaki şu satır hakkında:\n\(text)\n")
+                store.requestInput(String(localized: "`\(file.path)` dosyasındaki şu satır hakkında:\n\(text)\n"))
             }
             .frame(minHeight: 60)
             Divider()

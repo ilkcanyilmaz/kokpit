@@ -172,7 +172,7 @@ enum GitService {
         // İzlenmeyen dosya (ya da henüz commit'i olmayan depo): içeriğin tamamı eklenmiş sayılır.
         let url = URL(filePath: directory).appending(path: file.path)
         guard let handle = try? FileHandle(forReadingFrom: url), let data = try? handle.read(upToCount: 200_000), !data.contains(0) else {
-            return [DiffLine(id: 0, kind: .header, text: "Bu dosyanın içeriği metin olarak gösterilemiyor.")]
+            return [DiffLine(id: 0, kind: .header, text: String(localized: "Bu dosyanın içeriği metin olarak gösterilemiyor."))]
         }
         // Okunan parça çok baytlı bir harfin ortasında bitebilir; o harf atılır, dosya yine gösterilir.
         return textLines(String(decoding: data, as: UTF8.self)).enumerated().map { DiffLine(id: $0.offset, kind: .added, text: $0.element) }
@@ -328,7 +328,7 @@ enum GitService {
         guard !files.isEmpty else { return }
         // Yol depo dışına çıkamaz.
         guard files.allSatisfy({ !$0.path.hasPrefix("/") && !$0.path.split(separator: "/").contains("..") }) else {
-            throw GitFailure(message: "Beklenmeyen bir dosya yolu var; hiçbir şey değiştirilmedi.")
+            throw GitFailure(message: String(localized: "Beklenmeyen bir dosya yolu var; hiçbir şey değiştirilmedi."))
         }
         let temporary = FileManager.default.temporaryDirectory.appending(path: "kokpit-index-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: temporary) }
@@ -369,12 +369,12 @@ enum GitService {
     /// Çakışan dosyalar `git add` ile çözülmüş sayılır; içindeki işaretlerle (`<<<<<<<`) commit edilmesin.
     private static func requireNoConflicts(in directory: String) async throws(GitFailure) {
         guard let state = await conflictState(in: directory), !state.files.isEmpty else { return }
-        throw GitFailure(message: "Çakışması çözülmemiş \(state.files.count) dosya var. Önce Git geçmişi panelinden çöz.")
+        throw GitFailure(message: String(localized: "Çakışması çözülmemiş \(state.files.count) dosya var. Önce Git geçmişi panelinden çöz."))
     }
 
     /// Yalnızca verilen dosyaları commit eder; diğer değişiklikler çalışma kopyasında kalır.
     static func commit(message: String, files: [String], in directory: String) async throws(GitFailure) {
-        guard !files.isEmpty else { throw GitFailure(message: "Commit için dosya seçilmedi.") }
+        guard !files.isEmpty else { throw GitFailure(message: String(localized: "Commit için dosya seçilmedi.")) }
         try await requireNoConflicts(in: directory)
         // Yeniden adlandırılan dosyanın eski yolu da commit'e girer; yoksa dosya iki adla birden kalır.
         let renamed = await changes(in: directory).files.filter { files.contains($0.path) }.compactMap(\.oldPath)
@@ -394,7 +394,7 @@ enum GitService {
     /// `<üst klasör>/<proje>-worktrees/<ad>` altında `claude/<ad>` dalıyla yeni worktree açar.
     static func addWorktree(named name: String, repository: String) async throws(GitFailure) -> (path: String, branch: String) {
         let slug = AccountProvisioner.slug(name)
-        guard !slug.isEmpty else { throw GitFailure(message: "Addan klasör adı üretilemedi.") }
+        guard !slug.isEmpty else { throw GitFailure(message: String(localized: "Addan klasör adı üretilemedi.")) }
         let repositoryURL = URL(filePath: repository)
         let path = repositoryURL.deletingLastPathComponent()
             .appending(path: "\(repositoryURL.lastPathComponent)-worktrees").appending(path: slug).path(percentEncoded: false)

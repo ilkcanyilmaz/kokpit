@@ -53,20 +53,22 @@ final class SleepLock {
         isOn = output.flatMap { Self.parse($0.output) }
     }
 
-    /// Ayarı `on` yapar. İptal ya da hata olursa ayar olduğu gibi kalır ve `failure` dolar; aynı metin döner.
+    /// Ayarı `on` yapar. İptal ya da hata olursa ayar olduğu gibi kalır ve `failure` dolar; aynı metin, telefona Türkçe
+    /// gönderilebilsin diye çevrilmeden döner.
     /// `allowsPrompt` yanlışsa (telefondan gelen istek) yalnızca parolasız izin denenir: Mac'in başında kimse
     /// yokken ekranda parola penceresi açılıp beklemesin.
     @discardableResult
-    func set(_ on: Bool, allowsPrompt: Bool = true) async -> String? {
+    func set(_ on: Bool, allowsPrompt: Bool = true) async -> LocalizedStringResource? {
         guard !isChanging else { return "Ayar şu an değiştiriliyor; biraz sonra yeniden dene." }
         isChanging = true
         failure = nil
         let tools = tools
         let value = on ? "1" : "0"
-        let outcome = await Task.detached { () -> String? in
+        var outcome = await Task.detached { () -> LocalizedStringResource? in
             if let direct = Self.run(tools.sudo, ["-n", tools.pmset, "-a", "disablesleep", value]), direct.status == 0 { return nil }
             guard allowsPrompt else { return "Mac'te bu ayar için parolasız izin tanımlı değil. Ayarı Mac'ten değiştir; macOS parolanı sorar." }
-            let script = "do shell script \"\(tools.pmset) -a disablesleep \(value)\" with prompt \"Kokpit, Mac'in uyku ayarını değiştirmek istiyor.\" with administrator privileges"
+            let prompt = String(localized: "Kokpit, Mac'in uyku ayarını değiştirmek istiyor.")
+            let script = "do shell script \"\(tools.pmset) -a disablesleep \(value)\" with prompt \"\(prompt)\" with administrator privileges"
             guard let prompted = Self.run(tools.osascript, ["-e", script]) else { return "Yönetici yetkisi istenemedi." }
             if prompted.status == 0 { return nil }
             // -128: kullanıcı parola penceresini kapattı.
@@ -74,12 +76,9 @@ final class SleepLock {
         }.value
         isChanging = false
         await refresh()
-        if let outcome {
-            failure = outcome
-        } else if isOn != on {
-            failure = "Komut çalıştı ama ayar değişmedi görünüyor."
-        }
-        return failure
+        if outcome == nil, isOn != on { outcome = "Komut çalıştı ama ayar değişmedi görünüyor." }
+        failure = outcome.map { String(localized: $0) }
+        return outcome
     }
 
     /// Mac'i hemen uyutur (`pmset sleepnow`; yönetici yetkisi istemez). "Hep uyanık" açıkken sistem uyumaz.

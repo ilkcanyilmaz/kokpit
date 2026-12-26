@@ -51,7 +51,7 @@ struct BottomBar: View {
         .overlay(alignment: .top) { Divider() }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .confirmationDialog("\(watcher.head?.name ?? "") dalı uzak depoya gönderilsin mi?", isPresented: $confirmsPush) {
-            Button("Gönder") { sync(.push) }
+            Button(String(localized: "git.push", defaultValue: "Gönder")) { sync(.push) }
             Button("Vazgeç", role: .cancel) {}
         } message: {
             Text(Self.pushMessage(ahead: watcher.ahead))
@@ -83,9 +83,9 @@ struct BottomBar: View {
             Text(activity)
         } else {
             HStack(spacing: 4) {
-                syncButton("arrow.down", "Çek", watcher.behind) { sync(.pull(.configured)) }
+                syncButton("arrow.down", String(localized: "Çek"), watcher.behind) { sync(.pull(.configured)) }
                     .help("\(head.name) dalını uzak dalıyla günceller")
-                syncButton("arrow.up", "Gönder", watcher.ahead) { confirmsPush = true }
+                syncButton("arrow.up", String(localized: "git.push", defaultValue: "Gönder"), watcher.ahead) { confirmsPush = true }
                     .help("\(head.name) dalını uzak depoya gönderir; göndermeden önce sorar")
             }
             .disabled(isWorking || watcher.isSwitching)
@@ -106,7 +106,7 @@ struct BottomBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(count > 0 ? "\(title), \(count) commit" : title)
+        .accessibilityLabel(count > 0 ? String(localized: "\(title), \(count) commit") : title)
     }
 
     private func sync(_ action: HistoryModel.RemoteAction) {
@@ -117,7 +117,8 @@ struct BottomBar: View {
     }
 
     static func pushMessage(ahead: Int) -> String {
-        (ahead > 0 ? "\(ahead) commit gönderilecek. " : "") + "Gönderilen commit'ler uzak depoda herkese görünür."
+        let warning = String(localized: "Gönderilen commit'ler uzak depoda herkese görünür.")
+        return ahead > 0 ? String(localized: "\(ahead) commit gönderilecek.") + " " + warning : warning
     }
 
     // MARK: Oturum
@@ -141,22 +142,22 @@ struct BottomBar: View {
                     ForEach(ClaudeOption.models, id: \.self) { Text(ClaudeOption.modelLabel($0)).tag($0) }
                 }
                 .pickerStyle(.inline)
-            } label: { Text(model.map(ClaudeOption.modelLabel) ?? "Model") }
-                .modifier(BarMenu(canChange: canChange, help: "Modeli değiştir: sekmeye /model komutunu gönderir"))
+            } label: { Text(model.map(ClaudeOption.modelLabel) ?? String(localized: "Model")) }
+                .modifier(BarMenu(canChange: canChange, help: String(localized: "Modeli değiştir: sekmeye /model komutunu gönderir")))
                 .accessibilityLabel("Model")
             Menu {
                 Picker("Efor", selection: Binding { effort ?? "" } set: { store.setEffort($0, for: session.id) }) {
-                    ForEach(ClaudeOption.efforts, id: \.self) { Text(ClaudeOption.effortLabel($0).capitalized(with: Locale(identifier: "tr"))).tag($0) }
+                    ForEach(ClaudeOption.efforts, id: \.self) { Text(ClaudeOption.effortLabel($0).capitalized(with: AppLanguage.locale)).tag($0) }
                 }
                 .pickerStyle(.inline)
-            } label: { Text(effort.map { "Efor: \(ClaudeOption.effortLabel($0))" } ?? "Efor") }
-                .modifier(BarMenu(canChange: canChange, help: "Eforu değiştir: sekmeye /effort komutunu gönderir"))
+            } label: { Text(effort.map { String(localized: "Efor: \(ClaudeOption.effortLabel($0))") } ?? String(localized: "Efor")) }
+                .modifier(BarMenu(canChange: canChange, help: String(localized: "Eforu değiştir: sekmeye /effort komutunu gönderir")))
                 .accessibilityLabel("Efor")
         }
         if width >= 860 {
             let identity = usage.identities[account.id]
             // Giriş yapılan hesap Claude Code'un kendi kaydından okunur; kayıt yoksa bunu söyler.
-            Text(identity.flatMap(\.email).map { ([$0] + [identity?.plan].compactMap(\.self)).joined(separator: " · ") } ?? "giriş yapılmamış")
+            Text(identity.flatMap(\.email).map { ([$0] + [identity?.plan].compactMap(\.self)).joined(separator: " · ") } ?? String(localized: "giriş yapılmamış"))
                 .truncationMode(.middle)
                 .layoutPriority(-1)
                 .help(identity?.email == nil ? "Bu hesabın klasöründe Claude Code girişi bulunamadı. Sekmede /login çalıştır." : "\(account.name) hesabı\n\(directory.abbreviatingHome)")
@@ -172,7 +173,7 @@ struct BottomBar: View {
                 .menuStyle(.borderlessButton)
                 .fixedSize()
                 .disabled(!canChange)
-                .help(canChange ? help : "Claude bu sekmede giriş satırındayken değiştirilebilir: açılırken, çalışırken ya da yanıt beklerken değil.")
+                .help(canChange ? help : String(localized: "Claude bu sekmede giriş satırındayken değiştirilebilir: açılırken, çalışırken ya da yanıt beklerken değil."))
         }
     }
 

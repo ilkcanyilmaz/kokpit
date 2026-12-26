@@ -35,7 +35,7 @@ struct ContentView: View {
                         .background { Surface.panel.ignoresSafeArea() }
                 }
             }
-            .navigationTitle(store.showsOverview ? "Genel bakış" : store.selectedProject?.name ?? "Kokpit")
+            .navigationTitle(store.showsOverview ? String(localized: "Genel bakış") : store.selectedProject?.name ?? String(localized: "Kokpit"))
             .navigationSubtitle(store.showsOverview ? "" : store.selectedProject?.path.abbreviatingHome ?? "")
             // Projede uyku kilidi oturum başlığında durur; Genel bakışta ve proje seçili değilken araç çubuğunda.
             .toolbar {
@@ -205,7 +205,7 @@ private struct WorktreeSheet: View {
                  : "İstem, sekme açılınca Claude'a kendiliğinden gönderilir. Yeni klasör için güven sorusu çıkarsa önce onu yanıtlarsın.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            TextField("Ad", text: $name, prompt: Text(effectiveName.isEmpty ? "ör. odeme-akisi" : effectiveName))
+            TextField("Ad", text: $name, prompt: Text(effectiveName.isEmpty ? String(localized: "ör. odeme-akisi") : effectiveName))
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(create)
             if !slug.isEmpty {
@@ -445,7 +445,7 @@ private struct ProjectView: View {
             accountMenu
             Button { store.isPaletteOpen = true } label: { Glyph("search", 15).accessibilityLabel("Komut paleti") }
                 .buttonStyle(HeaderButtonStyle())
-                .tip("Komut paleti", shortcut: "⌘K", "Sekmelerde, projelerde ve geçmiş konuşmalarda arar; komut çalıştırır.")
+                .tip(String(localized: "Komut paleti"), shortcut: "⌘K", String(localized: "Sekmelerde, projelerde ve geçmiş konuşmalarda arar; komut çalıştırır."))
         }
         .padding(.leading, 16 + headerInset)
         .padding(.trailing, 12)
@@ -476,7 +476,7 @@ private struct ProjectView: View {
         .buttonStyle(HeaderButtonStyle())
         .menuIndicator(.hidden)
         .fixedSize()
-        .tip("Hesap: \(account.name)", "Bu projenin kullandığı Claude hesabı. Değiştirince açık Claude sekmeleri de yeni hesapla yeniden başlayabilir.")
+        .tip(String(localized: "Hesap: \(account.name)"), String(localized: "Bu projenin kullandığı Claude hesabı. Değiştirince açık Claude sekmeleri de yeni hesapla yeniden başlayabilir."))
         .accessibilityLabel("Hesap: \(account.name)")
     }
 
@@ -816,7 +816,7 @@ private struct TabBar: View {
         .overlay(alignment: .bottom) {
             if isActive { Capsule().fill(Surface.accent).frame(height: 2).padding(.horizontal, 8) }
         }
-        .help(store.accounts.count > 1 ? "\(title)\nSekme hesabı: \(account.name)" : title)
+        .help(store.accounts.count > 1 ? String(localized: "\(title)\nSekme hesabı: \(account.name)") : title)
         .contentShape(Rectangle())
         .onTapGesture { store.selectSession(session.id, in: project.id) }
         .onHover { hovered = $0 ? session.id : (hovered == session.id ? nil : hovered) }
@@ -858,9 +858,9 @@ struct ExitOverlay: View {
 
     private var message: String {
         switch exit {
-        case .code(let code): "Süreç bitti (çıkış kodu \(code))."
-        case .unknown: "Süreç bitti."
-        case .failedToStart: "Süreç başlatılamadı. Proje klasörü yerinde mi?"
+        case .code(let code): String(localized: "Süreç bitti (çıkış kodu \(code)).")
+        case .unknown: String(localized: "Süreç bitti.")
+        case .failedToStart: String(localized: "Süreç başlatılamadı. Proje klasörü yerinde mi?")
         }
     }
 

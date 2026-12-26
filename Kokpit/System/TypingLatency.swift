@@ -9,9 +9,9 @@ struct TypingSample: Equatable, Sendable {
         /// Beklemenin nerede olduğu.
         var label: String {
             switch self {
-            case .handling: "Kokpit tuşu geç işledi"
-            case .echo: "oturumdaki programın yanıtı geç geldi"
-            case .drawing: "ekran geç çizildi"
+            case .handling: String(localized: "Kokpit tuşu geç işledi")
+            case .echo: String(localized: "oturumdaki programın yanıtı geç geldi")
+            case .drawing: String(localized: "ekran geç çizildi")
             }
         }
     }

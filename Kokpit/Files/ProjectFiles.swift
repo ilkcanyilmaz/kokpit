@@ -248,7 +248,7 @@ enum ProjectSearch {
         }
         // 1: sonuç yok.
         guard output.status == 0 || output.status == 1 else {
-            return Result(error: options.isRegex ? "Düzenli ifade geçersiz." : "Aranamadı.")
+            return Result(error: options.isRegex ? String(localized: "Düzenli ifade geçersiz.") : String(localized: "Aranamadı."))
         }
         return parse(output.stdout)
     }

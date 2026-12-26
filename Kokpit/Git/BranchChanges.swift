@@ -25,11 +25,11 @@ extension ChangedFile {
 
         var title: String {
             switch self {
-            case .modified: "Değişti"
-            case .added: "Yeni"
-            case .deleted: "Silindi"
-            case .renamed: "Taşındı"
-            case .conflicted: "Çakıştı"
+            case .modified: String(localized: "Değişti")
+            case .added: String(localized: "Yeni")
+            case .deleted: String(localized: "Silindi")
+            case .renamed: String(localized: "Taşındı")
+            case .conflicted: String(localized: "Çakıştı")
             }
         }
     }

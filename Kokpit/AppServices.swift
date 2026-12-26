@@ -174,9 +174,9 @@ final class AppServices {
             let title = "\(project.name) · \(store.title(for: session))"
             switch status {
             case .waiting(let message):
-                if store.preferences.notifyWhenWaiting { notifier.post(title: title, body: message ?? "Yanıtını bekliyor.", sessionID: session.id) }
+                if store.preferences.notifyWhenWaiting { notifier.post(title: title, body: message ?? String(localized: "Yanıtını bekliyor."), sessionID: session.id) }
             case .done:
-                if store.preferences.notifyWhenDone { notifier.post(title: title, body: "Claude bitirdi.", sessionID: session.id) }
+                if store.preferences.notifyWhenDone { notifier.post(title: title, body: String(localized: "Claude bitirdi."), sessionID: session.id) }
             case .idle, .working: break
             }
         }
@@ -256,10 +256,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let message = Self.store?.quitWarning else { return .terminateNow }
         let alert = NSAlert()
-        alert.messageText = Relaunch.isRequested ? "Kokpit yeniden başlatılsın mı?" : "Kokpit'ten çıkılsın mı?"
+        alert.messageText = Relaunch.isRequested ? String(localized: "Kokpit yeniden başlatılsın mı?") : String(localized: "Kokpit'ten çıkılsın mı?")
         alert.informativeText = message
-        alert.addButton(withTitle: Relaunch.isRequested ? "Yeniden Başlat" : "Çık")
-        alert.addButton(withTitle: "Vazgeç")
+        alert.addButton(withTitle: Relaunch.isRequested ? String(localized: "Yeniden Başlat") : String(localized: "Çık"))
+        alert.addButton(withTitle: String(localized: "Vazgeç"))
         return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
     }
 }

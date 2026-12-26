@@ -122,7 +122,7 @@ struct MultiRepoPane: View {
 
     private static let rowHeight: CGFloat = 24
     private static let laneWidth: CGFloat = 10
-    private static let locale = Locale(identifier: "tr")
+    private static let locale = AppLanguage.locale
 
     var body: some View {
         GeometryReader { geometry in
@@ -170,9 +170,9 @@ struct MultiRepoPane: View {
                     Label("HEAD (her deponun geçerli dalı)", systemImage: "location").tag(HistoryModel.Scope.head)
                     Label("Bütün dallar", systemImage: "arrow.triangle.branch").tag(HistoryModel.Scope.all)
                 }
-                refGroup("Yerel", .local, key: "local", symbol: "arrow.triangle.branch")
-                refGroup("Uzak", .remote, key: "remote", symbol: "arrow.triangle.branch")
-                refGroup("Etiketler", .tag, key: "tags", symbol: "tag")
+                refGroup(String(localized: "Yerel"), .local, key: "local", symbol: "arrow.triangle.branch")
+                refGroup(String(localized: "Uzak"), .remote, key: "remote", symbol: "arrow.triangle.branch")
+                refGroup(String(localized: "Etiketler"), .tag, key: "tags", symbol: "tag")
             }
             .listStyle(.sidebar)
             .environment(\.sidebarRowSize, .small)
@@ -227,7 +227,9 @@ struct MultiRepoPane: View {
         }
         .tag(HistoryModel.Scope.ref(ref.full))
         .help(headHelp(ref))
-        .accessibilityLabel("\(ref.name), \(ref.repos.count) depoda" + (ref.heads.isEmpty ? "" : ", \(ref.heads.count) depoda geçerli dal"))
+        .accessibilityLabel(ref.heads.isEmpty
+            ? String(localized: "\(ref.name), \(ref.repos.count) depoda")
+            : String(localized: "\(ref.name), \(ref.repos.count) depoda, \(ref.heads.count) depoda geçerli dal"))
         .contextMenu {
             if ref.kind != .tag {
                 Button("\(ref.repos.count) depoda bu dala geç…") { pendingSwitch = ref }
@@ -244,10 +246,10 @@ struct MultiRepoPane: View {
     }
 
     private func headHelp(_ ref: MergedRef) -> String {
-        let all = "Bulunduğu depolar: \(names(of: ref))"
+        let all = String(localized: "Bulunduğu depolar: \(names(of: ref))")
         guard !ref.heads.isEmpty else { return "\(ref.name)\n\(all)" }
         let heads = ref.heads.compactMap { repos.indices.contains($0) ? repos[$0].name : nil }.joined(separator: ", ")
-        return "\(ref.name)\n\(all)\nGeçerli dal olduğu depolar: \(heads)"
+        return String(localized: "\(ref.name)\n\(all)\nGeçerli dal olduğu depolar: \(heads)")
     }
 
     // MARK: Commit listesi
@@ -311,7 +313,7 @@ struct MultiRepoPane: View {
         .onTapGesture { Task { await model.select(item.id) } }
         .contextMenu {
             Button("Hash'i kopyala") { copy(commit.id) }
-            Button("Claude'a gönder") { store.requestInput("\(repo.relative) deposundaki \(commit.shortID) commit'i (\(commit.subject)) hakkında: ") }
+            Button("Claude'a gönder") { store.requestInput(String(localized: "\(repo.relative) deposundaki \(commit.shortID) commit'i (\(commit.subject)) hakkında: ")) }
                 .disabled(store.activeSession == nil)
             Divider()
             Button("\(repo.name) deposunu aç") { open(repo) }
@@ -402,7 +404,7 @@ struct ChangesTab: View {
                     HStack {
                         Picker("Depo", selection: $focused) {
                             ForEach(scan.repos) { repo in
-                                Text(counts[repo.id, default: 0] > 0 ? "\(repo.relative) · \(counts[repo.id, default: 0]) dosya" : repo.relative).tag(GitRepo.ID?.some(repo.id))
+                                Text(counts[repo.id, default: 0] > 0 ? String(localized: "\(repo.relative) · \(counts[repo.id, default: 0]) dosya") : repo.relative).tag(GitRepo.ID?.some(repo.id))
                             }
                         }
                         .fixedSize()

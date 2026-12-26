@@ -121,7 +121,8 @@ struct BrowserSettingsView: View {
                         if isBusy { ProgressView().controlSize(.small) }
                     }
                 } header: {
-                    Text("\(source.rawValue)'\(source == .chrome ? "da" : "de") \(sites.count) site · toplam \(size(sites.reduce(0) { $0 + $1.bytes }))")
+                    let total = size(sites.reduce(0) { $0 + $1.bytes })
+                    Text(source == .chrome ? "Chrome'da \(sites.count) site · toplam \(total)" : "Safari'de \(sites.count) site · toplam \(total)")
                 } footer: {
                     if source == .chrome {
                         Text("Boyut, çerezin adı ve değerinin toplamıdır. Chrome değerleri şifreli tuttuğu için listede tahminidir (≈); aktarmadan önce çözülmez.\n\nAktarırken macOS, \"Chrome Safe Storage\" anahtarı için izin ve Mac parolanı sorar. **İzin Ver** yeterlidir; **Her Zaman İzin Ver**'i seçmene gerek yok.")
@@ -161,7 +162,7 @@ struct BrowserSettingsView: View {
             Button("Vazgeç", role: .cancel) {}
         } message: {
             let legacy = CookieStore.legacySites(for: account).sorted()
-            let warning = legacy.isEmpty ? "" : "\nEski sürümde aktarılan şu sitelerin tüm çerezleri silinecek: " + legacy.joined(separator: ", ")
+            let warning = legacy.isEmpty ? "" : String(localized: "\nEski sürümde aktarılan şu sitelerin tüm çerezleri silinecek: ") + legacy.joined(separator: ", ")
             Text("\(account.name) hesabında aktarılan çerezler silinecek. Bazı sitelerden çıkış yapabilirsin. Chrome ve Safari etkilenmez.\(warning)")
         }
     }
@@ -242,8 +243,8 @@ struct BrowserSettingsView: View {
             self.chosen = []
             imported = CookieStore.importedSites(for: self.account)
             notice = written == 0
-                ? "Seçtiğin sitelerde aktarılabilecek geçerli çerez yok."
-                : "\(written) çerez \(account.name) hesabına aktarıldı. Açık sayfaları yenile. Bazı siteler oturumu cihaza bağladığı için yine giriş isteyebilir."
+                ? String(localized: "Seçtiğin sitelerde aktarılabilecek geçerli çerez yok.")
+                : String(localized: "\(written) çerez \(account.name) hesabına aktarıldı. Açık sayfaları yenile. Bazı siteler oturumu cihaza bağladığı için yine giriş isteyebilir.")
         case .failure(let error): failure = error
         }
     }
@@ -255,6 +256,6 @@ struct BrowserSettingsView: View {
         await CookieStore.removeImported(for: target)
         guard target.id == account.id else { return }
         imported = CookieStore.importedSites(for: target)
-        notice = imported.isEmpty ? "Aktarılan çerezler silindi." : "Bazı çerezler silinemedi. Açık sayfaları kapatıp tekrar dene."
+        notice = imported.isEmpty ? String(localized: "Aktarılan çerezler silindi.") : String(localized: "Bazı çerezler silinemedi. Açık sayfaları kapatıp tekrar dene.")
     }
 }

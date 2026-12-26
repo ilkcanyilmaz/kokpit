@@ -59,8 +59,8 @@ struct SidePanelSettingsView: View {
 
     private func footer(_ project: Project) -> String {
         let isCustom = DevicePlatform.allCases.contains { store.runCommand($0, for: project) != nil }
-        let start = isCustom ? "Alanı boşaltırsan Kokpit'in projede bulduğu komuta dönülür." : found.isEmpty ? "Bu projede hazır bir komut bulunamadı; kendin yazabilirsin." : "Kokpit bu komutları projede buldu."
-        return "\(start) Çalıştır, komutu yan panelde bir terminalde başlatır. \(RunCommandFinder.placeholder) yerine seçili cihazın kimliği yazılır."
+        let start = isCustom ? String(localized: "Alanı boşaltırsan Kokpit'in projede bulduğu komuta dönülür.") : found.isEmpty ? String(localized: "Bu projede hazır bir komut bulunamadı; kendin yazabilirsin.") : String(localized: "Kokpit bu komutları projede buldu.")
+        return String(localized: "\(start) Çalıştır, komutu yan panelde bir terminalde başlatır. \(RunCommandFinder.placeholder) yerine seçili cihazın kimliği yazılır.")
     }
 
     private func load(_ project: Project) async {

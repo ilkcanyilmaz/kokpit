@@ -37,7 +37,7 @@ struct AccountsSettingsView: View {
                         AccountColorChoices()
                     }
                     LabeledContent("Klasör") {
-                        Text(account.configDir ?? "~/.claude (Claude Code varsayılanı)")
+                        Text(account.configDir ?? String(localized: "~/.claude (Claude Code varsayılanı)"))
                             .font(.callout.monospaced())
                             .textSelection(.enabled)
                     }
@@ -113,7 +113,8 @@ struct AccountsSettingsView: View {
                 switch source {
                 case .newDirectory:
                     Toggle("Ayarları, skill'leri ve eklentileri ana hesapla paylaş", isOn: $shareSettings)
-                    Text("Yeni klasör ~/.claude-\(AccountProvisioner.slug(newName).isEmpty ? "ad" : AccountProvisioner.slug(newName))")
+                    let slug = AccountProvisioner.slug(newName)
+                    Text("Yeni klasör ~/.claude-\(slug.isEmpty ? String(localized: "ad") : slug)")
                         .font(.caption).foregroundStyle(.secondary)
                     if shareSettings {
                         let items = AccountProvisioner.availableItems(home: home)
@@ -127,7 +128,7 @@ struct AccountsSettingsView: View {
                     }
                 case .existingDirectory:
                     LabeledContent("Seçilen") {
-                        Text(existingPath ?? "Seçilmedi").font(.callout.monospaced())
+                        Text(existingPath ?? String(localized: "Seçilmedi")).font(.callout.monospaced())
                     }
                     Button("Klasör seç…", action: pickDirectory)
                 }
@@ -142,7 +143,7 @@ struct AccountsSettingsView: View {
             get: { removal != nil }, set: { if !$0 { removal = nil } }
         ), presenting: removal) { account in
             Button("Yalnızca listeden kaldır", role: .destructive) {
-                if !store.removeAccount(account.id) { removalError = "Hesap listeden kaldırılamadı." }
+                if !store.removeAccount(account.id) { removalError = String(localized: "Hesap listeden kaldırılamadı.") }
             }
             Button("Tarayıcı verilerini temizle ve kaldır", role: .destructive) {
                 clearingBrowserData = true
@@ -150,11 +151,11 @@ struct AccountsSettingsView: View {
                     defer { clearingBrowserData = false }
                     guard store.sessionCount(using: account.id) == 0,
                           await CookieStore.clearBrowserData(for: account) else {
-                        removalError = "Tarayıcı verileri temizlenemedi. Hesap listede duruyor."
+                        removalError = String(localized: "Tarayıcı verileri temizlenemedi. Hesap listede duruyor.")
                         return
                     }
                     if !store.removeAccount(account.id) {
-                        removalError = "Tarayıcı verileri temizlendi. Hesabı kaldırmak için açık sekmelerini kapat."
+                        removalError = String(localized: "Tarayıcı verileri temizlendi. Hesabı kaldırmak için açık sekmelerini kapat.")
                     }
                 }
             }
@@ -183,7 +184,7 @@ struct AccountsSettingsView: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.directoryURL = home
-        panel.prompt = "Kural ekle"
+        panel.prompt = String(localized: "Kural ekle")
         if panel.runModal() == .OK, let url = panel.url {
             store.addFolder(url.standardizedFileURL.path(percentEncoded: false), to: accountID)
         }
@@ -195,7 +196,7 @@ struct AccountsSettingsView: View {
         panel.canChooseFiles = false
         panel.showsHiddenFiles = true
         panel.directoryURL = home
-        panel.prompt = "Seç"
+        panel.prompt = String(localized: "Seç")
         if panel.runModal() == .OK, let url = panel.url {
             existingPath = url.standardizedFileURL.path(percentEncoded: false).trimmingSuffix("/")
         }
@@ -215,11 +216,11 @@ struct AccountsSettingsView: View {
             } catch {
                 switch error {
                 case .invalidName:
-                    errorMessage = "Addan klasör adı üretilemedi. Harf ya da rakam içeren bir ad yaz."
+                    errorMessage = String(localized: "Addan klasör adı üretilemedi. Harf ya da rakam içeren bir ad yaz.")
                 case .alreadyExists(let existing):
-                    errorMessage = "\(existing) zaten var. \"Var olan klasörü kullan\" ile ekleyebilirsin."
+                    errorMessage = String(localized: "\(existing) zaten var. \"Var olan klasörü kullan\" ile ekleyebilirsin.")
                 case .io(let reason):
-                    errorMessage = "Klasör oluşturulamadı: \(reason)"
+                    errorMessage = String(localized: "Klasör oluşturulamadı: \(reason)")
                 }
                 return
             }
@@ -234,7 +235,7 @@ struct AccountsSettingsView: View {
 
     private func login(_ id: Account.ID) {
         guard store.startLogin(for: id) != nil else {
-            errorMessage = "Giriş sekmesi açılamadı: önce ana pencereden bir proje ekle, sonra bu hesabın yanındaki \"Giriş yap\" düğmesine bas."
+            errorMessage = String(localized: "Giriş sekmesi açılamadı: önce ana pencereden bir proje ekle, sonra bu hesabın yanındaki \"Giriş yap\" düğmesine bas.")
             return
         }
         errorMessage = nil

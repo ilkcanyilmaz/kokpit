@@ -76,22 +76,22 @@ final class BranchWatcher {
         do {
             switch action {
             case .fetch:
-                activity = "Uzak depo okunuyor…"
+                activity = String(localized: "Uzak depo okunuyor…")
                 try await GitService.fetch(in: directory)
             case .pull(let strategy):
-                activity = "Çekiliyor…"
+                activity = String(localized: "Çekiliyor…")
                 try await GitService.pull(strategy, in: directory)
             case .push:
-                activity = "Gönderiliyor…"
+                activity = String(localized: "Gönderiliyor…")
                 try await GitService.push(in: directory)
             }
         } catch {
             hasConflict = await GitService.conflictState(in: directory) != nil
             if !hasConflict {
                 let title = switch action {
-                case .fetch: "Uzak depo okunamadı"
-                case .pull: "Çekilemedi"
-                case .push: "Gönderilemedi"
+                case .fetch: String(localized: "Uzak depo okunamadı")
+                case .pull: String(localized: "Çekilemedi")
+                case .push: String(localized: "Gönderilemedi")
                 }
                 failure = (title, error.message)
             }
@@ -107,13 +107,13 @@ final class BranchWatcher {
         defer { isSwitching = false }
         let trees = await GitService.worktrees(in: directory)
         if let tree = trees.first(where: { !$0.isCurrent && $0.branch == ref.name }) {
-            failure = ("Dala geçilemedi", "\(ref.name) dalı \(tree.name) çalışma kopyasında açık; aynı dal iki yerde açılamaz.")
+            failure = (String(localized: "Dala geçilemedi"), String(localized: "\(ref.name) dalı \(tree.name) çalışma kopyasında açık; aynı dal iki yerde açılamaz."))
             return
         }
         do throws(GitFailure) {
             try await GitService.switchBranch(to: ref, existing: branches, in: directory)
         } catch {
-            failure = ("Dala geçilemedi", error.message)
+            failure = (String(localized: "Dala geçilemedi"), error.message)
         }
         await reload(directory)
     }
@@ -157,7 +157,7 @@ struct BranchIndicator: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .tip(head.isDetached ? "Dal üzerinde değil: \(head.name)" : "Dal: \(head.name)", "Yerel dalları listeler ve seçtiğine geçer.")
+        .tip(head.isDetached ? String(localized: "Dal üzerinde değil: \(head.name)") : String(localized: "Dal: \(head.name)"), String(localized: "Yerel dalları listeler ve seçtiğine geçer."))
         .accessibilityLabel(head.isDetached ? "Dal yok, commit \(head.name)" : "Geçerli dal \(head.name)")
     }
 }

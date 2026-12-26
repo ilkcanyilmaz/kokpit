@@ -118,10 +118,10 @@ enum MultiRepo {
 
     static func switchSummary(branch: String, done: [String], already: [String], failed: [(repo: String, message: String)]) -> String {
         var parts: [String] = []
-        if !done.isEmpty { parts.append("\(done.count) depoda \(branch) dalına geçildi.") }
-        if !already.isEmpty { parts.append("\(already.count) depo zaten bu daldaydı.") }
+        if !done.isEmpty { parts.append(String(localized: "\(done.count) depoda \(branch) dalına geçildi.")) }
+        if !already.isEmpty { parts.append(String(localized: "\(already.count) depo zaten bu daldaydı.")) }
         if !failed.isEmpty {
-            parts.append("\(failed.count) depoda geçilemedi, hiçbir şey değişmedi: " + failed.map { "\($0.repo) (\($0.message))" }.joined(separator: "; "))
+            parts.append(String(localized: "\(failed.count) depoda geçilemedi, hiçbir şey değişmedi: ") + failed.map { "\($0.repo) (\($0.message))" }.joined(separator: "; "))
         }
         return parts.joined(separator: " ")
     }
@@ -261,7 +261,7 @@ final class MultiRepoModel {
             for await name in group { if let name { names.append(name) } }
             return names.sorted()
         }
-        notice = failed.isEmpty ? "\(repos.count) depo güncellendi (fetch)." : "\(repos.count - failed.count) depo güncellendi; getirilemeyenler: \(failed.joined(separator: ", "))."
+        notice = failed.isEmpty ? String(localized: "\(repos.count) depo güncellendi (fetch).") : String(localized: "\(repos.count - failed.count) depo güncellendi; getirilemeyenler: \(failed.joined(separator: ", ")).")
         await reload()
     }
 }

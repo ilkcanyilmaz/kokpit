@@ -19,7 +19,7 @@
 
 [![Kokpit’te Claude Code oturumu ve yanında Patika uygulamasının yerel önizlemesi](docs/media/browser.png)](docs/media/browser.png)
 
-**macOS 26+** · **iOS 26+ (deneysel)** · **SwiftUI** · **Türkçe arayüz** · **MIT**
+**macOS 26+** · **iOS 26+ (deneysel)** · **SwiftUI** · **Türkçe ve İngilizce arayüz** · **MIT**
 
 Kokpit, terminal ve Claude Code sekmelerini proje bazında düzenler. Yanlarındaki
 panelde Git farkı, dosyaların, tarayıcı, telefon simülatörü ya da başka bir
@@ -87,6 +87,11 @@ Uygulama imzalı ve Apple tarafından onaylı (notarized). İzin verirsen günde
 kez güncelleme denetler; **Kokpit → Güncellemeleri Denetle…** ile kendin de
 bakabilirsin. Git özellikleri için Apple’ın komut satırı araçları gerekir
 (`xcode-select --install`).
+
+Kokpit sistem dilini izler: Mac’in Türkçeyse Türkçe, değilse İngilizce açılır.
+Dili **Ayarlar → Genel → Dil** bölümünden kendin de seçebilirsin. 0.2.0 sürümü
+yalnızca Türkçedir; İngilizce sonraki sürümle gelir, kaynaktan derlenen Kokpit’te
+şimdiden vardır. iPhone uygulaması şimdilik yalnızca Türkçedir.
 
 <a id="kaynaktan-derleme"></a>
 

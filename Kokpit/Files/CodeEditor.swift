@@ -76,7 +76,7 @@ final class CodeEditor: NSObject {
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         textView.isVerticallyResizable = true
         textView.insertionPointColor = NSColor(Surface.accent)
-        textView.setAccessibilityLabel("Dosyanın metni")
+        textView.setAccessibilityLabel(String(localized: "Dosyanın metni"))
         view.install(self)
         apply(style, force: true)
     }

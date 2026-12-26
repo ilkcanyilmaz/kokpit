@@ -104,14 +104,14 @@ private struct MarkdownPicture: View {
                     if let image = phase.image {
                         fitted(image, size: nil)
                     } else if phase.error != nil {
-                        placeholder("Görsel yüklenemedi")
+                        placeholder(String(localized: "Görsel yüklenemedi"))
                     } else {
                         ProgressView().controlSize(.small).frame(width: 60, height: 24)
                     }
                 }
             } else {
                 HStack(spacing: 10) {
-                    Label("\(picture.alt.isEmpty ? "Görsel" : picture.alt) · \(remote.host() ?? "")", systemImage: "photo").foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    Label("\(picture.alt.isEmpty ? String(localized: "Görsel") : picture.alt) · \(remote.host() ?? "")", systemImage: "photo").foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     Button("Yükle", action: load).controlSize(.small).help("Bu dosyadaki bütün internet görsellerini yükler")
                 }
                 .font(.callout)
@@ -122,7 +122,7 @@ private struct MarkdownPicture: View {
         } else if let image {
             fitted(Image(nsImage: image), size: image.size)
         } else if isMissing {
-            placeholder("Görsel bulunamadı: \(picture.source)")
+            placeholder(String(localized: "Görsel bulunamadı: \(picture.source)"))
         } else {
             Color.clear.frame(width: 60, height: 24).task(id: local) {
                 let path = local

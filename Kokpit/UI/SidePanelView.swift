@@ -150,13 +150,13 @@ extension SideTab {
 
     var summary: String {
         switch self {
-        case .changes: "Claude'un değiştirdiği dosyalar ve farkları"
-        case .files: "Kodları ve Markdown dosyalarını oku, düzenle"
-        case .browser: "Yerel siteni ya da bir web sayfasını aç"
-        case .device(.ios): "iPhone ve iPad'de dene"
-        case .device(.android): "Pixel ve öteki sanal cihazlarda dene"
-        case .design: "Projedeki tasarım dosyalarını önizle"
-        case .session: "Claude'un yanında ikinci bir komut satırı"
+        case .changes: String(localized: "Claude'un değiştirdiği dosyalar ve farkları")
+        case .files: String(localized: "Kodları ve Markdown dosyalarını oku, düzenle")
+        case .browser: String(localized: "Yerel siteni ya da bir web sayfasını aç")
+        case .device(.ios): String(localized: "iPhone ve iPad'de dene")
+        case .device(.android): String(localized: "Pixel ve öteki sanal cihazlarda dene")
+        case .design: String(localized: "Projedeki tasarım dosyalarını önizle")
+        case .session: String(localized: "Claude'un yanında ikinci bir komut satırı")
         }
     }
 }
@@ -238,11 +238,11 @@ private struct SideHeader: View {
             Spacer(minLength: 0)
             HStack(spacing: 2) {
                 if let active = chips.first(where: { context.isActive($0, in: project) }) {
-                    SideIconButton("macwindow.on.rectangle", "Bu sekmeyi yeni pencereye taşı", "⌥⌘O") { context.detach(active, in: project) }
+                    SideIconButton("macwindow.on.rectangle", String(localized: "Bu sekmeyi yeni pencereye taşı"), "⌥⌘O") { context.detach(active, in: project) }
                 }
                 SideIconButton(isExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                               isExpanded ? "Yan paneli eski genişliğine döndür" : "Yan paneli genişlet", "⇧⌘↩") { store.toggleSideExpanded() }
-                SideIconButton("sidebar.right", "Yan paneli küçült", "⌥⌘B") { store.setSideShrunk(true, for: project.id) }
+                               isExpanded ? String(localized: "Yan paneli eski genişliğine döndür") : String(localized: "Yan paneli genişlet"), "⇧⌘↩") { store.toggleSideExpanded() }
+                SideIconButton("sidebar.right", String(localized: "Yan paneli küçült"), "⌥⌘B") { store.setSideShrunk(true, for: project.id) }
             }
             .fixedSize()
         }
@@ -396,7 +396,7 @@ private struct SideChooser: View {
             Text("Yanda ne açılsın?").font(.title3.weight(.semibold)).padding(.leading, 10)
             VStack(spacing: 2) {
                 ForEach(SideTab.choices.prefix(5), id: \.self) { row($0) }
-                SideChoice(glyph: "terminal", title: "Terminal", summary: "Claude'un yanında ikinci bir komut satırı", shortcut: nil) {
+                SideChoice(glyph: "terminal", title: String(localized: "Terminal"), summary: String(localized: "Claude'un yanında ikinci bir komut satırı"), shortcut: nil) {
                     context.store.addSideTerminal(to: project.id)
                 }
                 ForEach(SideTab.choices.dropFirst(5), id: \.self) { row($0) }
@@ -447,7 +447,7 @@ private struct SideRail: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            SideIconButton("sidebar.right", "Yan paneli aç", "⌥⌘B") { context.store.setSideShrunk(false, for: project.id) }
+            SideIconButton("sidebar.right", String(localized: "Yan paneli aç"), "⌥⌘B") { context.store.setSideShrunk(false, for: project.id) }
                 .frame(height: SideLayout.headerHeight)
             ForEach(context.chips(of: project)) { chip in
                 let title = context.title(of: chip, in: project)
@@ -557,9 +557,9 @@ private struct SideReplyBar: View {
     static func label(_ status: SessionStatus, title: String) -> String {
         switch status {
         case .idle: title
-        case .working: "\(title) · çalışıyor"
-        case .waiting: "\(title) · yanıtını bekliyor"
-        case .done: "\(title) · bitti"
+        case .working: String(localized: "\(title) · çalışıyor")
+        case .waiting: String(localized: "\(title) · yanıtını bekliyor")
+        case .done: String(localized: "\(title) · bitti")
         }
     }
 }

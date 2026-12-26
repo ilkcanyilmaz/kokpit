@@ -26,14 +26,14 @@ struct BrowserPane: View {
                 Task {
                     let directory = RuntimeDirectory.make(beside: WorkspaceStore.defaultFileURL).appending(path: "shots")
                     if let path = await controller.saveScreenshot(to: directory) {
-                        store.requestInput("Tarayıcının ekran görüntüsü (\(controller.addressText)): \(path) ")
+                        store.requestInput(String(localized: "Tarayıcının ekran görüntüsü (\(controller.addressText)): \(path) "))
                     } else {
-                        store.errorMessage = "Ekran görüntüsü alınamadı. Sayfa açıkken yeniden dene."
+                        store.errorMessage = String(localized: "Ekran görüntüsü alınamadı. Sayfa açıkken yeniden dene.")
                     }
                 }
             }
             Button("Konsol kayıtlarını gönder", systemImage: "exclamationmark.triangle") {
-                store.requestInput("Tarayıcı konsolundaki kayıtlar (\(controller.addressText)):\n" + controller.console.suffix(20).joined(separator: "\n"))
+                store.requestInput(String(localized: "Tarayıcı konsolundaki kayıtlar (\(controller.addressText)):\n") + controller.console.suffix(20).joined(separator: "\n"))
             }
             .disabled(controller.console.isEmpty)
         } label: {
@@ -95,12 +95,12 @@ struct BrowserPane: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 HStack(spacing: 0) {
-                    ChromeButton(symbol: "arrow.left", label: "Önceki sayfa") { controller.webView.goBack() }
+                    ChromeButton(symbol: "arrow.left", label: String(localized: "Önceki sayfa")) { controller.webView.goBack() }
                         .disabled(!controller.canGoBack)
-                    ChromeButton(symbol: "arrow.right", label: "Sonraki sayfa") { controller.webView.goForward() }
+                    ChromeButton(symbol: "arrow.right", label: String(localized: "Sonraki sayfa")) { controller.webView.goForward() }
                         .disabled(!controller.canGoForward)
                     Divider().frame(height: 16).padding(.horizontal, 3)
-                    ChromeButton(symbol: controller.isLoading ? "xmark" : "arrow.clockwise", label: controller.isLoading ? "Yüklemeyi durdur" : "Sayfayı yenile") {
+                    ChromeButton(symbol: controller.isLoading ? "xmark" : "arrow.clockwise", label: controller.isLoading ? String(localized: "Yüklemeyi durdur") : String(localized: "Sayfayı yenile")) {
                         if controller.isLoading { controller.webView.stopLoading() } else { controller.reload() }
                     }
                 }
@@ -113,7 +113,7 @@ struct BrowserPane: View {
                     if !isAddressInvalid { isEditingAddress = false }
                 }
                 ChromeButton(symbol: tabs.allowsClaude ? "hand.raised" : "hand.raised.slash.fill",
-                             label: tabs.allowsClaude ? "Kontrolü al: Claude'un bu tarayıcıyı kullanmasını durdurur" : "Claude'a geri ver: Claude bu tarayıcıyı yeniden kullanabilir",
+                             label: tabs.allowsClaude ? String(localized: "Kontrolü al: Claude'un bu tarayıcıyı kullanmasını durdurur") : String(localized: "Claude'a geri ver: Claude bu tarayıcıyı yeniden kullanabilir"),
                              tint: tabs.allowsClaude ? nil : .orange) { tabs.allowsClaude.toggle() }
                     .frame(height: 32)
                     .browserControlSurface()
@@ -176,7 +176,7 @@ struct BrowserPane: View {
                     Text(last).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
                     Spacer()
                     Button("Claude'a gönder") {
-                        store.requestInput("Tarayıcı konsolundaki kayıtlar (\(controller.addressText)):\n" + controller.console.suffix(20).joined(separator: "\n"))
+                        store.requestInput(String(localized: "Tarayıcı konsolundaki kayıtlar (\(controller.addressText)):\n") + controller.console.suffix(20).joined(separator: "\n"))
                     }
                     .disabled(!canSend)
                     .help("Kayıtları etkin sekmeye yazar; göndermek için Return'e sen basarsın")

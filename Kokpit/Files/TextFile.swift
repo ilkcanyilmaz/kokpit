@@ -44,7 +44,7 @@ struct TextFormat: Equatable, Codable, Sendable {
             case .lf: "LF"
             case .crlf: "CRLF"
             case .cr: "CR"
-            case .mixed: "Karışık satır sonu"
+            case .mixed: String(localized: "Karışık satır sonu")
             }
         }
     }
@@ -100,10 +100,10 @@ enum TextFileError: Error, Equatable {
 
     var message: String {
         switch self {
-        case .changedOnDisk: "Dosya bu arada diskte değişti."
-        case .missing: "Dosya diskte yok."
-        case .notEncodable(let encoding): "Metinde \(encoding.label) kodlamasında olmayan bir karakter var. Dosya kaydedilmedi."
-        case .failed(let text): "Kaydedilemedi: \(text)"
+        case .changedOnDisk: String(localized: "Dosya bu arada diskte değişti.")
+        case .missing: String(localized: "Dosya diskte yok.")
+        case .notEncodable(let encoding): String(localized: "Metinde \(encoding.label) kodlamasında olmayan bir karakter var. Dosya kaydedilmedi.")
+        case .failed(let text): String(localized: "Kaydedilemedi: \(text)")
         }
     }
 }
@@ -208,7 +208,7 @@ enum TextFile {
         let existing = FileStamp(path: file)
         if let expected {
             guard existing != nil else { throw .missing }
-            guard let current = try? Data(contentsOf: target) else { throw .failed("Dosya okunamadı.") }
+            guard let current = try? Data(contentsOf: target) else { throw .failed(String(localized: "Dosya okunamadı.")) }
             guard digest(current) == expected else { throw .changedOnDisk }
         } else if existing != nil {
             throw .changedOnDisk

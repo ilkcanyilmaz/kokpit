@@ -9,8 +9,8 @@ changes to the remote protocol, stored data or dependencies before a large PR.
 
 1. Follow the [macOS setup](README.md#build-from-source). Work on a topic branch.
    Change target settings in `project.yml`. XcodeGen regenerates the Xcode project.
-2. Keep user-facing strings in Turkish. Update the in-app help when a shortcut,
-   setting or privacy choice changes.
+2. Follow [Interface text](#interface-text) when you add or change a string.
+   Update the in-app help when a shortcut, setting or privacy choice changes.
 3. Add a regression test in `KokpitTests`. Use temporary directories, fictional
    accounts and nonpersistent WebKit stores. Keep tests independent of real
    credentials, browser profiles and developer signing identities.
@@ -19,6 +19,24 @@ changes to the remote protocol, stored data or dependencies before a large PR.
    [demo](README.md#try-the-demo) if you changed the main workflow.
 5. Run `git diff --check` and inspect the files you plan to stage. Exclude build
    products, signing files, generated frameworks and personal workspace data.
+
+## Interface text
+
+The Mac app is in Turkish and English. Turkish is the source language: the
+Turkish text in the code is also the key in `Kokpit/Localizable.xcstrings`.
+Any system language other than Turkish opens the app in English.
+
+1. Write the text in Turkish. SwiftUI views localize literals on their own.
+   Anywhere else, use `String(localized: "…")`.
+2. Build, then run `./Scripts/sync-strings.py`. It adds new strings to the
+   catalog, removes unused ones and lists those without English.
+3. Fill in the `en` value of each listed string and build again. If you do not
+   write Turkish, say so in the pull request.
+
+`LocalizationTests` fails when a string has no translation or is missing from
+the catalog. Keep translated text out of comparisons, stored data and the
+remote protocol. Tool results for Claude and messages for the phone stay in
+Turkish. The iPhone app is not translated yet.
 
 ## Describe the pull request
 

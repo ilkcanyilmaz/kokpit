@@ -39,11 +39,11 @@ struct ConflictState: Equatable, Sendable {
 
         var label: String {
             switch self {
-            case .merge: "birleştirme"
+            case .merge: String(localized: "birleştirme")
             case .rebase: "rebase"
             case .cherryPick: "cherry-pick"
             case .revert: "revert"
-            case .stash: "stash uygulaması"
+            case .stash: String(localized: "stash uygulaması")
             }
         }
     }
@@ -291,7 +291,7 @@ extension GitService {
                 try check(await run(["switch", "--track", ref.name], in: directory))
             }
         case .tag:
-            throw GitFailure(message: "Etikete geçilmez; etiketten bir dal aç.")
+            throw GitFailure(message: String(localized: "Etikete geçilmez; etiketten bir dal aç."))
         }
     }
 
@@ -310,9 +310,9 @@ extension GitService {
 
     /// Commit'i üzerinde olunan dala yeni bir commit olarak uygular. Çakışırsa işlem geri alınır ve hiçbir şey değişmez.
     static func cherryPick(_ commit: GitCommit, keepConflict: Bool = false, in directory: String) async throws(GitFailure) {
-        if commit.isMerge { throw GitFailure(message: "Birleştirme commit'i cherry-pick edilemez.") }
+        if commit.isMerge { throw GitFailure(message: String(localized: "Birleştirme commit'i cherry-pick edilemez.")) }
         if await run(["merge-base", "--is-ancestor", commit.id, "HEAD"], in: directory).ok {
-            throw GitFailure(message: "Bu commit zaten üzerinde olduğun dalda.")
+            throw GitFailure(message: String(localized: "Bu commit zaten üzerinde olduğun dalda."))
         }
         try await requireNoOperation(in: directory)
         let output = await run(["cherry-pick", commit.id], in: directory, environment: quiet)
@@ -322,16 +322,16 @@ extension GitService {
             _ = await run(["cherry-pick", "--abort"], in: directory)
             let detail = [output.stdout, output.stderr].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: "\n")
             throw GitFailure(message: detail.localizedCaseInsensitiveContains("conflict")
-                ? "Çakışma çıktı; işlem geri alındı ve hiçbir şey değişmedi.\n\(detail)" : detail)
+                ? String(localized: "Çakışma çıktı; işlem geri alındı ve hiçbir şey değişmedi.\n\(detail)") : detail)
         }
     }
 
     /// Commit'in değişikliklerini tersine çeviren yeni bir commit oluşturur; geçmiş yeniden yazılmaz.
     /// Çakışırsa işlem geri alınır ve hiçbir şey değişmez.
     static func revert(_ commit: GitCommit, keepConflict: Bool = false, in directory: String) async throws(GitFailure) {
-        if commit.isMerge { throw GitFailure(message: "Birleştirme commit'i buradan geri alınamaz.") }
+        if commit.isMerge { throw GitFailure(message: String(localized: "Birleştirme commit'i buradan geri alınamaz.")) }
         if !(await run(["merge-base", "--is-ancestor", commit.id, "HEAD"], in: directory).ok) {
-            throw GitFailure(message: "Bu commit üzerinde olduğun dalda değil; önce o dala geç.")
+            throw GitFailure(message: String(localized: "Bu commit üzerinde olduğun dalda değil; önce o dala geç."))
         }
         try await requireNoOperation(in: directory)
         let output = await run(["revert", "--no-edit", commit.id], in: directory, environment: quiet)
@@ -340,7 +340,7 @@ extension GitService {
             _ = await run(["revert", "--abort"], in: directory)
             let detail = [output.stdout, output.stderr].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: "\n")
             throw GitFailure(message: detail.localizedCaseInsensitiveContains("conflict")
-                ? "Çakışma çıktı; işlem geri alındı ve hiçbir şey değişmedi.\n\(detail)" : detail)
+                ? String(localized: "Çakışma çıktı; işlem geri alındı ve hiçbir şey değişmedi.\n\(detail)") : detail)
         }
     }
 
@@ -352,12 +352,12 @@ extension GitService {
     /// Yerel dalı siler; üzerinde olunan dal silinmez. Dalın ucundaki commit'i döner (geri getirmek için).
     @discardableResult
     static func deleteBranch(_ ref: GitRef, in directory: String) async throws(GitFailure) -> String {
-        guard ref.kind == .local else { throw GitFailure(message: "Yalnızca yerel dallar silinir.") }
+        guard ref.kind == .local else { throw GitFailure(message: String(localized: "Yalnızca yerel dallar silinir.")) }
         if await text(["symbolic-ref", "--short", "-q", "HEAD"], in: directory) == ref.name {
-            throw GitFailure(message: "Üzerinde olduğun dal silinemez; önce başka bir dala geç.")
+            throw GitFailure(message: String(localized: "Üzerinde olduğun dal silinemez; önce başka bir dala geç."))
         }
         let tip = await text(["rev-parse", "--verify", "-q", ref.full], in: directory)
-        guard !tip.isEmpty else { throw GitFailure(message: "Dal bulunamadı.") }
+        guard !tip.isEmpty else { throw GitFailure(message: String(localized: "Dal bulunamadı.")) }
         try check(await run(["branch", "-D", "--", ref.name], in: directory))
         return tip
     }
@@ -371,13 +371,13 @@ extension GitService {
 
     /// Uzak dalın silinmesine engel olan şey; yoksa `nil`. Uzak deponun varsayılan dalı ve main / master buradan silinmez.
     static func remoteDeletionBlocker(of ref: GitRef, in directory: String) async -> String? {
-        guard ref.kind == .remote else { return "Bu bir uzak dal değil." }
+        guard ref.kind == .remote else { return String(localized: "Bu bir uzak dal değil.") }
         let remotes = await text(["remote"], in: directory).split(separator: "\n").map(String.init)
-        guard let parts = splitRemote(ref.name, remotes: remotes) else { return "Dalın uzak deposu bulunamadı." }
+        guard let parts = splitRemote(ref.name, remotes: remotes) else { return String(localized: "Dalın uzak deposu bulunamadı.") }
         if await text(["symbolic-ref", "-q", "refs/remotes/\(parts.remote)/HEAD"], in: directory) == ref.full {
-            return "Bu, uzak deponun varsayılan dalı; buradan silinmez."
+            return String(localized: "Bu, uzak deponun varsayılan dalı; buradan silinmez.")
         }
-        if ["main", "master"].contains(parts.branch) { return "\(parts.branch) dalı buradan silinmez." }
+        if ["main", "master"].contains(parts.branch) { return String(localized: "\(parts.branch) dalı buradan silinmez.") }
         return nil
     }
 
@@ -392,7 +392,7 @@ extension GitService {
     static func deleteRemoteBranch(_ ref: GitRef, in directory: String) async throws(GitFailure) -> RemoteDeletion {
         if let blocker = await remoteDeletionBlocker(of: ref, in: directory) { throw GitFailure(message: blocker) }
         let remotes = await text(["remote"], in: directory).split(separator: "\n").map(String.init)
-        guard let parts = splitRemote(ref.name, remotes: remotes) else { throw GitFailure(message: "Dalın uzak deposu bulunamadı.") }
+        guard let parts = splitRemote(ref.name, remotes: remotes) else { throw GitFailure(message: String(localized: "Dalın uzak deposu bulunamadı.")) }
         let tip = await text(["rev-parse", "--verify", "-q", ref.full], in: directory)
         let output = await runRemote(["push", parts.remote, "--delete", parts.branch], in: directory)
         if output.ok { return .deleted(tip: tip) }
@@ -407,18 +407,18 @@ extension GitService {
 
     /// Commit'in silinmesine engel olan şey; yoksa `nil`. Yalnızca üzerinde olunan dalın, henüz gönderilmemiş, düz commit'leri silinir.
     static func dropBlocker(of commit: GitCommit, in directory: String) async -> String? {
-        if (await text(["symbolic-ref", "--short", "-q", "HEAD"], in: directory)).isEmpty { return "Bir dalın üzerinde değilsin (detached HEAD)." }
-        if commit.isMerge { return "Birleştirme commit'i silinemez." }
-        if commit.parents.isEmpty { return "Deponun ilk commit'i silinemez." }
+        if (await text(["symbolic-ref", "--short", "-q", "HEAD"], in: directory)).isEmpty { return String(localized: "Bir dalın üzerinde değilsin (detached HEAD).") }
+        if commit.isMerge { return String(localized: "Birleştirme commit'i silinemez.") }
+        if commit.parents.isEmpty { return String(localized: "Deponun ilk commit'i silinemez.") }
         if !(await run(["merge-base", "--is-ancestor", commit.id, "HEAD"], in: directory).ok) {
-            return "Bu commit üzerinde olduğun dalda değil; önce o dala geç."
+            return String(localized: "Bu commit üzerinde olduğun dalda değil; önce o dala geç.")
         }
         let remotes = await text(["branch", "-r", "--contains", commit.id], in: directory)
-        if !remotes.isEmpty { return "Bu commit uzak depoya gönderilmiş. Silmek geçmişi yeniden yazmayı ve zorla göndermeyi gerektirir; Kokpit bunu yapmaz." }
+        if !remotes.isEmpty { return String(localized: "Bu commit uzak depoya gönderilmiş. Silmek geçmişi yeniden yazmayı ve zorla göndermeyi gerektirir; Kokpit bunu yapmaz.") }
         if !(await text(["rev-list", "--merges", "\(commit.id)..HEAD"], in: directory)).isEmpty {
-            return "Bu commit'ten sonra birleştirme commit'i var; silmek o birleştirmeyi bozar."
+            return String(localized: "Bu commit'ten sonra birleştirme commit'i var; silmek o birleştirmeyi bozar.")
         }
-        if await isDirty(in: directory) { return "Kaydedilmemiş değişiklikler var; önce commit et ya da sakla (git stash)." }
+        if await isDirty(in: directory) { return String(localized: "Kaydedilmemiş değişiklikler var; önce commit et ya da sakla (git stash).") }
         return nil
     }
 
@@ -432,7 +432,7 @@ extension GitService {
         guard output.ok else {
             _ = await run(["rebase", "--abort"], in: directory)
             let detail = [output.stdout, output.stderr].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: "\n")
-            throw GitFailure(message: "Sonraki commit'ler bu commit'e dayanıyor (çakışma); işlem geri alındı ve hiçbir şey değişmedi.\n\(detail)")
+            throw GitFailure(message: String(localized: "Sonraki commit'ler bu commit'e dayanıyor (çakışma); işlem geri alındı ve hiçbir şey değişmedi.\n\(detail)"))
         }
         return before
     }
@@ -440,12 +440,12 @@ extension GitService {
     // MARK: Çakışma çözme
 
     /// Çakışma çözülmek üzere yerinde bırakıldığında atılan hatanın iletisi.
-    static let conflictKept = "Çakışma çıktı; aşağıdan çözebilir ya da işlemden vazgeçebilirsin."
+    static let conflictKept = String(localized: "Çakışma çıktı; aşağıdan çözebilir ya da işlemden vazgeçebilirsin.")
 
     /// Yarım kalmış bir işlem varken yenisi başlatılmaz: başarısız olan yeni işlemin geri alınması, çözülmüş ama henüz
     /// commit edilmemiş eski işi de silerdi.
     static func requireNoOperation(in directory: String) async throws(GitFailure) {
-        if await conflictState(in: directory) != nil { throw GitFailure(message: "Önce yarım kalan işlemi bitir ya da ondan vazgeç.") }
+        if await conflictState(in: directory) != nil { throw GitFailure(message: String(localized: "Önce yarım kalan işlemi bitir ya da ondan vazgeç.")) }
     }
 
     /// Yarım kalmış işlemi ve çakışan dosyaları okur; yarım işlem yoksa `nil`.
@@ -482,7 +482,7 @@ extension GitService {
     /// Dosyanın bir tarafını bütünüyle alır ve çözüldü olarak işaretler. O tarafta dosya silinmişse dosya silinir.
     static func resolve(_ path: String, taking side: ConflictSide, in directory: String) async throws(GitFailure) {
         let stages = await text(["ls-files", "-u", "--", path], in: directory).split(separator: "\n").compactMap { $0.split(separator: "\t").first?.split(separator: " ").last }
-        guard !stages.isEmpty else { throw GitFailure(message: "Bu dosyada çakışma yok.") }
+        guard !stages.isEmpty else { throw GitFailure(message: String(localized: "Bu dosyada çakışma yok.")) }
         if stages.contains(side == .ours ? "2" : "3") {
             try check(await run(["checkout", side == .ours ? "--ours" : "--theirs", "--", path], in: directory))
             try check(await run(["add", "--", path], in: directory))
@@ -502,7 +502,7 @@ extension GitService {
     /// Elle düzenlenen dosyayı çözüldü olarak işaretler. Çakışma işaretleri duruyorsa reddeder.
     static func markResolved(_ path: String, in directory: String) async throws(GitFailure) {
         if let line = firstConflictLine(of: path, in: directory) {
-            throw GitFailure(message: "\(path) dosyasında hâlâ çakışma işaretleri var (satır \(line)). Önce onları düzenle.")
+            throw GitFailure(message: String(localized: "\(path) dosyasında hâlâ çakışma işaretleri var (satır \(String(line))). Önce onları düzenle."))
         }
         if FileManager.default.fileExists(atPath: directory + "/" + path) {
             try check(await run(["add", "--", path], in: directory))
@@ -514,7 +514,7 @@ extension GitService {
     /// Bütün çakışmalar çözüldükten sonra yarım kalan işlemi tamamlar.
     static func continueOperation(_ operation: ConflictState.Operation, in directory: String) async throws(GitFailure) {
         if let state = await conflictState(in: directory), !state.files.isEmpty {
-            throw GitFailure(message: "Önce bütün çakışmaları çöz: \(state.files.count) dosya kaldı.")
+            throw GitFailure(message: String(localized: "Önce bütün çakışmaları çöz: \(state.files.count) dosya kaldı."))
         }
         let arguments: [String] = switch operation {
         case .merge: ["commit", "--no-edit"]
@@ -527,7 +527,7 @@ extension GitService {
         let output = await run(arguments, in: directory, environment: quiet)
         guard output.ok else {
             if let state = await conflictState(in: directory), !state.files.isEmpty {
-                throw GitFailure(message: "Sıradaki commit'te yeni çakışma çıktı: \(state.files.count) dosya.")
+                throw GitFailure(message: String(localized: "Sıradaki commit'te yeni çakışma çıktı: \(state.files.count) dosya."))
             }
             throw GitFailure(message: [output.stdout, output.stderr].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: "\n"))
         }
@@ -549,12 +549,12 @@ extension GitService {
     /// Çakışmaları çözmesi için Claude'a yazılacak istem. Tamamlama ve vazgeçme kararı kullanıcıda kalır.
     static func conflictPrompt(_ state: ConflictState, directory: String) -> String {
         let files = state.files.map { "- \($0)" }.joined(separator: "\n")
-        return """
+        return String(localized: """
         \(directory) deposunda yarım kalmış bir \(state.operation.label) var ve şu dosyalarda çakışma çıktı:
         \(files)
         Her dosyadaki çakışma işaretlerini (<<<<<<<, =======, >>>>>>>) iki tarafın da amacını koruyarak çöz ve çözdüğün dosyaları git add ile işaretle. \
         İşlemi tamamlama (commit ya da --continue) ve vazgeçme (--abort) kararını bana bırak; bitince hangi dosyada neyi nasıl çözdüğünü özetle.
-        """
+        """)
     }
 
     // MARK: Merge ve rebase
@@ -568,7 +568,7 @@ extension GitService {
 
     /// Dalı üzerinde olunan dala birleştirir. Çakışırsa birleştirme yarıda bırakılır ve `conflictKept` atılır.
     static func merge(_ ref: GitRef, in directory: String) async throws(GitFailure) -> MergeOutcome {
-        if await conflictState(in: directory) != nil { throw GitFailure(message: "Önce yarım kalan işlemi bitir ya da ondan vazgeç.") }
+        if await conflictState(in: directory) != nil { throw GitFailure(message: String(localized: "Önce yarım kalan işlemi bitir ya da ondan vazgeç.")) }
         let before = await text(["rev-parse", "HEAD"], in: directory)
         let output = await run(["merge", "--no-edit", ref.full], in: directory, environment: quiet)
         guard output.ok else {
@@ -577,7 +577,7 @@ extension GitService {
             _ = await run(["merge", "--abort"], in: directory)
             let detail = [output.stdout, output.stderr].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: "\n")
             throw GitFailure(message: detail.contains("would be overwritten")
-                ? "Kaydedilmemiş değişikliklerin birleştirmeyle çakışıyor; önce commit et ya da stash'le.\n\(detail)" : detail)
+                ? String(localized: "Kaydedilmemiş değişikliklerin birleştirmeyle çakışıyor; önce commit et ya da stash'le.\n\(detail)") : detail)
         }
         let after = await text(["rev-parse", "HEAD"], in: directory)
         if after == before { return .upToDate }
@@ -587,17 +587,17 @@ extension GitService {
 
     /// Rebase'e engel olan şey; yoksa `nil`. Gönderilmiş commit'ler yeniden yazılmaz (zorla gönderme gerekir).
     static func rebaseBlocker(onto ref: GitRef, in directory: String) async -> String? {
-        if await conflictState(in: directory) != nil { return "Önce yarım kalan işlemi bitir ya da ondan vazgeç." }
-        if (await text(["symbolic-ref", "--short", "-q", "HEAD"], in: directory)).isEmpty { return "Bir dalın üzerinde değilsin (detached HEAD)." }
-        if await isDirty(in: directory) { return "Kaydedilmemiş değişiklikler var; önce commit et ya da stash'le." }
+        if await conflictState(in: directory) != nil { return String(localized: "Önce yarım kalan işlemi bitir ya da ondan vazgeç.") }
+        if (await text(["symbolic-ref", "--short", "-q", "HEAD"], in: directory)).isEmpty { return String(localized: "Bir dalın üzerinde değilsin (detached HEAD).") }
+        if await isDirty(in: directory) { return String(localized: "Kaydedilmemiş değişiklikler var; önce commit et ya da stash'le.") }
         let range = "\(ref.full)..HEAD"
         let total = Int(await text(["rev-list", "--count", range], in: directory)) ?? 0
         let unpushed = Int(await text(["rev-list", "--count", range, "--not", "--remotes"], in: directory)) ?? 0
         if total > unpushed {
-            return "Taşınacak \(total) commit'in \(total - unpushed) tanesi uzak depoya gönderilmiş. Rebase onları yeniden yazar ve zorla göndermeyi gerektirir; Kokpit bunu yapmaz. Bunun yerine merge kullan."
+            return String(localized: "Taşınacak \(total) commit'in \(total - unpushed) tanesi uzak depoya gönderilmiş. Rebase onları yeniden yazar ve zorla göndermeyi gerektirir; Kokpit bunu yapmaz. Bunun yerine merge kullan.")
         }
         if !(await text(["rev-list", "--merges", range], in: directory)).isEmpty {
-            return "Taşınacak commit'ler arasında birleştirme commit'i var; rebase onu düzleştirir. Bunun yerine merge kullan."
+            return String(localized: "Taşınacak commit'ler arasında birleştirme commit'i var; rebase onu düzleştirir. Bunun yerine merge kullan.")
         }
         return nil
     }
@@ -639,7 +639,7 @@ extension GitService {
     /// Kaydedilmemiş değişiklikleri stash'e alır; çalışma kopyası temizlenir.
     static func stashSave(message: String, includeUntracked: Bool, in directory: String) async throws(GitFailure) {
         let status = await text(["status", "--porcelain"] + (includeUntracked ? [] : ["--untracked-files=no"]), in: directory)
-        guard !status.isEmpty else { throw GitFailure(message: "Stash'lenecek değişiklik yok.") }
+        guard !status.isEmpty else { throw GitFailure(message: String(localized: "Stash'lenecek değişiklik yok.")) }
         let message = message.trimmingCharacters(in: .whitespacesAndNewlines)
         try check(await run(["stash", "push"] + (includeUntracked ? ["-u"] : []) + (message.isEmpty ? [] : ["-m", message]), in: directory))
     }
@@ -647,7 +647,7 @@ extension GitService {
     /// Stash listesi sıra numarasıyla adreslenir; araya yeni stash girdiyse yanlış olana dokunmamak için kimlik doğrulanır.
     private static func verify(_ stash: GitStash, in directory: String) async throws(GitFailure) {
         guard await text(["rev-parse", "--verify", "-q", stash.reference], in: directory) == stash.id else {
-            throw GitFailure(message: "Stash listesi değişmiş; listeyi yenileyip yeniden dene.")
+            throw GitFailure(message: String(localized: "Stash listesi değişmiş; listeyi yenileyip yeniden dene."))
         }
     }
 
@@ -655,10 +655,10 @@ extension GitService {
     /// Çakışma çıkarsa `true` döner: stash listede kalır, çakışan dosyalar çözülmeyi bekler.
     static func stashApply(_ stash: GitStash, pop: Bool, in directory: String) async throws(GitFailure) -> Bool {
         try await verify(stash, in: directory)
-        if await conflictState(in: directory) != nil { throw GitFailure(message: "Önce yarım kalan işlemi bitir ya da ondan vazgeç.") }
+        if await conflictState(in: directory) != nil { throw GitFailure(message: String(localized: "Önce yarım kalan işlemi bitir ya da ondan vazgeç.")) }
         // Çakışırsa vazgeçmek `reset --merge` çalıştırır; o da hazırlanmış (staged) değişiklikleri silerdi.
         if !(await run(["diff", "--cached", "--quiet"], in: directory).ok) {
-            throw GitFailure(message: "Commit'e hazırlanmış (staged) değişikliklerin var; önce onları commit et ya da stash'le.")
+            throw GitFailure(message: String(localized: "Commit'e hazırlanmış (staged) değişikliklerin var; önce onları commit et ya da stash'le."))
         }
         let output = await run(["stash", pop ? "pop" : "apply", stash.reference], in: directory)
         if output.ok { return false }
@@ -681,10 +681,10 @@ extension GitService {
     static func createTag(_ name: String, at commit: String? = nil, message: String = "", in directory: String) async throws(GitFailure) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, !name.hasPrefix("-"), await run(["check-ref-format", "refs/tags/\(name)"], in: directory).ok else {
-            throw GitFailure(message: "Geçersiz etiket adı. Boşluk, `..`, `~`, `^`, `:` içeremez ve `-` ile başlayamaz.")
+            throw GitFailure(message: String(localized: "Geçersiz etiket adı. Boşluk, `..`, `~`, `^`, `:` içeremez ve `-` ile başlayamaz."))
         }
         if await run(["rev-parse", "--verify", "-q", "refs/tags/\(name)"], in: directory).ok {
-            throw GitFailure(message: "\(name) adında bir etiket zaten var.")
+            throw GitFailure(message: String(localized: "\(name) adında bir etiket zaten var."))
         }
         let message = message.trimmingCharacters(in: .whitespacesAndNewlines)
         try check(await run(["tag"] + (message.isEmpty ? [] : ["-a", "-m", message]) + [name] + (commit.map { [$0] } ?? []), in: directory))
@@ -693,7 +693,7 @@ extension GitService {
     /// Yerel etiketi siler; uzak depodaki etikete dokunmaz. Etiketin gösterdiği nesneyi döner (geri getirmek için).
     @discardableResult
     static func deleteTag(_ ref: GitRef, in directory: String) async throws(GitFailure) -> String {
-        guard ref.kind == .tag else { throw GitFailure(message: "Bu bir etiket değil.") }
+        guard ref.kind == .tag else { throw GitFailure(message: String(localized: "Bu bir etiket değil.")) }
         let tip = await text(["rev-parse", "--verify", "-q", ref.full], in: directory)
         try check(await run(["tag", "-d", "--", ref.name], in: directory))
         return tip
@@ -702,9 +702,9 @@ extension GitService {
     /// Etiketi uzak depoya gönderir (`origin`, yoksa ilk uzak depo). Gönderilen uzak deponun adını döner.
     @discardableResult
     static func pushTag(_ ref: GitRef, in directory: String) async throws(GitFailure) -> String {
-        guard ref.kind == .tag else { throw GitFailure(message: "Bu bir etiket değil.") }
+        guard ref.kind == .tag else { throw GitFailure(message: String(localized: "Bu bir etiket değil.")) }
         let remotes = await text(["remote"], in: directory).split(separator: "\n").map(String.init)
-        guard let remote = remotes.contains("origin") ? "origin" : remotes.first else { throw GitFailure(message: "Bu depoda uzak depo tanımlı değil.") }
+        guard let remote = remotes.contains("origin") ? "origin" : remotes.first else { throw GitFailure(message: String(localized: "Bu depoda uzak depo tanımlı değil.")) }
         try check(await runRemote(["push", remote, ref.full], in: directory))
         return remote
     }
@@ -744,18 +744,18 @@ extension GitService {
 
     /// Var olan bir dal için `<ana klasör>-worktrees/<dal>` altında çalışma kopyası açar. Uzak dal için izleyen yerel dal oluşturulur.
     static func addWorktree(for ref: GitRef, existing: [GitRef], in directory: String) async throws(GitFailure) -> (path: String, branch: String) {
-        guard ref.kind != .tag else { throw GitFailure(message: "Etiket için çalışma kopyası açılmaz; önce etiketten bir dal aç.") }
+        guard ref.kind != .tag else { throw GitFailure(message: String(localized: "Etiket için çalışma kopyası açılmaz; önce etiketten bir dal aç.")) }
         let trees = await worktrees(in: directory)
-        guard let main = trees.first else { throw GitFailure(message: "Deponun ana klasörü bulunamadı.") }
+        guard let main = trees.first else { throw GitFailure(message: String(localized: "Deponun ana klasörü bulunamadı.")) }
         let branch = ref.kind == .remote ? localName(ofRemote: ref.name) : ref.name
         if let open = trees.first(where: { $0.branch == branch }) {
-            throw GitFailure(message: "\(branch) dalı zaten \(open.name) çalışma kopyasında açık.")
+            throw GitFailure(message: String(localized: "\(branch) dalı zaten \(open.name) çalışma kopyasında açık."))
         }
         let slug = AccountProvisioner.slug(branch)
-        guard !slug.isEmpty else { throw GitFailure(message: "Dal adından klasör adı üretilemedi.") }
+        guard !slug.isEmpty else { throw GitFailure(message: String(localized: "Dal adından klasör adı üretilemedi.")) }
         let mainURL = URL(filePath: main.path)
         let path = mainURL.deletingLastPathComponent().appending(path: "\(mainURL.lastPathComponent)-worktrees").appending(path: slug).path(percentEncoded: false)
-        if FileManager.default.fileExists(atPath: path) { throw GitFailure(message: "\(path) klasörü zaten var.") }
+        if FileManager.default.fileExists(atPath: path) { throw GitFailure(message: String(localized: "\(path) klasörü zaten var.")) }
         let hasLocal = ref.kind == .local || existing.contains { $0.kind == .local && $0.name == branch }
         try check(await run(hasLocal ? ["worktree", "add", path, branch] : ["worktree", "add", "--track", "-b", branch, path, ref.name], in: directory))
         return (path, branch)
@@ -784,7 +784,7 @@ extension GitService {
             group.cancelAll()
             if let first { return first }
             _ = await group.next()
-            return Output(status: -1, stdout: "", stderr: "İşlem 10 dakikada bitmedi ve durduruldu; uzak depo yanıt vermiyor olabilir.")
+            return Output(status: -1, stdout: "", stderr: String(localized: "İşlem 10 dakikada bitmedi ve durduruldu; uzak depo yanıt vermiyor olabilir."))
         }
     }
 
@@ -813,13 +813,13 @@ extension GitService {
     @discardableResult
     static func push(in directory: String) async throws(GitFailure) -> String {
         let branch = await run(["symbolic-ref", "--short", "-q", "HEAD"], in: directory).stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !branch.isEmpty else { throw GitFailure(message: "Bir dalın üzerinde değilsin (detached HEAD); önce bir dala geç.") }
+        guard !branch.isEmpty else { throw GitFailure(message: String(localized: "Bir dalın üzerinde değilsin (detached HEAD); önce bir dala geç.")) }
         let output: Output
         if await run(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], in: directory).ok {
             output = await runRemote(["push"], in: directory)
         } else {
             let remotes = await run(["remote"], in: directory).stdout.split(separator: "\n").map(String.init)
-            guard let remote = remotes.contains("origin") ? "origin" : remotes.first else { throw GitFailure(message: "Bu deponun uzak deposu yok.") }
+            guard let remote = remotes.contains("origin") ? "origin" : remotes.first else { throw GitFailure(message: String(localized: "Bu deponun uzak deposu yok.")) }
             output = await runRemote(["push", "-u", remote, branch], in: directory)
         }
         try check(output)
@@ -933,7 +933,7 @@ final class HistoryModel {
         await refreshUncommitted()
         // Kullanıcının görmediği bir dosya commit'e girmesin.
         guard Set(uncommitted.map(\.path)) == shown else {
-            notice = "Dosyalar bu arada değişti; listeye bakıp yeniden dene."
+            notice = String(localized: "Dosyalar bu arada değişti; listeye bakıp yeniden dene.")
             return false
         }
         do {
@@ -943,18 +943,18 @@ final class HistoryModel {
                 try await GitService.commit(message: message, files: paths, in: directory)
             }
         } catch {
-            notice = "Commit edilemedi: \(error.message)"
+            notice = String(localized: "Commit edilemedi: \(error.message)")
             return false
         }
         if andPush {
             do {
                 _ = try await GitService.push(in: directory)
-                notice = "Commit edildi ve gönderildi."
+                notice = String(localized: "Commit edildi ve gönderildi.")
             } catch {
-                notice = "Commit edildi ama gönderilemedi: \(error.message)"
+                notice = String(localized: "Commit edildi ama gönderilemedi: \(error.message)")
             }
         } else {
-            notice = "Commit edildi."
+            notice = String(localized: "Commit edildi.")
         }
         await reload()
         return true
@@ -1005,15 +1005,15 @@ final class HistoryModel {
         defer { isSwitching = false }
         let target = ref.kind == .remote ? GitService.localName(ofRemote: ref.name) : ref.name
         if let tree = otherWorktree(holding: target) {
-            notice = "\(target) dalı \(tree.name) çalışma kopyasında açık; aynı dal iki yerde açılamaz. O kopyayı sağ tıklayıp aç."
+            notice = String(localized: "\(target) dalı \(tree.name) çalışma kopyasında açık; aynı dal iki yerde açılamaz. O kopyayı sağ tıklayıp aç.")
             return
         }
         do {
             try await GitService.switchBranch(to: ref, existing: refs, in: directory)
-            notice = "\(target) dalına geçildi."
+            notice = String(localized: "\(target) dalına geçildi.")
             scope = .head
         } catch {
-            notice = "\(target) dalına geçilemedi: \(error.message)"
+            notice = String(localized: "\(target) dalına geçilemedi: \(error.message)")
         }
         await reload()
     }
@@ -1027,10 +1027,10 @@ final class HistoryModel {
         defer { isSwitching = false }
         do {
             try await GitService.cherryPick(commit, keepConflict: true, in: directory)
-            notice = "\(commit.shortID) bu dala uygulandı."
+            notice = String(localized: "\(commit.shortID) bu dala uygulandı.")
             scope = .head
         } catch {
-            notice = "Cherry-pick yapılamadı: \(error.message)"
+            notice = String(localized: "Cherry-pick yapılamadı: \(error.message)")
         }
         await reload()
     }
@@ -1050,9 +1050,9 @@ final class HistoryModel {
         defer { isSwitching = false }
         do {
             try await GitService.revert(commit, keepConflict: true, in: directory)
-            notice = "\(commit.shortID) geri alındı: değişiklikleri tersine çeviren yeni bir commit oluşturuldu."
+            notice = String(localized: "\(commit.shortID) geri alındı: değişiklikleri tersine çeviren yeni bir commit oluşturuldu.")
         } catch {
-            notice = "\(commit.shortID) geri alınamadı: \(error.message)"
+            notice = String(localized: "\(commit.shortID) geri alınamadı: \(error.message)")
         }
         await reload()
     }
@@ -1063,7 +1063,7 @@ final class HistoryModel {
             guard !ref.isHead else { return }
         case .remote:
             if let blocker = await GitService.remoteDeletionBlocker(of: ref, in: directory) {
-                notice = "\(ref.name) silinemez: \(blocker)"
+                notice = String(localized: "\(ref.name) silinemez: \(blocker)")
                 return
             }
         case .tag:
@@ -1081,17 +1081,17 @@ final class HistoryModel {
                 switch try await GitService.deleteRemoteBranch(ref, in: directory) {
                 case .deleted(let tip):
                     let branch = GitService.localName(ofRemote: ref.name)
-                    notice = "\(ref.name) uzak depodan silindi. Geri getirmek için terminalde: git push \(ref.name.dropLast(branch.count + 1)) \(tip.prefix(8)):refs/heads/\(branch)"
+                    notice = String(localized: "\(ref.name) uzak depodan silindi. Geri getirmek için terminalde: git push \(ref.name.dropLast(branch.count + 1)) \(tip.prefix(8)):refs/heads/\(branch)")
                 case .alreadyGone:
-                    notice = "\(ref.name) uzak depoda zaten yoktu; listeden kaldırıldı."
+                    notice = String(localized: "\(ref.name) uzak depoda zaten yoktu; listeden kaldırıldı.")
                 }
             } else {
                 let tip = try await GitService.deleteBranch(ref, in: directory)
-                notice = "\(ref.name) dalı silindi. Geri getirmek için terminalde: git branch \(ref.name) \(tip.prefix(8))"
+                notice = String(localized: "\(ref.name) dalı silindi. Geri getirmek için terminalde: git branch \(ref.name) \(tip.prefix(8))")
             }
             if scope == .ref(ref.full) { scope = .head }
         } catch {
-            notice = "\(ref.name) dalı silinemedi: \(error.message)"
+            notice = String(localized: "\(ref.name) dalı silinemedi: \(error.message)")
         }
         await reload()
     }
@@ -1099,7 +1099,7 @@ final class HistoryModel {
     /// Silmeden önce engelleri denetler; engel yoksa onay ister.
     func requestDrop(_ commit: GitCommit) async {
         if let blocker = await GitService.dropBlocker(of: commit, in: directory) {
-            notice = "\(commit.shortID) silinemez: \(blocker)"
+            notice = String(localized: "\(commit.shortID) silinemez: \(blocker)")
         } else {
             pendingDrop = commit
         }
@@ -1111,9 +1111,9 @@ final class HistoryModel {
         defer { isSwitching = false }
         do {
             let before = try await GitService.dropCommit(commit, in: directory)
-            notice = "\(commit.shortID) silindi. Geri getirmek için terminalde: git reset --hard \(before.prefix(8))"
+            notice = String(localized: "\(commit.shortID) silindi. Geri getirmek için terminalde: git reset --hard \(before.prefix(8))")
         } catch {
-            notice = "\(commit.shortID) silinemedi: \(error.message)"
+            notice = String(localized: "\(commit.shortID) silinemedi: \(error.message)")
         }
         await reload()
     }
@@ -1127,13 +1127,13 @@ final class HistoryModel {
         let head = headBranch?.name ?? "HEAD"
         do {
             switch try await GitService.merge(ref, in: directory) {
-            case .upToDate: notice = "\(head) zaten \(ref.name) dalındaki her şeyi içeriyor; birleştirilecek bir şey yok."
-            case .fastForward(let before): notice = "\(head), \(ref.name) dalına ileri sarıldı. Geri almak için terminalde: git reset --hard \(before.prefix(8))"
-            case .merged(let before): notice = "\(ref.name), \(head) dalına birleştirildi. Geri almak için terminalde: git reset --hard \(before.prefix(8))"
+            case .upToDate: notice = String(localized: "\(head) zaten \(ref.name) dalındaki her şeyi içeriyor; birleştirilecek bir şey yok.")
+            case .fastForward(let before): notice = String(localized: "\(head), \(ref.name) dalına ileri sarıldı. Geri almak için terminalde: git reset --hard \(before.prefix(8))")
+            case .merged(let before): notice = String(localized: "\(ref.name), \(head) dalına birleştirildi. Geri almak için terminalde: git reset --hard \(before.prefix(8))")
             }
             scope = .head
         } catch {
-            notice = error.message == GitService.conflictKept ? "Birleştirme çakışma çıkardı; aşağıdan çözebilir ya da işlemden vazgeçebilirsin." : "\(ref.name) birleştirilemedi: \(error.message)"
+            notice = error.message == GitService.conflictKept ? String(localized: "Birleştirme çakışma çıkardı; aşağıdan çözebilir ya da işlemden vazgeçebilirsin.") : String(localized: "\(ref.name) birleştirilemedi: \(error.message)")
             if error.message == GitService.conflictKept { scope = .head }
         }
         await reload()
@@ -1142,7 +1142,7 @@ final class HistoryModel {
     /// Rebase'in engeli varsa nedenini yazar ve `false` döner; yoksa onay istenebilir.
     func canRebase(onto ref: GitRef) async -> Bool {
         guard let blocker = await GitService.rebaseBlocker(onto: ref, in: directory) else { return true }
-        notice = "Rebase yapılamaz: \(blocker)"
+        notice = String(localized: "Rebase yapılamaz: \(blocker)")
         return false
     }
 
@@ -1153,11 +1153,11 @@ final class HistoryModel {
         let head = headBranch?.name ?? "HEAD"
         do {
             switch try await GitService.rebase(onto: ref, in: directory) {
-            case .upToDate: notice = "\(head) zaten \(ref.name) dalının ucunda; taşınacak bir şey yok."
-            case .rebased(let before): notice = "\(head), \(ref.name) dalının ucuna taşındı. Geri almak için terminalde: git reset --hard \(before.prefix(8))"
+            case .upToDate: notice = String(localized: "\(head) zaten \(ref.name) dalının ucunda; taşınacak bir şey yok.")
+            case .rebased(let before): notice = String(localized: "\(head), \(ref.name) dalının ucuna taşındı. Geri almak için terminalde: git reset --hard \(before.prefix(8))")
             }
         } catch {
-            notice = error.message == GitService.conflictKept ? "Rebase çakışma çıkardı; aşağıdan çözebilir ya da işlemden vazgeçebilirsin." : "Rebase yapılamadı: \(error.message)"
+            notice = error.message == GitService.conflictKept ? String(localized: "Rebase çakışma çıkardı; aşağıdan çözebilir ya da işlemden vazgeçebilirsin.") : String(localized: "Rebase yapılamadı: \(error.message)")
         }
         scope = .head
         await reload()
@@ -1175,7 +1175,7 @@ final class HistoryModel {
 
     func saveStash(message: String, includeUntracked: Bool) async {
         let directory = directory
-        await conflictStep("Değişiklikler stash'e alındı.") { () async throws(GitFailure) in
+        await conflictStep(String(localized: "Değişiklikler stash'e alındı.")) { () async throws(GitFailure) in
             try await GitService.stashSave(message: message, includeUntracked: includeUntracked, in: directory)
         }
     }
@@ -1186,19 +1186,19 @@ final class HistoryModel {
         defer { isSwitching = false }
         do {
             if try await GitService.stashApply(stash, pop: pop, in: directory) {
-                notice = "Stash uygulanırken çakışma çıktı; aşağıdan çöz. Stash listede duruyor; çözdükten sonra sağ tıklayıp silebilirsin."
+                notice = String(localized: "Stash uygulanırken çakışma çıktı; aşağıdan çöz. Stash listede duruyor; çözdükten sonra sağ tıklayıp silebilirsin.")
             } else {
-                notice = pop ? "Stash uygulandı ve listeden kaldırıldı." : "Stash uygulandı; listede duruyor."
+                notice = pop ? String(localized: "Stash uygulandı ve listeden kaldırıldı.") : String(localized: "Stash uygulandı; listede duruyor.")
             }
         } catch {
-            notice = "Stash uygulanamadı: \(error.message)"
+            notice = String(localized: "Stash uygulanamadı: \(error.message)")
         }
         await reload()
     }
 
     func dropStash(_ stash: GitStash) async {
         let directory = directory
-        await conflictStep("Stash silindi. Geri getirmek için terminalde: git stash store \(stash.id.prefix(8))") { () async throws(GitFailure) in
+        await conflictStep(String(localized: "Stash silindi. Geri getirmek için terminalde: git stash store \(stash.id.prefix(8))")) { () async throws(GitFailure) in
             try await GitService.stashDrop(stash, in: directory)
         }
         if scope == .ref(stash.id) { scope = .head }
@@ -1207,7 +1207,7 @@ final class HistoryModel {
     func createTag(_ name: String, at commit: GitCommit?, message: String) async {
         let directory = directory
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        await conflictStep("\(name) etiketi \(commit?.shortID ?? "HEAD") üzerine eklendi. Uzak depoya gitmesi için etikete sağ tıklayıp gönder.") { () async throws(GitFailure) in
+        await conflictStep(String(localized: "\(name) etiketi \(commit?.shortID ?? "HEAD") üzerine eklendi. Uzak depoya gitmesi için etikete sağ tıklayıp gönder.")) { () async throws(GitFailure) in
             try await GitService.createTag(name, at: commit?.id, message: message, in: directory)
         }
     }
@@ -1218,10 +1218,10 @@ final class HistoryModel {
         defer { isSwitching = false }
         do {
             let tip = try await GitService.deleteTag(ref, in: directory)
-            notice = "\(ref.name) etiketi silindi (yalnızca bu Mac'te). Geri getirmek için terminalde: git tag \(ref.name) \(tip.prefix(8))"
+            notice = String(localized: "\(ref.name) etiketi silindi (yalnızca bu Mac'te). Geri getirmek için terminalde: git tag \(ref.name) \(tip.prefix(8))")
             if scope == .ref(ref.full) { scope = .head }
         } catch {
-            notice = "\(ref.name) etiketi silinemedi: \(error.message)"
+            notice = String(localized: "\(ref.name) etiketi silinemedi: \(error.message)")
         }
         await reload()
     }
@@ -1232,9 +1232,9 @@ final class HistoryModel {
         defer { isSwitching = false }
         do {
             let remote = try await GitService.pushTag(ref, in: directory)
-            notice = "\(ref.name) etiketi \(remote) deposuna gönderildi."
+            notice = String(localized: "\(ref.name) etiketi \(remote) deposuna gönderildi.")
         } catch {
-            notice = "\(ref.name) etiketi gönderilemedi: \(error.message)"
+            notice = String(localized: "\(ref.name) etiketi gönderilemedi: \(error.message)")
         }
         await reload()
     }
@@ -1247,10 +1247,10 @@ final class HistoryModel {
         var result: (path: String, branch: String)?
         do {
             let tree = try await GitService.addWorktree(for: ref, existing: refs, in: directory)
-            notice = "\(tree.branch) için çalışma kopyası açıldı: \(tree.path)"
+            notice = String(localized: "\(tree.branch) için çalışma kopyası açıldı: \(tree.path)")
             result = tree
         } catch {
-            notice = "Çalışma kopyası açılamadı: \(error.message)"
+            notice = String(localized: "Çalışma kopyası açılamadı: \(error.message)")
         }
         await reload()
         return result
@@ -1258,8 +1258,10 @@ final class HistoryModel {
 
     func removeWorktree(_ tree: GitWorktree) async {
         let directory = directory
-        await conflictStep("\(tree.name) çalışma kopyası kaldırıldı. \(tree.branch.map { "\($0) dalı" } ?? "Commit'leri") duruyor.") { () async throws(GitFailure) in
-            guard !tree.isMain, !tree.isCurrent else { throw GitFailure(message: "Ana klasör ve içinde olduğun çalışma kopyası kaldırılamaz.") }
+        let done = tree.branch.map { String(localized: "\(tree.name) çalışma kopyası kaldırıldı. \($0) dalı duruyor.") }
+            ?? String(localized: "\(tree.name) çalışma kopyası kaldırıldı. Commit'leri duruyor.")
+        await conflictStep(done) { () async throws(GitFailure) in
+            guard !tree.isMain, !tree.isCurrent else { throw GitFailure(message: String(localized: "Ana klasör ve içinde olduğun çalışma kopyası kaldırılamaz.")) }
             try await GitService.removeWorktree(at: tree.path, repository: directory)
         }
     }
@@ -1296,7 +1298,7 @@ final class HistoryModel {
             do {
                 try text.write(toFile: directory + "/" + path, atomically: true, encoding: .utf8)
             } catch {
-                throw GitFailure(message: "\(path) yazılamadı: \(error.localizedDescription)")
+                throw GitFailure(message: String(localized: "\(path) yazılamadı: \(error.localizedDescription)"))
             }
             try await GitService.markResolved(path, in: directory)
         }
@@ -1305,7 +1307,7 @@ final class HistoryModel {
     func continueConflict() async {
         guard let operation = conflict?.operation else { return }
         let directory = directory
-        await conflictStep("\(operation.label.capitalized(with: Locale(identifier: "tr"))) tamamlandı.") { () async throws(GitFailure) in
+        await conflictStep(String(localized: "\(operation.label.capitalized(with: AppLanguage.locale)) tamamlandı.")) { () async throws(GitFailure) in
             try await GitService.continueOperation(operation, in: directory)
         }
     }
@@ -1313,7 +1315,7 @@ final class HistoryModel {
     func abortConflict() async {
         guard let operation = conflict?.operation else { return }
         let directory = directory
-        await conflictStep(operation == .stash ? "Stash uygulamasından vazgeçildi; stash listede duruyor." : "İşlemden vazgeçildi; depo önceki haline döndü.") { () async throws(GitFailure) in
+        await conflictStep(operation == .stash ? String(localized: "Stash uygulamasından vazgeçildi; stash listede duruyor.") : String(localized: "İşlemden vazgeçildi; depo önceki haline döndü.")) { () async throws(GitFailure) in
             try await GitService.abortOperation(operation, in: directory)
         }
     }
@@ -1336,13 +1338,13 @@ final class HistoryModel {
             switch action {
             case .fetch:
                 try await GitService.fetch(in: directory)
-                notice = "Uzak depo okundu."
+                notice = String(localized: "Uzak depo okundu.")
             case .pull(let strategy):
                 let output = try await GitService.pull(strategy, in: directory)
-                notice = output.contains("Already up to date") ? "Dal zaten güncel." : "Dal güncellendi."
+                notice = output.contains("Already up to date") ? String(localized: "Dal zaten güncel.") : String(localized: "Dal güncellendi.")
             case .push:
                 let output = try await GitService.push(in: directory)
-                notice = output.contains("Everything up-to-date") ? "Gönderilecek yeni commit yok." : "Dal uzak depoya gönderildi."
+                notice = output.contains("Everything up-to-date") ? String(localized: "Gönderilecek yeni commit yok.") : String(localized: "Dal uzak depoya gönderildi.")
             }
         } catch {
             let name = switch action {
@@ -1350,9 +1352,9 @@ final class HistoryModel {
             case .pull: "Pull"
             case .push: "Push"
             }
-            var text = "\(name) başarısız: \(error.message)"
+            var text = String(localized: "\(name) başarısız: \(error.message)")
             if case .pull = action, error.message.localizedCaseInsensitiveContains("conflict") {
-                text = "Pull çakışma çıkardı; aşağıdan çözebilir ya da işlemden vazgeçebilirsin."
+                text = String(localized: "Pull çakışma çıkardı; aşağıdan çözebilir ya da işlemden vazgeçebilirsin.")
             }
             notice = text
         }
