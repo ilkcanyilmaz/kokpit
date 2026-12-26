@@ -159,7 +159,7 @@ enum TranscriptText {
         let text = items(from: line).compactMap { item -> String? in
             switch item.role {
             case .user: "❯ " + item.text
-            case .summary: text("── Önceki konuşmanın özeti ──") + "\n" + item.text
+            case .summary: Self.text("── Önceki konuşmanın özeti ──") + "\n" + item.text
             case .tool: "⏺ " + item.text
             case .assistant: item.text
             case .result: nil
