@@ -116,6 +116,39 @@ struct BrowserLargePageTests {
         #expect(await eventually { (try? await js("document.visibilityState")) == "hidden" })
     }
 
+    /// Claude'un panelsiz kullandığı sayfanın penceresi kenarlıksızdır: ekrana gelirse kullanıcı onu kapatamaz.
+    /// AppKit bağlanan bir sistem kutusunda ya da uygulama geri gelince pencereyi öne getirmek ister.
+    @Test func gizliSayfaPenceresiEkranaGelmez() async throws {
+        defer { tab.teardown() }
+        try await show("lazy-form")
+        _ = await run("snapshot")
+        let parking = try #require(tab.webView.window)
+        parking.orderFront(nil)
+        parking.makeKeyAndOrderFront(nil)
+        parking.orderFrontRegardless()
+        parking.order(.above, relativeTo: 0)
+        let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 40), styleMask: [.titled], backing: .buffered, defer: false)
+        sheet.isReleasedWhenClosed = false
+        sheet.alphaValue = 0
+        let answer = await withCheckedContinuation { done in
+            parking.beginSheet(sheet) { done.resume(returning: $0) }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(300))
+                parking.endSheet(sheet, returnCode: .OK)
+            }
+        }
+        #expect(answer == .OK)
+        // Sayfanın açtığı küçük pencere de ekrana bağlanmaz.
+        let child = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 40, height: 30), styleMask: [.borderless], backing: .buffered, defer: false)
+        child.isReleasedWhenClosed = false
+        parking.addChildWindow(child, ordered: .above)
+        #expect(!child.isVisible && parking.childWindows?.isEmpty != false)
+        // Kullanılırken kendini görünür bildirir; gerçek durum kullanım bitince okunur.
+        #expect(try await js("document.visibilityState") == "visible")
+        tab.stage.rest()
+        #expect(!parking.isVisible && parking.alphaValue == 0 && parking.ignoresMouseEvents)
+    }
+
     @Test func ekranGoruntusuGoruntuAlaninaBirebirdir() async throws {
         defer { tab.teardown() }
         try await show("campaign-table")

@@ -159,6 +159,10 @@ final class BrowserStage {
 
 /// Ekrana hiç getirilmeyen pencere. İçindeki sayfa kullanılırken kendini görünür ve odakta bildirir; kullanıcının penceresine,
 /// odağına ve yazdığına dokunmaz.
+///
+/// AppKit de bu bildirime inanır: sayfaya bir sistem kutusu (ör. geçiş anahtarı) bağlanınca ya da uygulama gizlenip geri
+/// gelince pencereyi öne getirir, kutu kapanınca da ekranda bırakır. Kenarlıksız pencereyi kullanıcı kapatamaz; o yüzden öne
+/// getirme istekleri yok sayılır. Bilinmeyen bir yoldan yine de gelirse saydamdır ve tıklamaları altındakine bırakır.
 private final class ParkingWindow: NSWindow {
     var isPresented = false
 
@@ -167,7 +171,20 @@ private final class ParkingWindow: NSWindow {
         isReleasedWhenClosed = false
         isExcludedFromWindowsMenu = true
         contentView = NSView()
+        alphaValue = 0
+        ignoresMouseEvents = true
     }
+
+    override func order(_ place: NSWindow.OrderingMode, relativeTo otherWindowNumber: Int) {
+        if place == .out { super.order(place, relativeTo: otherWindowNumber) }
+    }
+
+    // Bu ikisi `order(_:relativeTo:)`ten geçmez.
+    override func makeKeyAndOrderFront(_ sender: Any?) {}
+    override func orderFrontRegardless() {}
+
+    /// Sayfanın açtığı küçük pencereler (tarih seçici, öneri listesi, doğrulama balonu) da kullanıcının ekranında belirmez.
+    override func addChildWindow(_ childWindow: NSWindow, ordered place: NSWindow.OrderingMode) {}
 
     override var occlusionState: NSWindow.OcclusionState { isPresented ? .visible : super.occlusionState }
     override var isVisible: Bool { isPresented || super.isVisible }
