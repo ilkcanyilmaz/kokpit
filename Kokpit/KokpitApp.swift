@@ -191,12 +191,12 @@ struct KokpitApp: App {
 
         Settings {
             TabView(selection: $settingsTab) {
-                Tab("Genel", image: "kp-settings", value: SettingsTab.general.rawValue) { GeneralSettingsView(store: store, updater: services.updater) }
-                Tab("Yan panel", systemImage: "sidebar.right", value: SettingsTab.side.rawValue) { SidePanelSettingsView(store: store) }
-                Tab("Hesaplar", image: "kp-accounts", value: SettingsTab.accounts.rawValue) { AccountsSettingsView(store: store) }
-                Tab("İstemler", image: "kp-prompts", value: SettingsTab.prompts.rawValue) { PromptsSettingsView(store: store) }
-                Tab("Tarayıcı", image: "kp-browser", value: SettingsTab.browser.rawValue) { BrowserSettingsView(store: store) }
-                Tab("Telefon", image: "kp-phone", value: SettingsTab.phone.rawValue) { RemoteSettingsView(store: store, remote: services.remote) }
+                Tab("Genel", image: SettingsTab.general.image, value: SettingsTab.general.rawValue) { GeneralSettingsView(store: store, updater: services.updater) }
+                Tab("Yan panel", systemImage: SettingsTab.side.image, value: SettingsTab.side.rawValue) { SidePanelSettingsView(store: store) }
+                Tab("Hesaplar", image: SettingsTab.accounts.image, value: SettingsTab.accounts.rawValue) { AccountsSettingsView(store: store) }
+                Tab("İstemler", image: SettingsTab.prompts.image, value: SettingsTab.prompts.rawValue) { PromptsSettingsView(store: store) }
+                Tab("Tarayıcı", image: SettingsTab.browser.image, value: SettingsTab.browser.rawValue) { BrowserSettingsView(store: store) }
+                Tab("Telefon", image: SettingsTab.phone.image, value: SettingsTab.phone.rawValue) { RemoteSettingsView(store: store, remote: services.remote) }
             }
             .environment(\.locale, AppLanguage.locale)
             .tint(Surface.accent)

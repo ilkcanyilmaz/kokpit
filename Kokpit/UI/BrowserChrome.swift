@@ -153,6 +153,19 @@ struct BrowserImportBanner: View {
     }
 }
 
-enum SettingsTab: String {
+enum SettingsTab: String, CaseIterable {
     case general, side, accounts, prompts, browser, phone
+
+    /// Ayarlar penceresi sekme görselini 32 pt'ye gerer; küçük görsel bulanıklaşır. Bu yüzden ortak 18 pt simgeler yerine
+    /// 32 pt tuvalli kopyaları kullanılır. Yan panel sistem simgesiyle gösterilir.
+    var image: String {
+        switch self {
+        case .general: "kp-tab-settings"
+        case .side: "sidebar.right"
+        case .accounts: "kp-tab-accounts"
+        case .prompts: "kp-tab-prompts"
+        case .browser: "kp-tab-browser"
+        case .phone: "kp-tab-phone"
+        }
+    }
 }
