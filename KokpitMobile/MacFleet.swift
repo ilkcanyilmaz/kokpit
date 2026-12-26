@@ -82,7 +82,7 @@ final class MacFleet {
         var proxy: ProxyConfiguration?
         if tailnet.isEnabled {
             guard tailnet.isRunning, let found = await tailnet.proxy() else {
-                return .unreachable("Uygulamadaki Tailscale henüz ağa bağlı değil.")
+                return .unreachable(String(localized: "Uygulamadaki Tailscale henüz ağa bağlı değil."))
             }
             proxy = found
         }
@@ -90,7 +90,7 @@ final class MacFleet {
         let outcome = await requester.request(host: host, proxy: proxy, onAsking: onAsking)
         if case .approved(let pairing) = outcome {
             if contains(pairing) { return outcome }
-            guard pair(pairing) else { return .declined("Eşleştirme Anahtar Zinciri’ne kaydedilemedi.") }
+            guard pair(pairing) else { return .declined(String(localized: "Eşleştirme Anahtar Zinciri’ne kaydedilemedi.")) }
         }
         return outcome
     }
@@ -229,7 +229,7 @@ final class MacFleet {
             // Yanıt beklenirken eşleştirme kaldırılmış olabilir; silinen görsel yeniden listelenmez.
             guard clients.contains(where: { $0 === client }), !rejected.contains(where: { $0.id == item.id }) else { return }
             rejected.append(item)
-            client.notice = "Bekleyen görsel eklenemedi: \(reason) Listenin başından başka bir sekme seçebilirsin."
+            client.notice = String(localized: "Bekleyen görsel eklenemedi: \(reason) Listenin başından başka bir sekme seçebilirsin.")
         }
     }
 }

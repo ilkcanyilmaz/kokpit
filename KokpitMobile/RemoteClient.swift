@@ -98,7 +98,7 @@ final class RemoteClient {
             return
         }
         guard let host = pairing?.host, PairingStore.clear(host: host) else {
-            notice = "Eşleştirme Anahtar Zinciri’nden silinemedi. Tekrar dene veya Mac’te eşleştirmeyi sıfırla."
+            notice = String(localized: "Eşleştirme Anahtar Zinciri’nden silinemedi. Tekrar dene veya Mac’te eşleştirmeyi sıfırla.")
             return
         }
         // Süren bir bağlanma denemesi eşleştirme kaldırıldıktan sonra sonuçlanmasın.
@@ -192,7 +192,7 @@ final class RemoteClient {
                 self.open(pairing, proxy: proxy)
                 self.watchHandshake(current)
             } else {
-                self.phase = .failed("Tailscale vekili açılamadı")
+                self.phase = .failed(String(localized: "Tailscale vekili açılamadı"))
                 self.scheduleRetry()
             }
         }
@@ -203,7 +203,7 @@ final class RemoteClient {
         self.socket = socket
         socket.onReady = { [weak self, weak socket] in
             guard let self, let socket, self.socket === socket else { return }
-            guard let data = RemoteCoding.encode(ClientMessage.hello(token: pairing.token, device: UIDevice.current.name, version: RemoteProtocol.version)) else { return }
+            guard let data = RemoteCoding.encode(ClientMessage.hello(token: pairing.token, device: UIDevice.current.name, version: RemoteProtocol.version, language: AppLanguage.current)) else { return }
             socket.send(data)
         }
         socket.onMessage = { [weak self, weak socket] data in
@@ -215,7 +215,7 @@ final class RemoteClient {
             guard let self, let socket, self.socket === socket else { return }
             self.socket = nil
             if case .denied = self.phase { return }
-            self.lost(reason ?? "Bağlantı kesildi")
+            self.lost(reason ?? String(localized: "Bağlantı kesildi"))
         }
         socket.start()
     }
@@ -239,7 +239,7 @@ final class RemoteClient {
             guard !Task.isCancelled, let self, current == self.attempt, self.phase == .connecting else { return }
             self.socket?.close()
             self.socket = nil
-            self.lost("Mac yanıt vermedi")
+            self.lost(String(localized: "Mac yanıt vermedi"))
         }
     }
 
@@ -284,7 +284,7 @@ final class RemoteClient {
         case .chat(let session, let items, let reset, let truncated, let available):
             feeds[session]?.apply(items, reset: reset, truncated: truncated, available: available)
         case .sleeping:
-            notice = "Mac uykuya geçiyor. Mac uyandığında bağlantı kendiliğinden yeniden kurulur."
+            notice = String(localized: "Mac uykuya geçiyor. Mac uyandığında bağlantı kendiliğinden yeniden kurulur.")
         case .attached(let id, let error):
             finishAttach(id, error.map(AttachmentSender.Outcome.rejected) ?? .sent)
         case .macs(let macs):

@@ -16,7 +16,8 @@ enum PairingRequest {
     static let deviceNameLimit = 60
 
     enum PhoneMessage: Codable, Equatable, Sendable {
-        case request(device: String, key: Data, version: Int)
+        /// `language`: telefonun arayüz dili; `ClientMessage.hello` ile aynı.
+        case request(device: String, key: Data, version: Int, language: String? = nil)
     }
 
     enum MacMessage: Codable, Equatable, Sendable {

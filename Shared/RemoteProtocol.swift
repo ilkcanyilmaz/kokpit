@@ -134,8 +134,9 @@ struct ChatItem: Codable, Equatable, Sendable {
 }
 
 enum ClientMessage: Codable, Equatable, Sendable {
-    /// İlk ileti olmak zorundadır; anahtar yanlışsa bağlantı kapatılır.
-    case hello(token: String, device: String, version: Int)
+    /// İlk ileti olmak zorundadır; anahtar yanlışsa bağlantı kapatılır. `language`: telefonun arayüz dili ("tr", "en");
+    /// Mac'in telefona yazdığı metinler bu dilde gelir. Eski telefonlar göndermez, onlar Türkçedir.
+    case hello(token: String, device: String, version: Int, language: String? = nil)
     /// Sekmenin çıktısını izlemeye başlar; sunucu önce saklanan son çıktıyı gönderir.
     case subscribe(session: UUID)
     case unsubscribe(session: UUID)

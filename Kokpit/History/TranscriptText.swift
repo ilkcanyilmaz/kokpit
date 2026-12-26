@@ -3,11 +3,11 @@ import Foundation
 /// Bir Claude konuşmasının kaydını telefondaki okuma kipi için düz metne çevirir: istemler, yanıtlar ve araç
 /// çağrılarının tek satırlık özeti. Düşünme blokları ve araç çıktıları alınmaz. Hiçbir şey yazmaz.
 enum TranscriptText {
-    /// Telefona hazırlanan metin Türkçe kalır; Mac'in konuşma görünümü arayüzün dilini kullanır.
-    @TaskLocal static var isForPhone = false
+    /// Metin telefona hazırlanıyorsa telefonun dili; `nil` iken (Mac'in konuşma görünümü) arayüzün dili kullanılır.
+    @TaskLocal static var phoneLanguage: AppLanguage?
 
     private static func text(_ resource: LocalizedStringResource) -> String {
-        isForPhone ? .forPhone(resource) : String(localized: resource)
+        phoneLanguage.map { String(resource, in: $0) } ?? String(localized: resource)
     }
 
     struct Result: Equatable, Sendable {

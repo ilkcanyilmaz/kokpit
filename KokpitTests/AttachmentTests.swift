@@ -91,6 +91,46 @@ struct AttachmentTests {
         }
     }
 
+    /// Mac'in yazdığı metinler her telefona kendi dilinde gider; dil bildirmeyen eski telefon Türkçe alır.
+    @Test func telefonKendiDilindeYanitAlir() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "ek-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let token = RemoteToken.generate()
+        let server = RemoteServer(store: WorkspaceStore(fileURL: folder.appending(path: "workspace.json")), usage: UsageMonitor(), token: token)
+        let port = try freeLoopbackPort()
+        try server.listen(host: "127.0.0.1", port: port)
+        defer { server.stop() }
+        try await Task.sleep(for: .milliseconds(300))
+
+        for (language, expected) in [("en", "This Mac does not allow"), ("tr", "Bu Mac uyku ayarını"), (nil, "Bu Mac uyku ayarını")] as [(String?, String)] {
+            let phone = Phone(port: port, token: token)
+            try await Task.sleep(for: .milliseconds(300))
+            try phone.send(.hello(token: token, device: "iPhone", version: RemoteProtocol.version, language: language))
+            #expect(await phone.wait { if case .welcome = $0 { true } else { false } } != nil)
+            try phone.send(.setKeepAwake(on: true))
+            #expect(await phone.wait { if case .notice(let text) = $0 { text.hasPrefix(expected) } else { false } } != nil, "\(language ?? "dil yok")")
+            phone.socket.close()
+        }
+        let stranger = Phone(port: port, token: token)
+        try await Task.sleep(for: .milliseconds(300))
+        try stranger.send(.hello(token: RemoteToken.generate(), device: "iPhone", version: RemoteProtocol.version, language: "en"))
+        #expect(await stranger.wait { if case .denied(let reason) = $0 { reason.hasPrefix("The pairing key is not valid") } else { false } } != nil)
+    }
+
+    /// Dil bilgisi protokol sürümünü değiştirmez: eski Mac yeni telefonun, yeni Mac eski telefonun ilk iletisini okur.
+    @Test func dilBilgisiEskiSurumleriBozmaz() throws {
+        enum OldClientMessage: Codable, Equatable { case hello(token: String, device: String, version: Int) }
+        enum OldPhoneMessage: Codable, Equatable { case request(device: String, key: Data, version: Int) }
+        let new = try #require(RemoteCoding.encode(ClientMessage.hello(token: "a", device: "iPhone", version: 2, language: "en")))
+        #expect(RemoteCoding.decode(OldClientMessage.self, from: new) == .hello(token: "a", device: "iPhone", version: 2))
+        let old = try #require(RemoteCoding.encode(OldClientMessage.hello(token: "a", device: "iPhone", version: 2)))
+        #expect(RemoteCoding.decode(ClientMessage.self, from: old) == .hello(token: "a", device: "iPhone", version: 2, language: nil))
+        let request = try #require(RemoteCoding.encode(PairingRequest.PhoneMessage.request(device: "iPhone", key: Data([1]), version: 2, language: "en")))
+        #expect(RemoteCoding.decode(OldPhoneMessage.self, from: request) == .request(device: "iPhone", key: Data([1]), version: 2))
+        let oldRequest = try #require(RemoteCoding.encode(OldPhoneMessage.request(device: "iPhone", key: Data([1]), version: 2)))
+        #expect(RemoteCoding.decode(PairingRequest.PhoneMessage.self, from: oldRequest) == .request(device: "iPhone", key: Data([1]), version: 2, language: nil))
+    }
+
     @MainActor private final class Phone {
         let socket: RemoteSocket
         var messages: [ServerMessage] = []

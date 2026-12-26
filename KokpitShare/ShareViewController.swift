@@ -9,7 +9,7 @@ final class ShareViewController: UIViewController {
         let model = ShareModel(context: extensionContext)
         let host = UIHostingController(rootView: ShareView(model: model)
             .tint(Surface.accent)
-            .environment(\.locale, Locale(identifier: "tr")))
+            .environment(\.locale, AppLanguage.locale))
         addChild(host)
         host.view.frame = view.bounds
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -59,7 +59,7 @@ struct ShareView: View {
                 List {
                     ForEach(model.macs) { mac in
                         Section {
-                            target(mac, session: nil, title: "Mac'te seçili sekme", subtitle: nil, image: "scope")
+                            target(mac, session: nil, title: String(localized: "Mac'te seçili sekme"), subtitle: nil, image: "scope")
                             ForEach(mac.targets.sorted { $0.isClaude && !$1.isClaude }) { item in
                                 target(mac, session: item.session, title: item.title, subtitle: item.project,
                                        image: item.isClaude ? "sparkles" : "terminal")

@@ -111,7 +111,7 @@ struct PairingView: View {
                         if let text { submit(text) }
                         else {
                             manual = true
-                            failure = "Kamera başlatılamadı. Kamera iznini kontrol et veya bağlantıyla eşleştir."
+                            failure = String(localized: "Kamera başlatılamadı. Kamera iznini kontrol et veya bağlantıyla eşleştir.")
                         }
                     }
                     .navigationTitle("Mac’teki kodu tara").navigationBarTitleDisplayMode(.inline)
@@ -193,14 +193,14 @@ struct PairingView: View {
 
     private func submit(_ text: String) {
         guard let pairing = RemotePairing(link: text.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-            failure = "Bu bir Kokpit eşleştirme kodu değil."
+            failure = String(localized: "Bu bir Kokpit eşleştirme kodu değil.")
             return
         }
         failure = nil
         if fleet.contains(pairing) {
-            failure = "Bu Mac zaten ekli."
+            failure = String(localized: "Bu Mac zaten ekli.")
         } else if !fleet.pair(pairing) {
-            failure = "Eşleştirme Anahtar Zinciri’ne kaydedilemedi."
+            failure = String(localized: "Eşleştirme Anahtar Zinciri’ne kaydedilemedi.")
         } else if isAdding {
             dismiss()
         }

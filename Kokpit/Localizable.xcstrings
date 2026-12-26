@@ -277,7 +277,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "**⋯ › Çıktıyı metin olarak aç** (Open output as text), in the terminal view, shows the output as plain text: you can select and copy it and change the text size. It shows the output at the moment it was opened; it is not live."
+            "value" : "**⋯ › Open output as text**, in the terminal view, shows the output as plain text: you can select and copy it and change the text size. It shows the output at the moment it was opened; it is not live."
           }
         },
         "tr" : {
@@ -373,7 +373,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "While **Settings › Phone › Let phones ask to pair without a code** is on, the phone sees this Mac in the **Ağdaki Mac’ler** (Macs on the network) list and asks to pair when you tap it. It is off by default."
+            "value" : "While **Settings › Phone › Let phones ask to pair without a code** is on, the phone sees this Mac in the **Macs on the network** list and asks to pair when you tap it. It is off by default."
           }
         },
         "tr" : {
@@ -3236,32 +3236,32 @@
     },
     "%@ silinemedi: %@" : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ silinemedi: %2$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ could not be deleted: %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ silinemedi: %2$@"
           }
         }
       }
     },
     "%@ silinemez: %@" : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ silinemez: %2$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ cannot be deleted: %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ silinemez: %2$@"
           }
         }
       }
@@ -6193,7 +6193,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "At launch, it lists the projects, tabs, their status and the limits. A tab waiting for permission has **İzin ver** (Allow) and **Reddet** (Deny) buttons."
+            "value" : "At launch, it lists the projects, tabs, their status and the limits. A tab waiting for permission has **Allow** and **Deny** buttons."
           }
         },
         "tr" : {
@@ -9374,6 +9374,22 @@
         }
       }
     },
+    "Bu Mac uyku ayarını telefondan değiştirmeye izin vermiyor." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Mac uyku ayarını telefondan değiştirmeye izin vermiyor."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac does not allow changing the sleep setting from the phone."
+          }
+        }
+      }
+    },
     "Bu Mac’te işlenen tokenlar alt ajanları içerir. Önbellek okumaları hariçtir. Plan limitleri ayrı ölçülür." : {
       "localizations" : {
         "en" : {
@@ -9776,6 +9792,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu tarafta satır yok (silinmiş)."
+          }
+        }
+      }
+    },
+    "Bu telefonun isteği az önce onaylanmadı. Bir dakika sonra tekrar dene." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu telefonun isteği az önce onaylanmadı. Bir dakika sonra tekrar dene."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This phone's request was not approved a moment ago. Try again in a minute."
           }
         }
       }
@@ -11222,6 +11254,22 @@
         }
       }
     },
+    "Claude bir soruya yanıt bekliyor; istem gönderilmedi. Önce soruyu yanıtla." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude bir soruya yanıt bekliyor; istem gönderilmedi. Önce soruyu yanıtla."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude is waiting for an answer to a question; the prompt was not sent. Answer the question first."
+          }
+        }
+      }
+    },
     "Claude bitirdi." : {
       "localizations" : {
         "en" : {
@@ -11282,6 +11330,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude bu sekmede hâlâ çalışıyor; süreç sonlanır."
+          }
+        }
+      }
+    },
+    "Claude bu sekmede hazır değil; istem gönderilmedi. Terminalden duruma bak." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude bu sekmede hazır değil; istem gönderilmedi. Terminalden duruma bak."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude is not ready in this tab; the prompt was not sent. Check the terminal."
           }
         }
       }
@@ -11382,6 +11446,22 @@
         }
       }
     },
+    "Claude çalışırken efor değiştirilemez." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude çalışırken efor değiştirilemez."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You cannot change the effort while Claude is working."
+          }
+        }
+      }
+    },
     "Claude çalışırken geri alınmaz" : {
       "localizations" : {
         "en" : {
@@ -11410,6 +11490,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude çalışırken geri alma kapalıdır."
+          }
+        }
+      }
+    },
+    "Claude çalışırken model değiştirilemez." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude çalışırken model değiştirilemez."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You cannot change the model while Claude is working."
           }
         }
       }
@@ -11947,7 +12043,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude tabs open in the **Konuşma** (Conversation) view: prompts and answers arrive as native text, scrolling stays on the phone and the terminal on the Mac does not narrow. Answers appear as they are written to the record. For selection screens other than permissions, switch to **Terminal** at the top."
+            "value" : "Claude tabs open in the **Chat** view: prompts and answers arrive as native text, scrolling stays on the phone and the terminal on the Mac does not narrow. Answers appear as they are written to the record. For selection screens other than permissions, switch to **Terminal** at the top."
           }
         },
         "tr" : {
@@ -15978,6 +16074,22 @@
         }
       }
     },
+    "Eşleştirme anahtarı geçersiz. Mac'teki Kokpit'ten yeniden eşleştir." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşleştirme anahtarı geçersiz. Mac'teki Kokpit'ten yeniden eşleştir."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pairing key is not valid. Pair again from Kokpit on the Mac."
+          }
+        }
+      }
+    },
     "Eşleştirme anahtarı güvenle okunamadı veya kaydedilemedi. Erişim kapalı. Dosya izinlerini kontrol et veya eşleştirmeyi sıfırla." : {
       "localizations" : {
         "en" : {
@@ -16006,6 +16118,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eşleştirme bağlantısını kopyala"
+          }
+        }
+      }
+    },
+    "Eşleştirme doğrulanamadı" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşleştirme doğrulanamadı"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pairing could not be verified"
           }
         }
       }
@@ -16428,16 +16556,16 @@
     },
     "Fark" : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fark"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diff"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fark"
           }
         }
       }
@@ -17610,6 +17738,22 @@
         }
       }
     },
+    "Görsel Mac'e kaydedilemedi." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görsel Mac'e kaydedilemedi."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The image could not be saved on the Mac."
+          }
+        }
+      }
+    },
     "Görsel paylaşmak" : {
       "localizations" : {
         "en" : {
@@ -17638,6 +17782,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Görsel yüklenemedi"
+          }
+        }
+      }
+    },
+    "Görselin gideceği sekme Mac'te açık değil." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görselin gideceği sekme Mac'te açık değil."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The tab for the image is not open on the Mac."
           }
         }
       }
@@ -18126,6 +18286,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hep uyanık"
+          }
+        }
+      }
+    },
+    "Hep uyanık açıkken Mac uyumaz. Önce bu ayarı kapat." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hep uyanık açıkken Mac uyumaz. Önce bu ayarı kapat."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac does not sleep while Always awake is on. Turn it off first."
           }
         }
       }
@@ -19524,16 +19700,16 @@
     },
     "Kabuk" : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kabuk"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shell"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kabuk"
           }
         }
       }
@@ -21063,7 +21239,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kokpit's iPhone app shows and controls the open tabs on this Mac: the live terminal, sending prompts, answering permission questions, the model and effort, new tabs. The Mac must be on and Kokpit must be running. For now, the iPhone app is only in Turkish."
+            "value" : "Kokpit's iPhone app shows and controls the open tabs on this Mac: the live terminal, sending prompts, answering permission questions, the model and effort, new tabs. The Mac must be on and Kokpit must be running."
           }
         },
         "tr" : {
@@ -21716,16 +21892,16 @@
     },
     "kritik" : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "kritik"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "critical"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kritik"
           }
         }
       }
@@ -22274,6 +22450,22 @@
         }
       }
     },
+    "Mac başka bir eşleştirme isteğini bekliyor. Biraz sonra tekrar dene." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac başka bir eşleştirme isteğini bekliyor. Biraz sonra tekrar dene."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac is waiting on another pairing request. Try again in a little while."
+          }
+        }
+      }
+    },
     "Mac boyutuna dön" : {
       "localizations" : {
         "en" : {
@@ -22391,7 +22583,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Press **Show pairing code** on the Mac. On the phone, scan the code with **Kodu tara** (Scan code). The code is hidden after 60 seconds."
+            "value" : "Press **Show pairing code** on the Mac. On the phone, scan the code with **Scan QR code**. The code is hidden after 60 seconds."
           }
         },
         "tr" : {
@@ -22418,6 +22610,22 @@
         }
       }
     },
+    "Mac’te reddedildi." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac’te reddedildi."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denied on the Mac."
+          }
+        }
+      }
+    },
     "Mac’te Tailscale ve komut satırı aracı gerekir. Kokpit telefon bağlantılarını yalnızca doğruladığı Tailscale adresinde TLS ile kabul eder. Mac ve iPhone uygulamalarını birlikte güncelle." : {
       "localizations" : {
         "en" : {
@@ -22430,6 +22638,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac’te Tailscale ve komut satırı aracı gerekir. Kokpit telefon bağlantılarını yalnızca doğruladığı Tailscale adresinde TLS ile kabul eder. Mac ve iPhone uygulamalarını birlikte güncelle."
+          }
+        }
+      }
+    },
+    "Mac’te zamanında onaylanmadı." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac’te zamanında onaylanmadı."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It was not approved on the Mac in time."
           }
         }
       }
@@ -27742,6 +27966,22 @@
         }
       }
     },
+    "Sürümler uyuşmuyor: Mac %lld, telefon %lld. İkisini de güncelle." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sürümler uyuşmuyor: Mac %1$lld, telefon %2$lld. İkisini de güncelle."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The versions do not match: Mac %1$lld, phone %2$lld. Update both."
+          }
+        }
+      }
+    },
     "Sütunların arasındaki çizgileri sürükleyerek genişliklerini, panelin üst kenarını sürükleyerek yüksekliğini değiştirebilirsin." : {
       "localizations" : {
         "en" : {
@@ -28259,7 +28499,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The phone can be paired with several Macs. Tap the Mac's name at the top to list them; switch from there or add another with **Mac ekle…** (Add Mac). They all stay connected at the same time."
+            "value" : "The phone can be paired with several Macs. Tap the Mac's name at the top to list them; switch from there or add another with **Add Mac…**. They all stay connected at the same time."
           }
         },
         "tr" : {
@@ -28355,7 +28595,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "There are two ways for the phone to join the Tailscale network: with the Tailscale app, or from inside Kokpit. For the second one, open **⋯ › Tailscale…** in Kokpit on the phone, turn on **Tailscale'i Kokpit'in içinde çalıştır** (Run Tailscale inside Kokpit) and sign in once; after that, the Tailscale app does not need to be open. The phone appears on the network as a separate device named **kokpit-iphone**."
+            "value" : "There are two ways for the phone to join the Tailscale network: with the Tailscale app, or from inside Kokpit. For the second one, open **⋯ › Tailscale** in Kokpit on the phone, turn on **Run inside Kokpit** and sign in once; after that, the Tailscale app does not need to be open. The phone appears on the network as a separate device named **kokpit-iphone**."
           }
         },
         "tr" : {
@@ -28419,7 +28659,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In Kokpit on the phone, tap **Eşleştir** (Pair) and scan this code."
+            "value" : "In Kokpit on the phone, tap **Scan QR code** and scan this code."
           }
         },
         "tr" : {
@@ -31618,16 +31858,16 @@
     },
     "Yok sayma listesi" : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yok sayma listesi"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ignore list"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yok sayma listesi"
           }
         }
       }
@@ -31650,16 +31890,16 @@
     },
     "yolunda" : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "yolunda"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "fine"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "yolunda"
           }
         }
       }

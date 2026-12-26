@@ -15,6 +15,8 @@ final class PairingDesk {
     private final class Request {
         let socket: RemoteSocket
         let address: String
+        /// Telefonun dili; isteğiyle birlikte gelir.
+        var language = AppLanguage.turkish
         var isAsking = false
         var isDone = false
         var isApproved = false
@@ -119,18 +121,21 @@ final class PairingDesk {
         Task { [weak self, weak request] in
             try? await Task.sleep(for: PairingRequest.approvalTimeout)
             guard let self, let request else { return }
-            if !request.isDone { Self.send(.declined(reason: "Mac’te zamanında onaylanmadı."), on: request.socket) }
+            if !request.isDone { Self.decline(request.socket, "Mac’te zamanında onaylanmadı.", in: request.language) }
             self.finish(request)
         }
     }
 
-    /// İsteği sormadan, kısa bir yanıtla kapatır. Yanıt gidene kadar bağlantı tutulur.
-    private func refuse(_ socket: RemoteSocket, reason: String) {
+    /// İsteği sormadan, kısa bir yanıtla kapatır. Telefon bağlanır bağlanmaz isteğini gönderir; yanıt onun dilinde yazılsın
+    /// diye istek beklenir. Yanıt gidene kadar bağlantı tutulur.
+    private func refuse(_ socket: RemoteSocket, reason: LocalizedStringResource) {
         let key = ObjectIdentifier(socket)
         refused[key] = socket
-        socket.onReady = { [weak socket] in
+        socket.onMessage = { [weak socket] data in
             guard let socket else { return }
-            Self.send(.declined(reason: reason), on: socket)
+            socket.onMessage = nil
+            guard data.count <= 4096, case .request(_, _, _, let language)? = RemoteCoding.decode(PairingRequest.PhoneMessage.self, from: data) else { return }
+            Self.decline(socket, reason, in: AppLanguage(phone: language))
         }
         socket.onClose = { [weak self] _ in self?.refused[key] = nil }
         socket.start()
@@ -142,10 +147,11 @@ final class PairingDesk {
 
     private func handle(_ data: Data, from address: String, request: Request) {
         guard current === request, !request.isAsking, !request.isDone, data.count <= 4096,
-              case .request(let claimed, let phoneKey, let version)? = RemoteCoding.decode(PairingRequest.PhoneMessage.self, from: data)
+              case .request(let claimed, let phoneKey, let version, let language)? = RemoteCoding.decode(PairingRequest.PhoneMessage.self, from: data)
         else { finish(request); return }
+        request.language = AppLanguage(phone: language)
         guard version == RemoteProtocol.version else {
-            Self.send(.declined(reason: "Sürümler uyuşmuyor: Mac \(RemoteProtocol.version), telefon \(version). İkisini de güncelle."), on: request.socket)
+            Self.decline(request.socket, "Sürümler uyuşmuyor: Mac \(RemoteProtocol.version), telefon \(version). İkisini de güncelle.", in: request.language)
             finish(request, after: .seconds(1))
             return
         }
@@ -168,7 +174,7 @@ final class PairingDesk {
                     Self.send(.approved(sealed: sealed), on: request.socket)
                     self.log.info("Eşleştirme isteği onaylandı")
                 } else {
-                    Self.send(.declined(reason: "Mac’te reddedildi."), on: request.socket)
+                    Self.decline(request.socket, "Mac’te reddedildi.", in: request.language)
                 }
                 self.finish(request, after: .seconds(1))
             }
@@ -193,6 +199,10 @@ final class PairingDesk {
 
     private static func send(_ message: PairingRequest.MacMessage, on socket: RemoteSocket) {
         if let data = RemoteCoding.encode(message) { socket.send(data) }
+    }
+
+    private static func decline(_ socket: RemoteSocket, _ reason: LocalizedStringResource, in language: AppLanguage) {
+        send(.declined(reason: String(reason, in: language)), on: socket)
     }
 
     /// Telefonun gönderdiği ad yalnızca gösterilir: denetim karakterleri atılır ve kısaltılır.

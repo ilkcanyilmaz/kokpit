@@ -28,7 +28,7 @@ final class PairingRequester {
             socket.onReady = { [weak self, weak socket] in
                 guard let self, let socket, self.socket === socket else { return }
                 let device = String(UIDevice.current.name.prefix(PairingRequest.deviceNameLimit))
-                if let data = RemoteCoding.encode(PairingRequest.PhoneMessage.request(device: device, key: phoneKey, version: RemoteProtocol.version)) {
+                if let data = RemoteCoding.encode(PairingRequest.PhoneMessage.request(device: device, key: phoneKey, version: RemoteProtocol.version, language: AppLanguage.current)) {
                     socket.send(data)
                 }
             }
@@ -37,14 +37,14 @@ final class PairingRequester {
                 switch message {
                 case .key(let macKey):
                     guard let secret = self.exchange.secret(peer: macKey, phone: phoneKey, mac: macKey) else {
-                        self.finish(.declined("Mac’in yanıtı anlaşılamadı."))
+                        self.finish(.declined(String(localized: "Mac’in yanıtı anlaşılamadı.")))
                         return
                     }
                     self.secret = secret
                     onAsking()
                 case .approved(let sealed):
                     guard let secret = self.secret, let pairing = PairingRequest.open(sealed, with: secret)?.pairing else {
-                        self.finish(.declined("Mac’in yanıtı anlaşılamadı."))
+                        self.finish(.declined(String(localized: "Mac’in yanıtı anlaşılamadı.")))
                         return
                     }
                     self.finish(.approved(pairing))
@@ -57,7 +57,7 @@ final class PairingRequester {
                 if self.secret == nil {
                     self.finish(.unreachable(Self.unreachable))
                 } else {
-                    self.finish(.declined("Mac bağlantıyı kapattı."))
+                    self.finish(.declined(String(localized: "Mac bağlantıyı kapattı.")))
                 }
             }
             socket.start()
@@ -69,13 +69,13 @@ final class PairingRequester {
             }
             Task { [weak self] in
                 try? await Task.sleep(for: PairingRequest.approvalTimeout + .seconds(5))
-                self?.finish(.declined("Mac’te zamanında onaylanmadı."))
+                self?.finish(.declined(String(localized: "Mac’te zamanında onaylanmadı.")))
             }
         }
     }
 
     func cancel() {
-        finish(.declined("Vazgeçildi."))
+        finish(.declined(String(localized: "Vazgeçildi.")))
     }
 
     private func finish(_ outcome: Outcome) {
@@ -86,5 +86,5 @@ final class PairingRequester {
         continuation = nil
     }
 
-    private static let unreachable = "Mac’e ulaşılamadı. Mac açık mı ve Kokpit › Ayarlar › Telefon’da “Telefon kodsuz eşleştirme isteyebilsin” açık mı?"
+    private static let unreachable = String(localized: "Mac’e ulaşılamadı. Mac açık mı ve Kokpit › Ayarlar › Telefon’da “Telefon kodsuz eşleştirme isteyebilsin” açık mı?")
 }

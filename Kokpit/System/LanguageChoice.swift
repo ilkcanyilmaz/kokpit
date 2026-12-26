@@ -1,27 +1,13 @@
 import Foundation
 
-/// Arayüzün dili. Metinlerin kaynağı Türkçedir; İngilizceleri `Localizable.xcstrings` içindedir. Sistem dili ikisi de
-/// değilse macOS uygulamanın geliştirme dilini, yani İngilizceyi açar.
-enum AppLanguage: String, CaseIterable, Sendable {
-    case system, turkish = "tr", english = "en"
-
+/// Mac'teki dil seçimi (Ayarlar › Genel › Dil) ve metnin istenen dildeki hali.
+extension AppLanguage {
     /// macOS'in uygulamaya özel dil tercihi. Sistem Ayarları › Dil ve Bölge › Uygulamalar da aynı anahtarı yazar;
     /// oradaki seçim ile Ayarlar › Genel'deki seçici bu yüzden hep aynı şeyi gösterir.
     static let key = "AppleLanguages"
 
-    /// Uygulamanın bu açılışta kullandığı dil ("tr" ya da "en"). Açıkken değişmez: AppKit menüleri ve Sparkle da
-    /// dili yalnızca açılışta seçer.
-    static let current = Bundle.main.preferredLocalizations.first ?? "en"
-
-    /// Tarih, sayı ve büyük/küçük harf biçimleri. Sistemin bölgesi (saat düzeni, ondalık ayırıcı) İngilizcede korunur.
-    static let locale = locale(language: current, region: Locale.current.region)
-
-    static func locale(language: String, region: Locale.Region?) -> Locale {
-        guard language != "tr" else { return Locale(identifier: "tr") }
-        var components = Locale.Components(identifier: language)
-        components.region = region
-        return Locale(components: components)
-    }
+    /// Telefonun kendi dili, bağlanırken bildirdiği haliyle. Dil bildirmeyen eski telefon uygulaması yalnızca Türkçedir.
+    init(phone language: String?) { self = language == nil || language == "tr" ? .turkish : .english }
 
     /// Dil adları kendi dillerinde yazılır: yanlış dilde açılan uygulamada da bulunabilsin.
     var label: String {
@@ -60,13 +46,11 @@ enum AppLanguage: String, CaseIterable, Sendable {
 }
 
 extension String {
-    /// Metnin, arayüzün dilinden bağımsız olarak istenen dildeki hali. Metnin `locale`ini değiştirmek yetmez: açık
-    /// uygulamada paketin arayüz diliyle yüklenmiş tablosu kullanılır; bu yüzden dilin kendi klasöründen okunur.
+    /// Metnin, arayüzün dilinden bağımsız olarak istenen dildeki hali: telefona giden metin telefonun dilinde yazılır.
+    /// Metnin `locale`ini değiştirmek yetmez: açık uygulamada paketin arayüz diliyle yüklenmiş tablosu kullanılır; bu
+    /// yüzden dilin kendi klasöründen okunur.
     init(_ text: LocalizedStringResource, in language: AppLanguage) {
         let folder = Bundle.main.url(forResource: language.rawValue, withExtension: "lproj").flatMap(Bundle.init(url:))
         self.init(localized: text.defaultValue, bundle: folder, locale: Locale(identifier: language.rawValue))
     }
-
-    /// Telefona giden metin. iPhone uygulaması yalnızca Türkçedir; Mac İngilizceyken de onun diliyle uyuşsun.
-    static func forPhone(_ text: LocalizedStringResource) -> String { .init(text, in: .turkish) }
 }

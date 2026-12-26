@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import Kokpit
 
-/// Arayüzün kaynağı Türkçedir, İngilizcesi `Localizable.xcstrings` içindedir. Buradaki testler, çevirisi olmayan bir metin
-/// eklenince kırılır: önce `./Scripts/sync-strings.py` ile katalog güncellenir, sonra İngilizcesi yazılır.
+/// Arayüzlerin kaynağı Türkçedir, İngilizcesi her uygulamanın `Localizable.xcstrings` dosyasındadır (Mac, iPhone ve iPhone'un
+/// paylaşım eklentisi). Buradaki testler, çevirisi olmayan bir metin eklenince kırılır: önce `./Scripts/sync-strings.py` ile katalog güncellenir, sonra İngilizcesi yazılır.
 struct LocalizationTests {
     private static let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
 
@@ -19,8 +19,8 @@ struct LocalizationTests {
         var sourceLanguage: String
         var strings: [String: Entry]
 
-        static func load() throws -> Catalog {
-            try JSONDecoder().decode(Self.self, from: Data(contentsOf: root.appending(path: "Kokpit/Localizable.xcstrings")))
+        static func load(_ target: String = "Kokpit", _ table: String = "Localizable") throws -> Catalog {
+            try JSONDecoder().decode(Self.self, from: Data(contentsOf: root.appending(path: "\(target)/\(table).xcstrings")))
         }
     }
 
@@ -44,10 +44,11 @@ struct LocalizationTests {
         return [(unit, arguments(unit.value).union(replaced))] + parts.map { ($0, arguments(unit.value).union(replaced)) }
     }
 
-    @Test func herMetninTurkcesiVeIngilizcesiVar() throws {
-        let catalog = try Catalog.load()
+    @Test(arguments: [("Kokpit", 1500), ("KokpitMobile", 200), ("KokpitShare", 20)])
+    func herMetninTurkcesiVeIngilizcesiVar(target: String, atLeast count: Int) throws {
+        let catalog = try Catalog.load(target)
         #expect(catalog.sourceLanguage == "tr")
-        #expect(catalog.strings.count > 1500)
+        #expect(catalog.strings.count > count)
         for (key, entry) in catalog.strings where entry.shouldTranslate != false {
             let turkish = try #require(entry.localizations?["tr"].map(Self.variants)?.first, "Türkçesi yok: \(key)")
             // Türkçe metin kodda yazandır; katalogda ayrıca değiştirilmez. Yalnızca adlandırılmış anahtarların değeri ayrıdır.
@@ -62,6 +63,18 @@ struct LocalizationTests {
                 #expect(variant.arguments.isSubset(of: turkish.arguments), "Argümanlar uyuşmuyor: \(key)")
             }
             #expect(english.contains { $0.arguments == turkish.arguments }, "Argüman eksik: \(key)")
+        }
+    }
+
+    /// iOS'in izin pencerelerindeki açıklamalar `Info.plist`ten gelir; çevirileri ayrı katalogdadır.
+    @Test func izinAciklamalarininCevirisiVar() throws {
+        let plist = try #require(NSDictionary(contentsOf: Self.root.appending(path: "KokpitMobile/Info.plist")) as? [String: Any])
+        let descriptions = plist.filter { $0.key.hasSuffix("UsageDescription") }
+        let catalog = try Catalog.load("KokpitMobile", "InfoPlist")
+        #expect(!descriptions.isEmpty && Set(catalog.strings.keys) == Set(descriptions.keys))
+        for (key, text) in descriptions {
+            #expect(catalog.strings[key]?.localizations?["tr"]?.stringUnit?.value == text as? String)
+            #expect(catalog.strings[key]?.localizations?["en"]?.stringUnit?.value.isEmpty == false, "İngilizcesi yok: \(key)")
         }
     }
 
@@ -97,12 +110,12 @@ struct LocalizationTests {
         #expect(missing.isEmpty, "Katalogda olmayan metinler; ./Scripts/sync-strings.py çalıştır: \(missing.sorted())")
     }
 
-    /// Bilerek Türkçe kalanlar: Claude'a dönen araç sonuçları, telefona giden iletiler, günlük ve tanı kayıtları.
-    private static let turkishOnlyFiles: Set = ["BrowserTools.swift", "PageScript.swift", "DeviceTools.swift", "RemoteSocket.swift", "SuggestionReader.swift"]
+    /// Bilerek Türkçe kalanlar: Claude'a dönen araç sonuçları, günlük ve tanı kayıtları.
+    private static let turkishOnlyFiles: Set = ["BrowserTools.swift", "PageScript.swift", "DeviceTools.swift", "SuggestionReader.swift"]
     private static var turkishOnlyLine: Regex<AnyRegexOutput> { Regex(#/
         \.(debug|info|error)\(                              # günlük
         | \.(failure|failed|timedOut|text)\b | console\.append\( | takenOver | let\ message\ = | consoleScript  # araç sonuçları
-        | \b(send|refuse)\( | \breason:                     # telefona gidenler
+        | beginActivity\(                                    # sistemin güç kayıtları
         | \bdefaultValue: | replacingOccurrences | case\ "ı" | hasSuffix | "proje: | "Varsayılan",\ "Default"   # metin değil
         | fatalError\( | debugDescription | case\ \.turkish:
         /#) }
@@ -113,40 +126,76 @@ struct LocalizationTests {
 
     private static func turkishWords() throws -> Set<String> {
         var turkish: Set<String> = [], english: Set<String> = []
-        for text in try Catalog.load().strings.values.compactMap(\.localizations) {
+        let catalogs = try ["Kokpit", "KokpitMobile", "KokpitShare"].map { try Catalog.load($0) }
+        for text in catalogs.flatMap(\.strings.values).compactMap(\.localizations) {
             for unit in text["tr"].map(variants) ?? [] { turkish.formUnion(words(in: unit.unit.value)) }
             for unit in text["en"].map(variants) ?? [] { english.formUnion(words(in: unit.unit.value)) }
         }
-        return turkish.subtracting(english)
+        // "test" iki dilde de aynıdır; İngilizce metinlerde yalnızca çoğulu geçer.
+        return turkish.subtracting(english).subtracting(["test"])
+    }
+
+    /// Türkçe harf taşıyan metinler ve Türkçe harf taşımasa da kataloğun yalnızca Türkçesinde geçen bir sözcüğü içerenler
+    /// ("Kapat"). Tek küçük harfli sözcükler kod içi kimlik sayılır.
+    private static func turkishDetector() throws -> (String) -> Bool {
+        let vocabulary = try turkishWords()
+        return { text in
+            if text.contains(/[çğıöşüÇĞİÖŞÜ]/) { return true }
+            return text.contains(/[ A-Z]/) && !words(in: text).isDisjoint(with: vocabulary)
+        }
+    }
+
+    private static func swiftFiles(in folder: String) -> [URL] {
+        let files = FileManager.default.enumerator(at: root.appending(path: folder), includingPropertiesForKeys: nil)
+        return (files?.allObjects as? [URL] ?? []).filter { $0.pathExtension == "swift" }
     }
 
     /// `String` olarak yazılıp yerelleştirilmesi unutulan metin İngilizce arayüzde Türkçe görünür. Derleyici onu listeye
-    /// koymadığı için burada bütün metinler taranır: Türkçe harf taşıyanlar ve Türkçe harf taşımasa da kataloğun yalnızca
-    /// Türkçesinde geçen bir sözcüğü içerenler ("Kapat"). Tek küçük harfli sözcükler kod içi kimlik sayılır.
+    /// koymadığı için burada bütün metinler taranır.
     @Test func yerellestirilmemisTurkceMetinYok() throws {
         let extracted = try Self.extracted()
-        let vocabulary = try Self.turkishWords()
-        func looksTurkish(_ text: String) -> Bool {
-            if text.contains(/[çğıöşüÇĞİÖŞÜ]/) { return true }
-            return text.contains(/[ A-Z]/) && !Self.words(in: text).isDisjoint(with: vocabulary)
-        }
+        let looksTurkish = try Self.turkishDetector()
         #expect(looksTurkish("Kapat") && looksTurkish("main silinemez: ") && !looksTurkish("Close"))
         var checked = 0
-        for folder in ["Kokpit", "Shared"] {
-            let files = FileManager.default.enumerator(at: Self.root.appending(path: folder), includingPropertiesForKeys: nil)
-            for case let file as URL in files ?? .init() where file.pathExtension == "swift" {
-                guard !Self.turkishOnlyFiles.contains(file.lastPathComponent) else { continue }
-                let source = try String(contentsOf: file, encoding: .utf8)
-                let lines = source.split(separator: "\n", omittingEmptySubsequences: false)
-                let known = Set((extracted[file.resolvingSymlinksInPath().path] ?? []).compactMap(\.location))
-                for literal in SwiftLiterals.scan(source) where looksTurkish(literal.text) {
-                    checked += 1
-                    guard !known.contains(.init(startingLine: literal.line, startingColumn: literal.column)), !lines[literal.line - 1].contains(Self.turkishOnlyLine) else { continue }
-                    Issue.record("Yerelleştirilmemiş metin: \(file.lastPathComponent):\(literal.line) \(literal.text)")
-                }
+        for file in ["Kokpit", "Shared"].flatMap(Self.swiftFiles) where !Self.turkishOnlyFiles.contains(file.lastPathComponent) {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            let lines = source.split(separator: "\n", omittingEmptySubsequences: false)
+            let known = Set((extracted[file.resolvingSymlinksInPath().path] ?? []).compactMap(\.location))
+            for literal in SwiftLiterals.scan(source) where looksTurkish(literal.text) {
+                checked += 1
+                guard !known.contains(.init(startingLine: literal.line, startingColumn: literal.column)), !lines[literal.line - 1].contains(Self.turkishOnlyLine) else { continue }
+                Issue.record("Yerelleştirilmemiş metin: \(file.lastPathComponent):\(literal.line) \(literal.text)")
             }
         }
         #expect(checked > 1000)
+    }
+
+    /// Mac testleri iPhone uygulamasını derlemez; onun metinleri kaynak koddan okunur. Kataloğa yalnızca derleyicinin
+    /// bulduğu metinler girdiği için, yerelleştirilmesi unutulan metin katalogda da yoktur.
+    @Test(arguments: [("KokpitMobile", ["KokpitMobile", "MobileShared", "Shared"]),
+                      ("KokpitShare", ["KokpitShare", "MobileShared", "Shared"])])
+    func telefonMetinleriKatalogda(target: String, folders: [String]) throws {
+        /// Argümanların yeri atılır: koddaki "Adres \(host)." ile katalogdaki "Adres %@." aynı metindir.
+        func plain(_ key: String) -> String { key.replacing(/%(\d+\$)?(@|l*[dfu]|\.\d+f)/, with: "").replacing("%%", with: "%") }
+        let known = Set(try Catalog.load(target).strings.keys.map(plain))
+        let looksTurkish = try Self.turkishDetector()
+        // Eklentiye `Shared` klasörünün yalnızca bir kısmı girer (project.yml).
+        let spec = try String(contentsOf: Self.root.appending(path: "project.yml"), encoding: .utf8)
+        let files = folders.flatMap(Self.swiftFiles).filter {
+            target != "KokpitShare" || !$0.path.contains("/Shared/") || spec.contains("Shared/\($0.lastPathComponent)")
+        }
+        var used: Set<String> = []
+        for file in files {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            let lines = source.split(separator: "\n", omittingEmptySubsequences: false)
+            for literal in SwiftLiterals.scan(source) {
+                let text = literal.unescaped
+                used.insert(text)
+                guard looksTurkish(text), !known.contains(text), !lines[literal.line - 1].contains(Self.turkishOnlyLine) else { continue }
+                Issue.record("Katalogda olmayan metin; KokpitMobile'ı derleyip ./Scripts/sync-strings.py çalıştır: \(file.lastPathComponent):\(literal.line) \(text)")
+            }
+        }
+        #expect(known.subtracting(used).isEmpty, "Kodda kalmayan metinler: \(known.subtracting(used).sorted())")
     }
 
     @Test func metinTarayicisi() {
@@ -210,11 +259,16 @@ struct LocalizationTests {
         #expect(files(2) == "main · 2 files")
     }
 
-    /// iPhone uygulaması yalnızca Türkçedir; Mac İngilizceyken de Türkçe metin alır.
-    @Test func telefonaGidenMetinTurkceKalir() {
+    /// Mac'in telefona yazdığı metin telefonun dilindedir. Dilini bildirmeyen eski telefon uygulaması yalnızca Türkçedir.
+    @Test func telefonaGidenMetinTelefonunDilinde() {
+        #expect(AppLanguage(phone: nil) == .turkish)
+        #expect(AppLanguage(phone: "tr") == .turkish)
+        #expect(AppLanguage(phone: "en") == .english)
         #expect(String("Ayarlar", in: .english) == "Settings")
-        #expect(String.forPhone("Ayarlar") == "Ayarlar")
-        #expect(String.forPhone("\("main") · \(1200) dosya") == "main · 1.200 dosya")
+        #expect(String("Ayarlar", in: .turkish) == "Ayarlar")
+        #expect(String("\("main") · \(1200) dosya", in: .turkish) == "main · 1.200 dosya")
+        #expect(LimitName(isWeekly: true, model: "Fable").label(in: .turkish) == "haftalık Fable")
+        #expect(LimitName(isWeekly: true, model: "Fable").label(in: .english) == "weekly Fable")
     }
 
     /// Saklanan çıktı, arayüz başka dildeyken yazılmış olabilir.
@@ -241,7 +295,15 @@ struct LocalizationTests {
 /// Swift kaynağındaki metin sabitleri. Yorumlar atlanır, `\( … )` içindeki kod metne katılmaz ama içindeki sabitler ayrıca bulunur.
 private struct SwiftLiterals {
     /// `column`: derleyicininki gibi 1'den başlar ve UTF-8 bayt sayar.
-    struct Literal { var line: Int, column: Int, text: String }
+    struct Literal {
+        var line: Int, column: Int, text: String
+
+        /// Metnin çalışırkenki hali: kaçış dizileri çözülür.
+        var unescaped: String {
+            let characters: [Character: String] = ["n": "\n", "r": "\r", "t": "\t", "0": "\0"]
+            return text.replacing(/\\(.)/) { characters[$0.1.first!] ?? String($0.1) }
+        }
+    }
 
     static func scan(_ source: String) -> [Literal] {
         var scanner = SwiftLiterals(source: Array(source))

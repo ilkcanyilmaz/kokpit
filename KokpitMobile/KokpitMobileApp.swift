@@ -17,7 +17,7 @@ struct KokpitMobileApp: App {
                 }
             }
             .tint(Surface.accent)
-            .environment(\.locale, Locale(identifier: "tr"))
+            .environment(\.locale, AppLanguage.locale)
             .onOpenURL { url in
                 guard let pairing = RemotePairing(link: url.absoluteString), !fleet.contains(pairing) else { return }
                 requested = pairing

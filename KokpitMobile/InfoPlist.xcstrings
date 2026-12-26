@@ -1,0 +1,40 @@
+{
+  "sourceLanguage" : "tr",
+  "strings" : {
+    "NSCameraUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To scan the pairing code shown by Kokpit on your Mac."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac'teki Kokpit'in gösterdiği eşleştirme kodunu taramak için."
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To find Macs on the same Wi-Fi and connect to Kokpit on your Mac."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aynı Wi-Fi'deki Mac'leri bulmak ve Mac'teki Kokpit'e bağlanmak için."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

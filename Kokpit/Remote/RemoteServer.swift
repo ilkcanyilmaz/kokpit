@@ -22,6 +22,8 @@ final class RemoteServer {
         var isAuthenticated = false
         var rejected = false
         var device = ""
+        /// Telefonun dili; Mac'in ona yazdığı metinler bu dildedir.
+        var language = AppLanguage.turkish
         var subscriptions: Set<UUID> = []
         /// Bu telefonun daralttığı sekmeler ve istediği boyut; `order` büyük olan istek daha yenidir.
         var fits: [UUID: (fit: TerminalFit, order: Int)] = [:]
@@ -230,6 +232,10 @@ final class RemoteServer {
         if let data = RemoteCoding.encode(message) { client.socket.send(data) }
     }
 
+    private func notify(_ client: Client, _ text: LocalizedStringResource) {
+        send(.notice(text: String(text, in: client.language)), to: client)
+    }
+
     private func handle(_ data: Data, from client: Client) {
         guard !isStopped, clients[ObjectIdentifier(client)] === client, !client.rejected else { return }
         guard client.isAuthenticated || data.count <= 4096,
@@ -242,9 +248,10 @@ final class RemoteServer {
             return
         }
         guard client.isAuthenticated else {
-            guard case .hello(let candidate, let device, let version) = message, RemoteToken.matches(candidate, token) else {
+            if case .hello(_, _, _, let language) = message { client.language = AppLanguage(phone: language) }
+            guard case .hello(let candidate, let device, let version, _) = message, RemoteToken.matches(candidate, token) else {
                 client.rejected = true
-                send(.denied(reason: "Eşleştirme anahtarı geçersiz. Mac'teki Kokpit'ten yeniden eşleştir."), to: client)
+                send(.denied(reason: String("Eşleştirme anahtarı geçersiz. Mac'teki Kokpit'ten yeniden eşleştir.", in: client.language)), to: client)
                 Task { [weak client] in
                     try? await Task.sleep(for: .seconds(1))
                     client?.socket.close()
@@ -253,14 +260,14 @@ final class RemoteServer {
             }
             guard RemoteProtocol.acceptedVersions.contains(version) else {
                 client.rejected = true
-                send(.denied(reason: "Sürümler uyuşmuyor: Mac \(RemoteProtocol.version), telefon \(version). İkisini de güncelle."), to: client)
+                send(.denied(reason: String("Sürümler uyuşmuyor: Mac \(RemoteProtocol.version), telefon \(version). İkisini de güncelle.", in: client.language)), to: client)
                 return
             }
             client.isAuthenticated = true
             client.device = device
             updateCount()
             readPrompts()
-            let snapshot = snapshot()
+            let snapshot = snapshot(in: client.language)
             send(.welcome(version: RemoteProtocol.version, macName: snapshot.macName), to: client)
             send(.snapshot(snapshot), to: client)
             return
@@ -298,12 +305,12 @@ final class RemoteServer {
             guard store.isRunning(session), !trimmed.isEmpty, let view = TerminalPane.views[session] else { return }
             // Claude kapalıysa sekmede kabuk vardır: istem komut olarak çalışırdı. Açılış onayındaysa Return onu onaylardı.
             guard store.canPrompt(session) else {
-                send(.notice(text: "Claude bu sekmede hazır değil; istem gönderilmedi. Terminalden duruma bak."), to: client)
+                notify(client, "Claude bu sekmede hazır değil; istem gönderilmedi. Terminalden duruma bak.")
                 return
             }
             // Ekranda numaralı bir soru varken gönderilen istemin Return'ü seçili yanıtı (çoğunlukla "Evet") onaylardı.
             if store.isAsking(session) {
-                send(.notice(text: "Claude bir soruya yanıt bekliyor; istem gönderilmedi. Önce soruyu yanıtla."), to: client)
+                notify(client, "Claude bir soruya yanıt bekliyor; istem gönderilmedi. Önce soruyu yanıtla.")
                 return
             }
             // Yapıştırma kipinde yazılır (satır sonları gönderme sayılmaz), Return ayrı gelir.
@@ -316,9 +323,9 @@ final class RemoteServer {
         case .answer(let session, let allow):
             store.answer(session, allow: allow)
         case .setModel(let session, let model):
-            if store.canSendCommand(to: session) { store.setModel(model, for: session) } else { send(.notice(text: "Claude çalışırken model değiştirilemez."), to: client) }
+            if store.canSendCommand(to: session) { store.setModel(model, for: session) } else { notify(client, "Claude çalışırken model değiştirilemez.") }
         case .setEffort(let session, let effort):
-            if store.canSendCommand(to: session) { store.setEffort(effort, for: session) } else { send(.notice(text: "Claude çalışırken efor değiştirilemez."), to: client) }
+            if store.canSendCommand(to: session) { store.setEffort(effort, for: session) } else { notify(client, "Claude çalışırken efor değiştirilemez.") }
         case .selectSession(let session):
             if let project = store.project(containing: session) { store.selectSession(session, in: project.id) }
         case .newSession(let project, let kind):
@@ -327,10 +334,10 @@ final class RemoteServer {
         case .closeSession(let session):
             store.closeSession(session)
         case .transcript(let session):
-            let file = store.transcriptFile(for: session)
+            let file = store.transcriptFile(for: session), language = client.language
             // Kayıt büyük olabilir; ana iş parçacığının dışında okunur.
             Task { [weak self, weak client] in
-                let result = await Task.detached { TranscriptText.$isForPhone.withValue(true) { file.flatMap { TranscriptText.render(file: $0) } } }.value
+                let result = await Task.detached { TranscriptText.$phoneLanguage.withValue(language) { file.flatMap { TranscriptText.render(file: $0) } } }.value
                 guard let self, let client else { return }
                 self.send(.transcript(session: session, text: result?.text, truncated: result?.truncated ?? false), to: client)
             }
@@ -344,14 +351,14 @@ final class RemoteServer {
             startFollowLoop()
         case .setKeepAwake(let on):
             guard let sleepLock else {
-                send(.notice(text: "Bu Mac uyku ayarını telefondan değiştirmeye izin vermiyor."), to: client)
+                notify(client, "Bu Mac uyku ayarını telefondan değiştirmeye izin vermiyor.")
                 return
             }
             Task { [weak self, weak client] in
                 // Telefondan istenince Mac'te parola penceresi açılmaz; parolasız izin yoksa telefona bildirilir.
                 guard let failure = await sleepLock.set(on, allowsPrompt: false), let self, let client,
                       !self.isStopped, self.clients[ObjectIdentifier(client)] === client else { return }
-                self.send(.notice(text: .forPhone(failure)), to: client)
+                self.notify(client, failure)
             }
         case .sleepNow:
             goToSleep(for: client)
@@ -372,12 +379,12 @@ final class RemoteServer {
     /// İstem gönderilmez; sekme Mac'te öne getirilir.
     private func attach(_ data: Data, name: String, to session: UUID?, request: UUID, from client: Client) {
         guard let session, store.isRunning(session), let view = TerminalPane.views[session] else {
-            send(.attached(id: request, error: "Görselin gideceği sekme Mac'te açık değil."), to: client)
+            send(.attached(id: request, error: String("Görselin gideceği sekme Mac'te açık değil.", in: client.language)), to: client)
             return
         }
         guard let file = RemoteAttachment.save(data, name: name, in: KokpitTerminalView.dropDirectory),
               let text = KokpitTerminalView.dropText(for: [file]) else {
-            send(.attached(id: request, error: "Görsel Mac'e kaydedilemedi."), to: client)
+            send(.attached(id: request, error: String("Görsel Mac'e kaydedilemedi.", in: client.language)), to: client)
             return
         }
         view.pasteText(text)
@@ -391,7 +398,7 @@ final class RemoteServer {
     /// Hemen uyunsaydı yanıt ağa çıkmadan bağlantı donar, telefon ne olduğunu bilemezdi.
     private func goToSleep(for client: Client) {
         if sleepLock?.isOn == true {
-            send(.notice(text: "Hep uyanık açıkken Mac uyumaz. Önce bu ayarı kapat."), to: client)
+            notify(client, "Hep uyanık açıkken Mac uyumaz. Önce bu ayarı kapat.")
             return
         }
         guard !isGoingToSleep else { return }
@@ -436,13 +443,13 @@ final class RemoteServer {
         guard var follow = client.follows[session], !follow.isReading else { return }
         let file = store.transcriptFile(for: session)
         let restarts = follow.file == nil || follow.file != file
-        let offset = follow.offset, id = follow.id
+        let offset = follow.offset, id = follow.id, language = client.language
         follow.isReading = true
         client.follows[session] = follow
         Task { [weak self, weak client] in
             let tail = await Task.detached { () -> TranscriptText.Tail? in
                 guard let file else { return nil }
-                return TranscriptText.$isForPhone.withValue(true) {
+                return TranscriptText.$phoneLanguage.withValue(language) {
                     restarts ? TranscriptText.tail(file: file) : TranscriptText.appended(file: file, from: offset)
                 }
             }.value
@@ -544,11 +551,12 @@ final class RemoteServer {
 
     // MARK: Durum
 
-    func snapshot(now: Date = Date()) -> RemoteSnapshot {
+    /// `language`: limit adlarının dili; telefon arayüzünün diliyle aynıdır.
+    func snapshot(in language: AppLanguage = .turkish, now: Date = Date()) -> RemoteSnapshot {
         let accounts = store.accounts.map { account in
             RemoteAccount(id: account.id, name: account.name, tint: account.tint.rawValue, limits: (usage.limits[account.id]?.named ?? []).compactMap { item in
                 guard let window = item.window, window.isCurrent(at: now) else { return nil }
-                return RemoteLimit(label: item.name.phoneLabel, percent: window.percent, resetsAt: window.resetsAt)
+                return RemoteLimit(label: item.name.label(in: language), percent: window.percent, resetsAt: window.resetsAt)
             }, limitsFetchedAt: usage.limits[account.id]?.fetchedAt)
         }
         let projects = store.projects.map { project in
@@ -598,9 +606,13 @@ final class RemoteServer {
     func publish() {
         guard !isStopped else { return }
         if clientCount > 0 { readPrompts() }
+        // Değişiklik tek dilde aranır; diller arasında yalnızca limit adları farklıdır.
         let snapshot = snapshot()
         guard snapshot != lastSnapshot else { return }
         lastSnapshot = snapshot
-        for client in clients.values where client.isAuthenticated { send(.snapshot(snapshot), to: client) }
+        for (language, clients) in Dictionary(grouping: clients.values.filter(\.isAuthenticated), by: \.language) {
+            let message = ServerMessage.snapshot(language == .turkish ? snapshot : self.snapshot(in: language))
+            for client in clients { send(message, to: client) }
+        }
     }
 }

@@ -25,7 +25,7 @@ enum ShareImage {
     /// Paylaşım menüsünden gelen görüntünün adı; adı olmayan (ekran görüntüsü düzenleyicisinden gelen) görüntüye tarihli ad verilir.
     static func defaultName(type: UTType?, date: Date = .now) -> String {
         let stamp = date.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false).timeSeparator(.omitted))
-        return "ekran-\(stamp).\(type?.preferredFilenameExtension ?? "png")"
+        return "\(String(localized: "ekran"))-\(stamp).\(type?.preferredFilenameExtension ?? "png")"
     }
 
     private static func scaled(_ image: UIImage, longestSide: CGFloat) -> UIImage {

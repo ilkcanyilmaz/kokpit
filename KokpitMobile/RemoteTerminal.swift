@@ -128,7 +128,7 @@ final class TerminalContainer: UIView, UIScrollViewDelegate, TerminalViewDelegat
         addGestureRecognizer(remotePan)
         bottomButton.configuration?.image = UIImage(systemName: "arrow.down.to.line")
         bottomButton.configuration?.cornerStyle = .capsule
-        bottomButton.accessibilityLabel = "En alta dön"
+        bottomButton.accessibilityLabel = String(localized: "En alta dön")
         bottomButton.isHidden = true
         bottomButton.addAction(UIAction { [weak self] _ in self?.scrollToBottom() }, for: .primaryActionTriggered)
         addSubview(bottomButton)

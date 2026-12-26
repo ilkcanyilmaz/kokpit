@@ -22,21 +22,39 @@ changes to the remote protocol, stored data or dependencies before a large PR.
 
 ## Interface text
 
-The Mac app is in Turkish and English. Turkish is the source language: the
-Turkish text in the code is also the key in `Kokpit/Localizable.xcstrings`.
-Any system language other than Turkish opens the app in English.
+The Mac and iPhone apps are in Turkish and English. Turkish is the source
+language: the Turkish text in the code is also the key in the String Catalog.
+Any system language other than Turkish opens the apps in English. There are
+three catalogs named `Localizable.xcstrings`: in `Kokpit` (Mac), `KokpitMobile`
+(iPhone) and `KokpitShare` (share extension). A string in `Shared` or
+`MobileShared` is in the catalog of every target that uses it.
 
 1. Write the text in Turkish. SwiftUI views localize literals on their own.
    Anywhere else, use `String(localized: "…")`.
 2. Build, then run `./Scripts/sync-strings.py`. It adds new strings to the
-   catalog, removes unused ones and lists those without English.
+   catalogs, removes unused ones and lists those without English. A target
+   that you did not build is skipped. For the iPhone app, build the
+   **KokpitMobile** scheme ([setup](README.md#iphone-setup)) into the same
+   folder:
+
+   ```sh
+   xcodebuild build -project Kokpit.xcodeproj -scheme KokpitMobile \
+     -destination 'generic/platform=iOS Simulator' -derivedDataPath .build
+   ```
+
 3. Fill in the `en` value of each listed string and build again. If you do not
    write Turkish, say so in the pull request.
 
 `LocalizationTests` fails when a string has no translation or is missing from
-the catalog. Keep translated text out of comparisons, stored data and the
-remote protocol. Tool results for Claude and messages for the phone stay in
-Turkish. The iPhone app is not translated yet.
+the catalog. It reads the iPhone strings from the source, so it does not need an
+iPhone build. The texts of the iOS permission prompts are in `project.yml` and
+`KokpitMobile/InfoPlist.xcstrings`.
+
+Keep translated text out of comparisons, stored data and the remote protocol.
+Tool results for Claude stay in Turkish. The Mac writes a few messages for the
+phone to show. The phone sends its language when it connects; write these
+messages with `String(_:in:)` in that language. Phones that do not send one
+are older, Turkish-only versions.
 
 ## Describe the pull request
 

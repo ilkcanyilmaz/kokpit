@@ -9,13 +9,13 @@ struct TailnetView: View {
     private var tailnet: Tailnet { fleet.tailnet }
 
     static func summary(_ tailnet: Tailnet) -> String {
-        guard tailnet.isEnabled else { return "Tailscale uygulaması" }
+        guard tailnet.isEnabled else { return String(localized: "Tailscale uygulaması") }
         switch tailnet.state {
-        case .off, .starting: return "Başlatılıyor…"
-        case .needsLogin: return "Giriş gerekiyor"
-        case .needsApproval: return "Onay bekliyor"
-        case .running: return "Kokpit'in içinde, bağlı"
-        case .failed: return "Çalışmıyor"
+        case .off, .starting: return String(localized: "Başlatılıyor…")
+        case .needsLogin: return String(localized: "Giriş gerekiyor")
+        case .needsApproval: return String(localized: "Onay bekliyor")
+        case .running: return String(localized: "Kokpit'in içinde, bağlı")
+        case .failed: return String(localized: "Çalışmıyor")
         }
     }
 

@@ -2,8 +2,8 @@ import Foundation
 
 /// Mac'siz demo: eşleştirme ekranındaki "Demoyu dene" düğmesiyle ya da `-demo` başlatma argümanıyla (ekran
 /// görüntüleri) açılır. Bağlantı kurulmaz, Mac'in iletileri bu kurgusal sunucudan gelir. Projeler, hesaplar ve
-/// çıktılar README'deki Mac demosuyla (Patika) aynı hikâyeyi anlatır. Anahtar zincirine ve ağa dokunmaz; Mac'i
-/// olmayan biri (App Store incelemesi gibi) uygulamayı böyle görebilir.
+/// çıktılar README'deki Mac demosuyla (Patika) aynı hikâyeyi anlatır; metinleri arayüzün dilini izler. Anahtar
+/// zincirine ve ağa dokunmaz; Mac'i olmayan biri (App Store incelemesi gibi) uygulamayı böyle görebilir.
 @MainActor
 final class DemoServer {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
@@ -19,41 +19,41 @@ final class DemoServer {
     init(now: Date = Date()) {
         let hour: TimeInterval = 3600
         snapshot = RemoteSnapshot(
-            macName: "Stüdyo MacBook",
+            macName: String(localized: "Stüdyo MacBook"),
             power: RemotePower(keepAwake: true),
             projects: [
                 RemoteProject(id: patika, name: "Patika", path: "~/Projects/Patika", accountID: studio, selectedSessionID: routeCard, sessions: [
-                    session(routeCard, claude: true, "Rota kartı", .waiting, account: studio, model: "sonnet",
-                            prompt: RemotePrompt(text: "Bash command\nnpm run build\nÜretim paketini derle\nDo you want to proceed?", options: [
+                    session(routeCard, claude: true, String(localized: "Rota kartı"), .waiting, account: studio, model: "sonnet",
+                            prompt: RemotePrompt(text: String(localized: "Bash command\nnpm run build\nÜretim paketini derle\nDo you want to proceed?"), options: [
                                 .init(key: "1", label: "Yes"),
                                 .init(key: "2", label: "Yes, and don't ask again for npm run build commands in ~/Projects/Patika"),
                                 .init(key: "3", label: "No, and tell Claude what to do differently (esc)"),
                             ], selected: "1"),
                             waitingText: "Claude needs your permission to use Bash"),
-                    session(tests, claude: false, "Testler", .done),
+                    session(tests, claude: false, String(localized: "Testler"), .done),
                     session(devServer, claude: false, "Terminal", .working),
                 ]),
                 RemoteProject(id: pusula, name: "Pusula", path: "~/Projects/Pusula", accountID: lab, selectedSessionID: mapLayer, sessions: [
-                    session(mapLayer, claude: true, "Harita katmanı", .working, account: lab, model: "opus"),
+                    session(mapLayer, claude: true, String(localized: "Harita katmanı"), .working, account: lab, model: "opus"),
                 ]),
                 RemoteProject(id: fener, name: "Fener", path: "~/Projects/Fener", accountID: studio, selectedSessionID: palette, sessions: [
-                    session(palette, claude: true, "Renk paleti", .done, account: studio, model: "sonnet",
-                            suggestion: "Koyu tema için de kontrast testleri ekle"),
+                    session(palette, claude: true, String(localized: "Renk paleti"), .done, account: studio, model: "sonnet",
+                            suggestion: String(localized: "Koyu tema için de kontrast testleri ekle")),
                 ]),
             ],
             accounts: [
-                RemoteAccount(id: studio, name: "Stüdyo", tint: "teal", limits: [
-                    RemoteLimit(label: "5 saatlik", percent: 34, resetsAt: now + 3 * hour + 360),
-                    RemoteLimit(label: "Haftalık", percent: 62, resetsAt: now + 4 * 24 * hour + 5 * hour),
+                RemoteAccount(id: studio, name: String(localized: "Stüdyo"), tint: "teal", limits: [
+                    RemoteLimit(label: String(localized: "5 saatlik"), percent: 34, resetsAt: now + 3 * hour + 360),
+                    RemoteLimit(label: String(localized: "Haftalık"), percent: 62, resetsAt: now + 4 * 24 * hour + 5 * hour),
                 ], limitsFetchedAt: now - 4),
                 RemoteAccount(id: lab, name: "Lab", tint: "purple", limits: [
-                    RemoteLimit(label: "5 saatlik", percent: 18, resetsAt: now + 3 * hour + 360),
-                    RemoteLimit(label: "Haftalık", percent: 43, resetsAt: now + 4 * 24 * hour + 5 * hour),
+                    RemoteLimit(label: String(localized: "5 saatlik"), percent: 18, resetsAt: now + 3 * hour + 360),
+                    RemoteLimit(label: String(localized: "Haftalık"), percent: 43, resetsAt: now + 4 * 24 * hour + 5 * hour),
                 ], limitsFetchedAt: now - 4),
             ],
             selectedProjectID: patika,
             models: ["sonnet", "opus", "haiku"],
-            efforts: ["düşük", "orta", "yüksek"])
+            efforts: [String(localized: "düşük"), String(localized: "orta"), String(localized: "yüksek")])
     }
 
     private func session(_ id: UUID, claude: Bool, _ title: String, _ status: RemoteSession.Status, account: UUID? = nil,
@@ -65,7 +65,7 @@ final class DemoServer {
         session.suggestion = suggestion
         session.accountID = account
         session.model = model
-        session.effort = claude ? "yüksek" : nil
+        session.effort = claude ? String(localized: "yüksek") : nil
         session.isRunning = true
         session.acceptsCommands = claude && status != .working
         return session
@@ -95,11 +95,11 @@ final class DemoServer {
             snapshot.power = RemotePower(keepAwake: on)
             return [.snapshot(snapshot)]
         case .sleepNow:
-            return [.notice(text: "Bu bir demo: Mac uyutulmadı.")]
+            return [.notice(text: String(localized: "Bu bir demo: Mac uyutulmadı."))]
         case .prompt, .input, .answer, .setModel, .setEffort, .newSession, .closeSession:
-            return [.notice(text: "Bu bir demo: komutlar bir Mac'e gönderilmiyor.")]
+            return [.notice(text: String(localized: "Bu bir demo: komutlar bir Mac'e gönderilmiyor."))]
         case .attach(let id, _, _, _):
-            return [.attached(id: id, error: "Bu bir demo: görsel bir Mac'e gönderilmedi.")]
+            return [.attached(id: id, error: String(localized: "Bu bir demo: görsel bir Mac'e gönderilmedi."))]
         default:
             return []
         }
@@ -111,35 +111,35 @@ final class DemoServer {
         switch session {
         case routeCard:
             return [
-                ChatItem(role: .user, text: "Rota kartına yükselti ve kaydetme düğmesi ekle. Testleri çalıştır."),
-                ChatItem(role: .assistant, text: "Rota kartını güncelliyorum. Yükselti `TrailStats` satırına, **Rotayı kaydet** düğmesi kartın altına gelecek."),
+                ChatItem(role: .user, text: String(localized: "Rota kartına yükselti ve kaydetme düğmesi ekle. Testleri çalıştır.")),
+                ChatItem(role: .assistant, text: String(localized: "Rota kartını güncelliyorum. Yükselti `TrailStats` satırına, **Rotayı kaydet** düğmesi kartın altına gelecek.")),
                 ChatItem(role: .tool, text: "Edit: src/RouteCard.tsx", id: "t1", detail: "src/RouteCard.tsx"),
-                ChatItem(role: .result, text: "+  <TrailStats route={route} />\n+  <Elevation gain={route.gain} />\n+  <button>Rotayı kaydet</button>", id: "t1"),
+                ChatItem(role: .result, text: String(localized: "+  <TrailStats route={route} />\n+  <Elevation gain={route.gain} />\n+  <button>Rotayı kaydet</button>"), id: "t1"),
                 ChatItem(role: .tool, text: "Edit: src/theme.css", id: "t2", detail: "src/theme.css"),
-                ChatItem(role: .result, text: "Kart köşeleri ve düğme rengi", id: "t2"),
+                ChatItem(role: .result, text: String(localized: "Kart köşeleri ve düğme rengi"), id: "t2"),
                 ChatItem(role: .tool, text: "Bash: npm test", id: "t3", detail: "npm test"),
-                ChatItem(role: .result, text: "✓ 12 test geçti · 428 ms", id: "t3"),
-                ChatItem(role: .assistant, text: "Kart hazır. Mesafe, süre ve yükselti aynı satırda:\n\n- `Elevation` bileşeni metreyi binlik ayraçla gösteriyor\n- Düğme seçili rotayı `localStorage`'a kaydediyor\n- 12 testin hepsi geçti\n\nSon olarak üretim paketini derleyip kontrol edeceğim."),
+                ChatItem(role: .result, text: String(localized: "✓ 12 test geçti · 428 ms"), id: "t3"),
+                ChatItem(role: .assistant, text: String(localized: "Kart hazır. Mesafe, süre ve yükselti aynı satırda:\n\n- `Elevation` bileşeni metreyi binlik ayraçla gösteriyor\n- Düğme seçili rotayı `localStorage`'a kaydediyor\n- 12 testin hepsi geçti\n\nSon olarak üretim paketini derleyip kontrol edeceğim.")),
                 ChatItem(role: .tool, text: "Bash: npm run build", id: "t4", detail: "npm run build"),
             ]
         case mapLayer:
             return [
-                ChatItem(role: .user, text: "Haritaya yürüyüş yollarını ayrı bir katman olarak ekle; açılıp kapanabilsin."),
-                ChatItem(role: .assistant, text: "Mevcut harita kurulumuna bakıyorum."),
+                ChatItem(role: .user, text: String(localized: "Haritaya yürüyüş yollarını ayrı bir katman olarak ekle; açılıp kapanabilsin.")),
+                ChatItem(role: .assistant, text: String(localized: "Mevcut harita kurulumuna bakıyorum.")),
                 ChatItem(role: .tool, text: "Read: src/map/MapView.tsx", id: "m1", detail: "src/map/MapView.tsx"),
-                ChatItem(role: .result, text: "142 satır", id: "m1"),
+                ChatItem(role: .result, text: String(localized: "142 satır"), id: "m1"),
                 ChatItem(role: .tool, text: "Grep: addLayer", id: "m2", detail: "addLayer"),
                 ChatItem(role: .result, text: "src/map/layers.ts:18", id: "m2"),
-                ChatItem(role: .assistant, text: "Katmanlar `layers.ts` içinde tanımlanıyor. Yollar için `trails` katmanını ve kenar çubuğuna bir anahtar ekliyorum."),
+                ChatItem(role: .assistant, text: String(localized: "Katmanlar `layers.ts` içinde tanımlanıyor. Yollar için `trails` katmanını ve kenar çubuğuna bir anahtar ekliyorum.")),
                 ChatItem(role: .tool, text: "Edit: src/map/layers.ts", id: "m3", detail: "src/map/layers.ts"),
             ]
         case palette:
             return [
-                ChatItem(role: .user, text: "Renk paletini erişilebilirlik için kontrol et ve düşük kontrastlı çiftleri düzelt."),
+                ChatItem(role: .user, text: String(localized: "Renk paletini erişilebilirlik için kontrol et ve düşük kontrastlı çiftleri düzelt.")),
                 ChatItem(role: .tool, text: "Bash: npm run contrast", id: "p1", detail: "npm run contrast"),
-                ChatItem(role: .result, text: "2 çift 4.5:1'in altında", id: "p1"),
+                ChatItem(role: .result, text: String(localized: "2 çift 4.5:1'in altında"), id: "p1"),
                 ChatItem(role: .tool, text: "Edit: src/palette.ts", id: "p2", detail: "src/palette.ts"),
-                ChatItem(role: .assistant, text: "İki çift düzeltildi:\n\n| Çift | Önce | Sonra |\n| --- | --- | --- |\n| Sis / Kum | 3.1:1 | 4.8:1 |\n| Yosun / Gece | 4.2:1 | 5.6:1 |\n\nAçık temadaki bütün metin çiftleri artık AA düzeyinde."),
+                ChatItem(role: .assistant, text: String(localized: "İki çift düzeltildi:\n\n| Çift | Önce | Sonra |\n| --- | --- | --- |\n| Sis / Kum | 3.1:1 | 4.8:1 |\n| Yosun / Gece | 4.2:1 | 5.6:1 |\n\nAçık temadaki bütün metin çiftleri artık AA düzeyinde.")),
             ]
         default:
             return []
@@ -168,10 +168,10 @@ final class DemoServer {
                 + "\(red)??\(reset) src/Elevation.tsx\r\n"
                 + "\(red)??\(reset) src/Elevation.test.tsx\r\n\r\n"
                 + prompt + "git log --oneline -4\r\n"
-                + "\(yellow)b812ecc\(reset) Rota istatistiklerini grupla\r\n"
-                + "\(yellow)4e01a9d\(reset) Yükselti göstergesini ekle\r\n"
-                + "\(yellow)91c3f70\(reset) Rota kartını oluştur\r\n"
-                + "\(yellow)2d6b8e5\(reset) Rota verilerini ekle\r\n\r\n"
+                + "\(yellow)b812ecc\(reset) \(String(localized: "Rota istatistiklerini grupla"))\r\n"
+                + "\(yellow)4e01a9d\(reset) \(String(localized: "Yükselti göstergesini ekle"))\r\n"
+                + "\(yellow)91c3f70\(reset) \(String(localized: "Rota kartını oluştur"))\r\n"
+                + "\(yellow)2d6b8e5\(reset) \(String(localized: "Rota verilerini ekle"))\r\n\r\n"
                 + prompt
         case devServer:
             return prompt + "npm run dev\r\n\r\n"

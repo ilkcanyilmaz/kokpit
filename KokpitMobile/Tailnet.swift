@@ -95,7 +95,7 @@ final class Tailnet {
             do {
                 node = try await Task.detached { try Self.makeNode() }.value
             } catch {
-                if !Task.isCancelled { self?.state = .failed("Tailscale başlatılamadı: \(error.localizedDescription)") }
+                if !Task.isCancelled { self?.state = .failed(String(localized: "Tailscale başlatılamadı: \(error.localizedDescription)")) }
                 return
             }
             guard let self, !Task.isCancelled else { return }
@@ -150,7 +150,7 @@ final class Tailnet {
         case "NeedsMachineAuth":
             state = .needsApproval
         case "Stopped":
-            state = .failed("Tailscale durdu.")
+            state = .failed(String(localized: "Tailscale durdu."))
         default:
             state = .starting
         }

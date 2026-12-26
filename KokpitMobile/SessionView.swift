@@ -63,7 +63,7 @@ struct SessionView: View {
                     .disabled(!connected)
                 }
                 if !showsChat && (height != .compact || !draftFocused) { keyRow }
-                Composer(placeholder: session?.blocksPrompt == true ? "Önce soruyu yanıtla" : session?.isClaude == true ? "İstem yaz" : "Komut yaz", suggestion: session?.suggestion, text: $draft, focus: $draftFocused,
+                Composer(placeholder: session?.blocksPrompt == true ? String(localized: "Önce soruyu yanıtla") : session?.isClaude == true ? String(localized: "İstem yaz") : String(localized: "Komut yaz"), suggestion: session?.suggestion, text: $draft, focus: $draftFocused,
                          canSend: session?.blocksPrompt != true && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || session?.suggestion != nil) && session?.isRunning == true && client.phase == .connected,
                          isWorking: connected && showsChat && session?.status == .working,
                          onSend: {
@@ -97,7 +97,7 @@ struct SessionView: View {
         .onChange(of: connected) {
             if !connected { showsQuestion = false }
         }
-        .navigationTitle(session?.title ?? "Sekme")
+        .navigationTitle(session?.title ?? String(localized: "Sekme"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if draftFocused {
@@ -152,7 +152,7 @@ struct SessionView: View {
         } message: {
             Text("Mac'teki sekme kapanır ve içinde çalışan süreç sonlanır.")
         }
-        .sheet(item: $reader) { ReaderView(title: session?.title ?? "Çıktı", load: $0.load) }
+        .sheet(item: $reader) { ReaderView(title: session?.title ?? String(localized: "Çıktı"), load: $0.load) }
         .alert("Kokpit", isPresented: Binding { client.notice != nil } set: { if !$0 { client.notice = nil } }) {
             Button("Tamam") { client.notice = nil }
         } message: {
@@ -172,9 +172,9 @@ struct SessionView: View {
         reader = ReaderRequest {
             guard isClaude else { return ReaderContent(text: terminal.text) }
             guard let transcript = await client.transcript(of: sessionID) else {
-                return ReaderContent(text: terminal.text, note: "Konuşma Mac'ten alınamadı; yalnızca terminalde görünen metin gösteriliyor. Mac'teki Kokpit güncel mi?")
+                return ReaderContent(text: terminal.text, note: String(localized: "Konuşma Mac'ten alınamadı; yalnızca terminalde görünen metin gösteriliyor. Mac'teki Kokpit güncel mi?"))
             }
-            return ReaderContent(text: transcript.text, note: transcript.truncated ? "Konuşma uzun: yalnızca son kısmı gösteriliyor." : nil)
+            return ReaderContent(text: transcript.text, note: transcript.truncated ? String(localized: "Konuşma uzun: yalnızca son kısmı gösteriliyor.") : nil)
         }
     }
 
@@ -211,14 +211,14 @@ struct SessionView: View {
                 key("Esc", "\u{1B}", label: "Escape")
                 key("⏎", "\r", label: "Return")
                 key("Tab", "\t", label: "Tab")
-                key("↑", "\u{1B}[A", label: "Yukarı", repeats: true)
-                key("↓", "\u{1B}[B", label: "Aşağı", repeats: true)
-                key("←", "\u{1B}[D", label: "Sol", repeats: true)
-                key("→", "\u{1B}[C", label: "Sağ", repeats: true)
-                key("PgUp", "\u{1B}[5~", label: "Sayfa yukarı", repeats: true)
-                key("PgDn", "\u{1B}[6~", label: "Sayfa aşağı", repeats: true)
-                key("⇧Tab", "\u{1B}[Z", label: "Shift Tab: kipi değiştir")
-                key("^C", "\u{03}", label: "Control C: durdur")
+                key("↑", "\u{1B}[A", label: String(localized: "Yukarı"), repeats: true)
+                key("↓", "\u{1B}[B", label: String(localized: "Aşağı"), repeats: true)
+                key("←", "\u{1B}[D", label: String(localized: "Sol"), repeats: true)
+                key("→", "\u{1B}[C", label: String(localized: "Sağ"), repeats: true)
+                key("PgUp", "\u{1B}[5~", label: String(localized: "Sayfa yukarı"), repeats: true)
+                key("PgDn", "\u{1B}[6~", label: String(localized: "Sayfa aşağı"), repeats: true)
+                key("⇧Tab", "\u{1B}[Z", label: String(localized: "Shift Tab: kipi değiştir"))
+                key("^C", "\u{03}", label: String(localized: "Control C: durdur"))
                 key("1", "1", label: "1")
                 key("2", "2", label: "2")
                 key("3", "3", label: "3")

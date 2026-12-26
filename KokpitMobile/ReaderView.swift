@@ -27,7 +27,7 @@ struct ReaderView: View {
             Group {
                 if let content {
                     if content.text.isEmpty {
-                        ContentUnavailableView("Çıktı yok", systemImage: "doc.plaintext", description: Text(content.note ?? "Bu sekmede henüz gösterilecek metin yok."))
+                        ContentUnavailableView("Çıktı yok", systemImage: "doc.plaintext", description: Text(content.note ?? String(localized: "Bu sekmede henüz gösterilecek metin yok.")))
                     } else {
                         SelectableText(text: content.text, fontSize: fontSize, searchRequest: searchRequest)
                             .ignoresSafeArea(edges: .bottom)

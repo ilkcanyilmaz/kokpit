@@ -67,11 +67,11 @@ struct PairingRequestTests {
         var messages: [PairingRequest.MacMessage] = []
         var isClosed = false
 
-        init(port: UInt16, device: String = "Test iPhone") {
+        init(port: UInt16, device: String = "Test iPhone", language: String? = nil) {
             socket = RemoteSocket.pairingRequest(host: "127.0.0.1", port: port)
             let key = exchange.publicKey
             socket.onReady = { [unowned self] in
-                socket.send(RemoteCoding.encode(PairingRequest.PhoneMessage.request(device: device, key: key, version: RemoteProtocol.version))!)
+                socket.send(RemoteCoding.encode(PairingRequest.PhoneMessage.request(device: device, key: key, version: RemoteProtocol.version, language: language))!)
             }
             socket.onMessage = { [unowned self] data in
                 if let message = RemoteCoding.decode(PairingRequest.MacMessage.self, from: data) { messages.append(message) }
@@ -115,9 +115,12 @@ struct PairingRequestTests {
         #expect(questions.asked == ["Ayşe’nin iPhone’u"])
 
         // Soru beklerken gelen ikinci istek reddedilir; ilk istek etkilenmez.
-        let second = Phone(port: port)
-        await second.wait(for: 1)
-        guard case .declined? = second.messages.first else { Issue.record("ikinci istek reddedilmedi"); return }
+        for (language, expected) in [(nil, "Mac başka bir"), ("en", "The Mac is waiting")] as [(String?, String)] {
+            let second = Phone(port: port, language: language)
+            await second.wait(for: 1)
+            guard case .declined(let reason)? = second.messages.first else { Issue.record("ikinci istek reddedilmedi"); return }
+            #expect(reason.hasPrefix(expected))
+        }
         #expect(questions.asked.count == 1)
 
         questions.answers.first?(true)

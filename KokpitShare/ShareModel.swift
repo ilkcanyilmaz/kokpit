@@ -36,7 +36,7 @@ final class ShareModel {
         macs = ShareBox.loadMacs().filter { hosts.contains($0.host) }
         items = await loadItems()
         guard !items.isEmpty else {
-            state = .finished("Paylaşılan görüntü okunamadı.", isSuccess: false)
+            state = .finished(String(localized: "Paylaşılan görüntü okunamadı."), isSuccess: false)
             return
         }
         // Öneri satırından (bir sekmeden) gelindiyse sormadan o sekmeye gönderilir.
@@ -50,7 +50,7 @@ final class ShareModel {
 
     func send(to host: String, session: UUID?) async {
         guard let pairing = pairings.first(where: { $0.host == host }) else {
-            state = .finished("Bu Mac artık eşleşmiş değil. Kokpit uygulamasından yeniden eşleştir.", isSuccess: false)
+            state = .finished(String(localized: "Bu Mac artık eşleşmiş değil. Kokpit uygulamasından yeniden eşleştir."), isSuccess: false)
             return
         }
         state = .sending
@@ -58,7 +58,7 @@ final class ShareModel {
         var rejection: String?
         for item in items {
             guard let prepared = ShareImage.prepare(item.data, name: item.name, type: item.type) else {
-                rejection = "Görüntü gönderilebilecek boyuta küçültülemedi."
+                rejection = String(localized: "Görüntü gönderilebilecek boyuta küçültülemedi.")
                 continue
             }
             // Mac'e bir kez ulaşılamadıysa kalanlar beklemeden sıraya girer.
@@ -73,21 +73,23 @@ final class ShareModel {
                 if ShareBox.enqueue(prepared.data, name: prepared.name, host: host, session: session) {
                     queued += 1
                 } else {
-                    rejection = "Mac'e ulaşılamadı ve görsel sıraya alınamadı."
+                    rejection = String(localized: "Mac'e ulaşılamadı ve görsel sıraya alınamadı.")
                 }
             }
         }
         if let rejection {
             state = .finished(rejection, isSuccess: false)
         } else if queued > 0 {
-            state = .finished("Mac'e şu an ulaşılamadı. \(queued == 1 ? "Görsel" : "\(queued) görsel") sıraya alındı; Kokpit uygulamasını açınca gönderilecek.",
+            state = .finished(queued == 1
+                              ? String(localized: "Mac'e şu an ulaşılamadı. Görsel sıraya alındı; Kokpit uygulamasını açınca gönderilecek.")
+                              : String(localized: "Mac'e şu an ulaşılamadı. \(queued) görsel sıraya alındı; Kokpit uygulamasını açınca gönderilecek."),
                               isSuccess: true)
         } else {
             // Paylaşılan sekme öneri satırında öne gelsin diye iOS'a bildirilir.
             if let session, let mac = macs.first(where: { $0.host == host }), let target = mac.targets.first(where: { $0.session == session }), target.isClaude {
                 ShareSuggestions.donate(host: host, macName: mac.name, project: target.project, title: target.title, session: session)
             }
-            state = .finished(sent == 1 ? "Görsel eklendi." : "\(sent) görsel eklendi.", isSuccess: true)
+            state = .finished(sent == 1 ? String(localized: "Görsel eklendi.") : String(localized: "\(sent) görsel eklendi."), isSuccess: true)
             try? await Task.sleep(for: .milliseconds(700))
             close()
         }

@@ -1,0 +1,394 @@
+{
+  "sourceLanguage" : "tr",
+  "strings" : {
+    "%lld görsel eklendi." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld görsel eklendi."
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld image added."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld images added."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld görseli gönder" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld görseli gönder"
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Send %lld image"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Send %lld images"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Bu Mac artık eşleşmiş değil. Kokpit uygulamasından yeniden eşleştir." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Mac artık eşleşmiş değil. Kokpit uygulamasından yeniden eşleştir."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac is no longer paired. Pair it again in the Kokpit app."
+          }
+        }
+      }
+    },
+    "ekran" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ekran"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "screen"
+          }
+        }
+      }
+    },
+    "Eşleşmiş Mac yok" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşleşmiş Mac yok"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No paired Mac"
+          }
+        }
+      }
+    },
+    "Eşleştirme doğrulanamadı" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşleştirme doğrulanamadı"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pairing could not be verified"
+          }
+        }
+      }
+    },
+    "Gönderilemedi" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönderilemedi"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not send"
+          }
+        }
+      }
+    },
+    "Gönderiliyor…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönderiliyor…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending…"
+          }
+        }
+      }
+    },
+    "Görsel eklendi." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görsel eklendi."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image added."
+          }
+        }
+      }
+    },
+    "Görsel gönderilemedi." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görsel gönderilemedi."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The image could not be sent."
+          }
+        }
+      }
+    },
+    "Görsel, sekmenin istem satırına dosya yolu olarak eklenir; istem gönderilmez. Mac'e ulaşılamazsa sıraya girer ve Kokpit uygulaması açılınca gönderilir." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görsel, sekmenin istem satırına dosya yolu olarak eklenir; istem gönderilmez. Mac'e ulaşılamazsa sıraya girer ve Kokpit uygulaması açılınca gönderilir."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The image is added to the tab's prompt line as a file path; the prompt is not sent. If the Mac cannot be reached, the image is queued and sent when you open the Kokpit app."
+          }
+        }
+      }
+    },
+    "Görüntü gönderilebilecek boyuta küçültülemedi." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görüntü gönderilebilecek boyuta küçültülemedi."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The image could not be made small enough to send."
+          }
+        }
+      }
+    },
+    "Hazırlanıyor…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hazırlanıyor…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing…"
+          }
+        }
+      }
+    },
+    "Kokpit uygulamasını açıp bir Mac ile eşleştir." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kokpit uygulamasını açıp bir Mac ile eşleştir."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the Kokpit app and pair it with a Mac."
+          }
+        }
+      }
+    },
+    "Kokpit'e gönder" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kokpit'e gönder"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send to Kokpit"
+          }
+        }
+      }
+    },
+    "Mac'e şu an ulaşılamadı. %lld görsel sıraya alındı; Kokpit uygulamasını açınca gönderilecek." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac'e şu an ulaşılamadı. %lld görsel sıraya alındı; Kokpit uygulamasını açınca gönderilecek."
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The Mac cannot be reached right now. %lld image was queued; it will be sent when you open the Kokpit app."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The Mac cannot be reached right now. %lld images were queued; they will be sent when you open the Kokpit app."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Mac'e şu an ulaşılamadı. Görsel sıraya alındı; Kokpit uygulamasını açınca gönderilecek." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac'e şu an ulaşılamadı. Görsel sıraya alındı; Kokpit uygulamasını açınca gönderilecek."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac cannot be reached right now. The image was queued; it will be sent when you open the Kokpit app."
+          }
+        }
+      }
+    },
+    "Mac'e ulaşılamadı ve görsel sıraya alınamadı." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac'e ulaşılamadı ve görsel sıraya alınamadı."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac could not be reached and the image could not be queued."
+          }
+        }
+      }
+    },
+    "Mac'te seçili sekme" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac'te seçili sekme"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab selected on the Mac"
+          }
+        }
+      }
+    },
+    "Paylaşılan görüntü okunamadı." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşılan görüntü okunamadı."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The shared image could not be read."
+          }
+        }
+      }
+    },
+    "Tamam" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamam"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "Vazgeç" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vazgeç"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

@@ -80,6 +80,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        # Ayarlar › Kokpit › Dil, telefonda tek dil ekli olsa da görünsün: Türkçe ile İngilizce arasında oradan geçilir.
+        UIPrefersShowingLanguageSettings: true
         NSCameraUsageDescription: Mac'teki Kokpit'in gösterdiği eşleştirme kodunu taramak için.
         NSLocalNetworkUsageDescription: Aynı Wi-Fi'deki Mac'leri bulmak ve Mac'teki Kokpit'e bağlanmak için.
         NSBonjourServices: [_kokpit._tcp]
@@ -102,6 +104,10 @@ targets:
     settings:
       base:
         SWIFT_VERSION: "6.0"
+        # Kaynak dil Türkçe, geliştirme dili İngilizce; bkz. Kokpit hedefi.
+        DEVELOPMENT_LANGUAGE: en
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
         # Uygulamanın kimliği; eklentinin kimliği ve ortak grup bundan türer. Kendi hesabınla derlerken yalnızca bunu değiştir.
         KOKPIT_APP_ID: app.kokpit.mobile
         KOKPIT_APP_GROUP: group.$(KOKPIT_APP_ID)
@@ -116,7 +122,7 @@ targets:
     type: app-extension
     platform: iOS
     # Ortak kodun yalnızca bağlantı ve renk kısmı; terminal (SwiftTerm) eklentiye girmez.
-    sources: [KokpitShare, MobileShared, Shared/RemoteProtocol.swift, Shared/RemoteSocket.swift, Shared/PairingRequest.swift, Shared/Appearance.swift]
+    sources: [KokpitShare, MobileShared, Shared/AppLanguage.swift, Shared/RemoteProtocol.swift, Shared/RemoteSocket.swift, Shared/PairingRequest.swift, Shared/Appearance.swift]
     info:
       path: KokpitShare/Info.plist
       properties:
@@ -140,6 +146,10 @@ targets:
     settings:
       base:
         SWIFT_VERSION: "6.0"
+        # Kaynak dil Türkçe, geliştirme dili İngilizce; bkz. Kokpit hedefi.
+        DEVELOPMENT_LANGUAGE: en
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
         KOKPIT_APP_ID: app.kokpit.mobile
         KOKPIT_APP_GROUP: group.$(KOKPIT_APP_ID)
         PRODUCT_BUNDLE_IDENTIFIER: $(KOKPIT_APP_ID).share

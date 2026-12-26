@@ -143,9 +143,9 @@ struct SessionListView: View {
     }
 
     private var connectionStatus: String {
-        if client.isDemo { return "Demo · Mac'e bağlı değil" }
-        guard client.phase == .connected else { return "Bağlı değil" }
-        return client.snapshot.power?.keepAwake == true ? "Bağlı · Hep uyanık" : "Bağlı"
+        if client.isDemo { return String(localized: "Demo · Mac'e bağlı değil") }
+        guard client.phase == .connected else { return String(localized: "Bağlı değil") }
+        return client.snapshot.power?.keepAwake == true ? String(localized: "Bağlı · Hep uyanık") : String(localized: "Bağlı")
     }
 
     @ViewBuilder
@@ -238,7 +238,7 @@ struct SessionListView: View {
         }
     }
 
-    private func filterButton(_ title: String, _ status: RemoteSession.Status?, _ count: Int) -> some View {
+    private func filterButton(_ title: LocalizedStringKey, _ status: RemoteSession.Status?, _ count: Int) -> some View {
         let active = status == filter
         return Button { filter = active ? nil : status } label: {
             HStack(spacing: 4) {
@@ -322,12 +322,12 @@ struct SessionRow: View {
 
 extension RemoteSession {
     var statusLabel: String {
-        guard isRunning else { return "Kapalı" }
+        guard isRunning else { return String(localized: "Kapalı") }
         switch status {
-        case .idle: return "Hazır"
-        case .working: return "Çalışıyor"
-        case .waiting: return "Yanıt bekliyor"
-        case .done: return "Tamamlandı"
+        case .idle: return String(localized: "Hazır")
+        case .working: return String(localized: "Çalışıyor")
+        case .waiting: return String(localized: "Yanıt bekliyor")
+        case .done: return String(localized: "Tamamlandı")
         }
     }
 
@@ -362,7 +362,7 @@ private struct UsageView: View {
                                     .tint(limit.percent >= 90 ? Surface.waiting : Surface.accent)
                                     .accessibilityHidden(true)
                                 if let date = limit.resetsAt {
-                                    Text("Yenilenme · \(date.formatted(.dateTime.day().month().hour().minute().locale(Locale(identifier: "tr_TR"))))")
+                                    Text("Yenilenme · \(date.formatted(.dateTime.day().month().hour().minute().locale(AppLanguage.locale)))")
                                         .font(.footnote).foregroundStyle(Surface.muted)
                                 }
                             }.padding(.vertical, 6).accessibilityElement(children: .combine)
@@ -372,7 +372,7 @@ private struct UsageView: View {
                             .foregroundStyle(Surface.accountColor(account.tint))
                     } footer: {
                         if let date = account.limitsFetchedAt {
-                            Text("Mac’teki ölçüm · \(date.formatted(.dateTime.day().month().hour().minute().locale(Locale(identifier: "tr_TR"))))")
+                            Text("Mac’teki ölçüm · \(date.formatted(.dateTime.day().month().hour().minute().locale(AppLanguage.locale)))")
                         }
                     }
                     .listRowBackground(Surface.raised)

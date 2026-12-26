@@ -91,7 +91,7 @@ bakabilirsin. Git özellikleri için Apple’ın komut satırı araçları gerek
 Kokpit sistem dilini izler: Mac’in Türkçeyse Türkçe, değilse İngilizce açılır.
 Dili **Ayarlar → Genel → Dil** bölümünden kendin de seçebilirsin. 0.2.0 sürümü
 yalnızca Türkçedir; İngilizce sonraki sürümle gelir, kaynaktan derlenen Kokpit’te
-şimdiden vardır. iPhone uygulaması şimdilik yalnızca Türkçedir.
+şimdiden vardır.
 
 <a id="kaynaktan-derleme"></a>
 
@@ -162,6 +162,12 @@ denenmedi. Beta sürümünü [TestFlight](https://testflight.apple.com/join/57TT
 üzerinden kurabilir ya da aşağıda anlatıldığı gibi kendin derleyebilirsin.
 TestFlight’taki adı **Kokpit Remote**.
 
+Uygulama Türkçe iPhone’da Türkçe, diğerlerinde İngilizce açılır. Dili iPhone’un
+ayarlarında, uygulamanın **Dil** bölümünden değiştirebilirsin; paylaşım sayfası
+her zaman iPhone’un dilini izler. TestFlight’taki şimdiki beta yalnızca
+Türkçedir; İngilizce sonraki betayla gelir, kaynaktan derlenen uygulamada
+şimdiden vardır.
+
 Telefon uygulaması tek başına çalışmaz: Mac’te çalışan Kokpit’i yönetir.
 Kurmadan önce macOS 26 veya üzerini çalıştıran bir Mac’e
 [Mac uygulamasını kur](#macos-kurulumu). Mac’in yoksa eşleştirme
@@ -217,7 +223,8 @@ Mac’leri sekme listesinin üstündeki Mac adından ekleyebilirsin.
 
 Kodu gören ve Tailscale ağına erişebilen biri Mac’ini yönetebilir; kodu
 paylaşma. Önce Mac uygulamasını, sonra iPhone uygulamasını güncelle: yeni Mac
-eski telefon uygulamasını kabul eder, tersi çalışmaz.
+eski telefon uygulamasını kabul eder, tersi çalışmaz. İngilizcesi olmayan Mac
+uygulaması telefona iletilerini Türkçe gönderir.
 
 **Telefondan uyanık tutma ve uyutma**
 

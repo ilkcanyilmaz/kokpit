@@ -15,7 +15,7 @@ struct LimitWindow: Equatable, Sendable, Codable {
     }
 }
 
-/// Limitin adı: penceresi ve varsa modeli ("haftalık Fable"). Arayüzün dilinde yazılır, telefona hep Türkçe gider.
+/// Limitin adı: penceresi ve varsa modeli ("haftalık Fable"). Arayüzün dilinde yazılır, telefona onun dilinde gider.
 struct LimitName: Hashable, Sendable, Codable {
     var isWeekly: Bool
     var model: String?
@@ -30,7 +30,7 @@ struct LimitName: Hashable, Sendable, Codable {
     }
 
     var label: String { String(localized: text) }
-    var phoneLabel: String { .forPhone(text) }
+    func label(in language: AppLanguage) -> String { String(text, in: language) }
 }
 
 /// Plana göre modele özel limit ("haftalık Fable").

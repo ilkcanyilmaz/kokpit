@@ -29,7 +29,7 @@ final class AttachmentSender {
             let socket = RemoteSocket(host: pairing.host, port: pairing.port, token: pairing.token)
             self.socket = socket
             socket.onReady = { [weak self] in
-                guard let hello = RemoteCoding.encode(ClientMessage.hello(token: pairing.token, device: device, version: RemoteProtocol.version))
+                guard let hello = RemoteCoding.encode(ClientMessage.hello(token: pairing.token, device: device, version: RemoteProtocol.version, language: AppLanguage.current))
                 else { self?.finish(.unreachable); return }
                 self?.socket?.send(hello)
             }
@@ -40,7 +40,7 @@ final class AttachmentSender {
                     // Bağlantı kuruldu: yükleme büyük olabilir, süre uzatılır.
                     self.arm(.seconds(40))
                     guard let attach = RemoteCoding.encode(ClientMessage.attach(id: request, session: session, name: name, data: data)) else {
-                        self.finish(.rejected("Görsel gönderilemedi."))
+                        self.finish(.rejected(String(localized: "Görsel gönderilemedi.")))
                         return
                     }
                     self.socket?.send(attach)

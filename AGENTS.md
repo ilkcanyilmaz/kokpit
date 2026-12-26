@@ -3,10 +3,11 @@
 Follow [CONTRIBUTING.md](CONTRIBUTING.md). In short:
 
 - Change target settings in `project.yml`, not in the generated Xcode project.
-- Write user-facing strings in Turkish, the source language, and give every Mac string an English
-  translation: build, run `./Scripts/sync-strings.py`, then fill in `en` in `Kokpit/Localizable.xcstrings`.
-  Outside SwiftUI views, wrap the text in `String(localized:)`. The iPhone app is Turkish only.
-- Never compare, store or send a translated string. Code, identifiers and commit messages are in English.
+- Write user-facing strings in Turkish, the source language, and give every string an English translation:
+  build, run `./Scripts/sync-strings.py`, then fill in `en` in the `Localizable.xcstrings` of `Kokpit`,
+  `KokpitMobile` or `KokpitShare`. Outside SwiftUI views, wrap the text in `String(localized:)`.
+- Never compare, store or send a translated string. The exception is text the Mac writes for the phone to
+  show: use `String(_:in:)` with the phone's language. Code, identifiers and commit messages are in English.
 - Add a regression test in `KokpitTests` and run `./setup.sh --test`.
 - Never add real credentials, cookies, pairing codes, account details or personal paths.
 

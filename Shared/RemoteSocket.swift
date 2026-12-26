@@ -93,7 +93,7 @@ final class RemoteSocket {
                           (self.connection.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata).map({
                               sec_protocol_metadata_get_negotiated_tls_ciphersuite($0.securityProtocolMetadata).rawValue == UInt16(TLS_PSK_WITH_AES_128_GCM_SHA256)
                           }) == true
-                    else { self.finish("Eşleştirme doğrulanamadı"); return }
+                    else { self.finish(String(localized: "Eşleştirme doğrulanamadı")); return }
                     self.onReady?()
                     self.receive()
                 case .failed(let error): self.finish(error.localizedDescription)
@@ -137,7 +137,7 @@ final class RemoteSocket {
                 let before = self.pendingBytes
                 self.pendingBytes -= count
                 if error != nil {
-                    self.finish("Gönderilemedi")
+                    self.finish(String(localized: "Gönderilemedi"))
                 } else if before > Self.drainLevel, self.pendingBytes <= Self.drainLevel {
                     self.onDrain?()
                 }

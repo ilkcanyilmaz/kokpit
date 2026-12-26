@@ -91,8 +91,7 @@ Git features need Apple's command line tools (`xcode-select --install`).
 Kokpit follows the system language: Turkish on a Turkish Mac, English on any
 other. You can choose one yourself in **Settings → General → Language**.
 Version 0.2.0 is in Turkish only; English comes with the next release and is
-already in a [build from source](#build-from-source). The iPhone companion is
-in Turkish for now.
+already in a [build from source](#build-from-source).
 
 ## Build from source
 
@@ -164,10 +163,17 @@ Install the beta from [TestFlight](https://testflight.apple.com/join/57TTeSfM),
 or build it yourself as described below. The TestFlight build is named
 **Kokpit Remote**.
 
+The app is in Turkish on a Turkish iPhone and in English on any other. You can
+change this in the iPhone's settings for the app, under **Language**; the share
+sheet always follows the language of the iPhone. The current TestFlight beta is
+in Turkish only; English comes with the next beta and is already in a build
+from source.
+
 The phone app does not work on its own: it controls Kokpit running on your Mac.
 Before installing it, [download the Mac app](#macos-quick-start) on a Mac with
-macOS 26 or later. Without a Mac, tap **Mac’in yok mu? Demoyu dene** on the pairing screen
-to try the app with sample sessions.
+macOS 26 or later. Without a Mac, tap **No Mac? Try the demo** (in the current
+beta, **Mac’in yok mu? Demoyu dene**) on the pairing screen to try the app with
+sample sessions.
 
 **You need**
 
@@ -205,27 +211,28 @@ to try the app with sample sessions.
 1. On the Mac, open **Kokpit → Settings → Phone** and turn on
    **Allow access from the phone**. Kokpit listens only on the Mac's Tailscale
    address.
-2. Choose **Show pairing code**. On the phone, tap **QR kodunu tara**
+2. Choose **Show pairing code**. On the phone, tap **Scan QR code**
    and scan the code. Without a camera, copy the pairing link on the Mac and
-   paste it under **Bağlantıyla eşleştir**.
+   paste it under **Pair with a link**.
 3. The phone stores the key in its Keychain and reconnects on its own.
    If you lose the phone, choose **Reset pairing…** on the Mac.
 
 To pair without the code, also turn on **Let phones ask to pair without a code**
-on the Mac. The phone then lists the Mac under **Ağdaki Mac’ler**: on the same
+on the Mac. The phone then lists the Mac under **Macs on the network**: on the same
 Wi-Fi, through the Tailscale built into Kokpit, or through a Mac it is already
 paired with. Tap it and choose **Allow** in the window that opens on the Mac.
 Add more Macs from the Mac name at the top of the session list.
 
 Anyone who has the code and can reach your tailnet can control the Mac. Do not
 share it. Update the Mac app before the iPhone app: a newer Mac accepts an
-older iPhone app, but not the other way around.
+older iPhone app, but not the other way around. A Mac app without English sends
+its messages to the phone in Turkish.
 
 **Keep-awake and sleep from the phone**
 
-The phone menu shows the Mac's **Hep uyanık** (Always awake) setting and has
-**Mac'i uyut…** (Put the Mac to sleep). Sleep works without extra setup, but
-only while Hep uyanık is off. Changing Hep uyanık needs administrator rights.
+The phone menu shows the Mac's **Always awake** setting and has **Put Mac to
+sleep…**. Sleep works without extra setup, but only while Always awake is off.
+Changing Always awake needs administrator rights.
 On the Mac, Kokpit asks for your password. The phone cannot do that, so it
 shows a notice instead, unless you allow exactly these two commands
 without a password:
@@ -243,8 +250,8 @@ yourname ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -
 
 To undo it, run `sudo rm /etc/sudoers.d/kokpit-keep-awake`.
 
-To try the interface without a Mac, tap **Mac’in yok mu? Demoyu dene** on the
-first screen. In a simulator you can also pass the `-demo` launch argument
+To try the interface without a Mac, tap **No Mac? Try the demo** on the first
+screen. In a simulator you can also pass the `-demo` launch argument
 (**Product → Scheme → Edit Scheme → Arguments**). The demo shows fictional
 projects and sends nothing anywhere.
 
