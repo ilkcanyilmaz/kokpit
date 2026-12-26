@@ -169,3 +169,69 @@ enum SettingsTab: String, CaseIterable {
         }
     }
 }
+
+/// İnen ve inmiş dosyalar; satır, kullanıcı kapatana kadar durur.
+struct BrowserDownloadsBar: View {
+    let downloads: BrowserDownloads
+
+    var body: some View {
+        ForEach(downloads.items.suffix(3).reversed()) { item in
+            Divider()
+            HStack(spacing: 8) {
+                row(item)
+                Spacer(minLength: 0)
+                switch item.state {
+                case .running:
+                    Button("Vazgeç") { downloads.remove(item) }
+                case .finished(let file):
+                    Button("Finder'da göster") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                    closeButton(item)
+                case .failed:
+                    closeButton(item)
+                }
+            }
+            .font(.caption)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+        }
+    }
+
+    @ViewBuilder private func row(_ item: BrowserDownload) -> some View {
+        switch item.state {
+        case .running:
+            Image(systemName: "arrow.down.circle").foregroundStyle(.secondary).accessibilityHidden(true)
+            if item.name.isEmpty { Text("İndiriliyor…") } else { name(item) }
+            if let progress = item.progress {
+                TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                    HStack(spacing: 8) {
+                        if progress.totalUnitCount > 0 {
+                            ProgressView(value: min(max(progress.fractionCompleted, 0), 1)).frame(maxWidth: 160)
+                        } else {
+                            ProgressView().controlSize(.mini)
+                        }
+                        Text(progress.completedUnitCount, format: .byteCount(style: .file)).foregroundStyle(.secondary).monospacedDigit().fixedSize()
+                    }
+                }
+            }
+        case .finished:
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityHidden(true)
+            name(item)
+            Text("İndirilenler klasörüne kaydedildi").foregroundStyle(.secondary).lineLimit(1)
+        case .failed(let message):
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red).accessibilityHidden(true)
+            if !item.name.isEmpty { name(item) }
+            Text("İndirilemedi: \(message)").foregroundStyle(.red).lineLimit(3).help(message)
+        }
+    }
+
+    private func name(_ item: BrowserDownload) -> some View {
+        Text(item.name).lineLimit(1).truncationMode(.middle).help(item.name)
+    }
+
+    private func closeButton(_ item: BrowserDownload) -> some View {
+        Button { downloads.remove(item) } label: { Image(systemName: "xmark") }
+            .buttonStyle(.plain)
+            .help("Listeden kaldır")
+            .accessibilityLabel("Listeden kaldır")
+    }
+}

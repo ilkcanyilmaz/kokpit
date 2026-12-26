@@ -154,6 +154,26 @@ extension BrowserController {
 
     // MARK: Araçlar
 
+    /// Araç çalışırken başlayan indirmeleri sonuca ekler; Claude dosyanın nerede olduğunu bilsin.
+    func noteDownloads(since known: Set<BrowserDownload.ID>, in output: ToolOutput) async -> ToolOutput {
+        let started = downloads.items.filter { !known.contains($0.id) }
+        guard !started.isEmpty else { return output }
+        // Küçük dosya hemen biter; büyüğü beklenmez.
+        for _ in 0..<20 where started.contains(where: { $0.state == .running }) { try? await Task.sleep(for: .milliseconds(100)) }
+        let notes = started.map { item in
+            switch item.state {
+            case .running: "\nNot: dosya iniyor: \(item.name). Bitince İndirilenler klasörüne kaydedilir."
+            case .finished(let file): "\nNot: dosya indirildi: \(file.path(percentEncoded: false))"
+            case .failed(let message): "\nNot: dosya indirilemedi: \(item.name) (\(message))"
+            }
+        }.joined()
+        switch output {
+        case .text(let text): return .text(text + notes)
+        case .failure(let text): return .failure(text + notes)
+        case .image(let data, let note): return .image(data, note: (note ?? "") + notes)
+        }
+    }
+
     private func navigate(_ arguments: [String: Any]) async -> ToolOutput {
         guard let text = arguments["url"] as? String, let target = Self.normalizedURL(text) else { return .failure("Geçersiz adres. Yalnızca http ve https açılır.") }
         let until = arguments["wait_until"] as? String ?? "load", awaited = arguments["wait_for"] as? String ?? ""
@@ -166,6 +186,7 @@ extension BrowserController {
         } else {
             switch await waitForLoad() {
             case .finished: break
+            case .downloaded: return .text("Sayfa açılmadı; adres bir dosya: \(target.absoluteString)")
             case .failed(let message): return .failure("Açılamadı: \(target.absoluteString)\n\(message)")
             case .timedOut: return .text("Yükleme 20 saniyede bitmedi; sayfa kısmen açılmış olabilir: \(webView.url?.absoluteString ?? text)")
             }

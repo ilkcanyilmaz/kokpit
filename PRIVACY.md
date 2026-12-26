@@ -87,6 +87,12 @@ hidden fields. The JavaScript tool is off at first except on localhost. If you
 turn it on under **Settings → Browser**, Claude can send requests in your name on
 sites you are signed in to and read the data those sites store.
 
+Files downloaded in the browser are saved to the Downloads folder. While they
+download, they are kept in the macOS temporary folder; if Kokpit closes during a
+download, a partial file can remain there. Claude can also download a file by
+clicking a link, and it sees the path of the file. A downloaded file carries the
+macOS mark that shows it came from the internet.
+
 Claude's device tools see the screen of the iOS simulator or Android emulator in
 the side panel, tap on it and type. Personal information in screenshots is not
 filtered. Typed text can pass through the device's clipboard. The **Stop** button

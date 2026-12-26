@@ -168,6 +168,7 @@ struct BrowserPane: View {
                         .background(Surface.terminal)
                     }
                 }
+            BrowserDownloadsBar(downloads: tabs.downloads)
             if let last = controller.console.last {
                 Divider()
                 HStack(spacing: 8) {

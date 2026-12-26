@@ -439,6 +439,7 @@ enum HelpContent {
                     "Adres alanı sitenin adını gösterir; tıklayınca adresin tamamı düzenlenir.",
                     "**Konsol** bölümü açık sayfanın hata ve uyarılarını gösterir; başka sayfaya geçince temizlenir.",
                     "Panel sitelere bu Mac'teki Safari olarak görünür. Reklam ya da içerik engelleyici yoktur.",
+                    "İndirdiğin dosyalar bu Mac'in **İndirilenler** klasörüne kaydedilir. Panelin altındaki satır ilerlemeyi gösterir; bitince **Finder'da göster** çıkar. Aynı adda dosya varsa üzerine yazılmaz, yenisinin adına sayı eklenir. Sekmeyi kapatmak indirmeyi durdurmaz, Kokpit'i kapatmak durdurur.",
                     "⋯ menüsünde adresi kopyalama, varsayılan tarayıcıda açma ve çerez içe aktarma bulunur.",
                 ]),
                 .init(title: "Sekmeler", items: [

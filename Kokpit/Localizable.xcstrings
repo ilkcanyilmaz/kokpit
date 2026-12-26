@@ -9376,16 +9376,16 @@
     },
     "Bu Mac uyku ayarını telefondan değiştirmeye izin vermiyor." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu Mac uyku ayarını telefondan değiştirmeye izin vermiyor."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "This Mac does not allow changing the sleep setting from the phone."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Mac uyku ayarını telefondan değiştirmeye izin vermiyor."
           }
         }
       }
@@ -9798,16 +9798,16 @@
     },
     "Bu telefonun isteği az önce onaylanmadı. Bir dakika sonra tekrar dene." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu telefonun isteği az önce onaylanmadı. Bir dakika sonra tekrar dene."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "This phone's request was not approved a moment ago. Try again in a minute."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu telefonun isteği az önce onaylanmadı. Bir dakika sonra tekrar dene."
           }
         }
       }
@@ -11256,16 +11256,16 @@
     },
     "Claude bir soruya yanıt bekliyor; istem gönderilmedi. Önce soruyu yanıtla." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude bir soruya yanıt bekliyor; istem gönderilmedi. Önce soruyu yanıtla."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude is waiting for an answer to a question; the prompt was not sent. Answer the question first."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude bir soruya yanıt bekliyor; istem gönderilmedi. Önce soruyu yanıtla."
           }
         }
       }
@@ -11336,16 +11336,16 @@
     },
     "Claude bu sekmede hazır değil; istem gönderilmedi. Terminalden duruma bak." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude bu sekmede hazır değil; istem gönderilmedi. Terminalden duruma bak."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude is not ready in this tab; the prompt was not sent. Check the terminal."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude bu sekmede hazır değil; istem gönderilmedi. Terminalden duruma bak."
           }
         }
       }
@@ -11448,16 +11448,16 @@
     },
     "Claude çalışırken efor değiştirilemez." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude çalışırken efor değiştirilemez."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "You cannot change the effort while Claude is working."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude çalışırken efor değiştirilemez."
           }
         }
       }
@@ -11496,16 +11496,16 @@
     },
     "Claude çalışırken model değiştirilemez." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude çalışırken model değiştirilemez."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "You cannot change the model while Claude is working."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude çalışırken model değiştirilemez."
           }
         }
       }
@@ -16076,16 +16076,16 @@
     },
     "Eşleştirme anahtarı geçersiz. Mac'teki Kokpit'ten yeniden eşleştir." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eşleştirme anahtarı geçersiz. Mac'teki Kokpit'ten yeniden eşleştir."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The pairing key is not valid. Pair again from Kokpit on the Mac."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşleştirme anahtarı geçersiz. Mac'teki Kokpit'ten yeniden eşleştir."
           }
         }
       }
@@ -16124,16 +16124,16 @@
     },
     "Eşleştirme doğrulanamadı" : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eşleştirme doğrulanamadı"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The pairing could not be verified"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşleştirme doğrulanamadı"
           }
         }
       }
@@ -17740,16 +17740,16 @@
     },
     "Görsel Mac'e kaydedilemedi." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Görsel Mac'e kaydedilemedi."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The image could not be saved on the Mac."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görsel Mac'e kaydedilemedi."
           }
         }
       }
@@ -17788,16 +17788,16 @@
     },
     "Görselin gideceği sekme Mac'te açık değil." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Görselin gideceği sekme Mac'te açık değil."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The tab for the image is not open on the Mac."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görselin gideceği sekme Mac'te açık değil."
           }
         }
       }
@@ -18292,16 +18292,16 @@
     },
     "Hep uyanık açıkken Mac uyumaz. Önce bu ayarı kapat." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hep uyanık açıkken Mac uyumaz. Önce bu ayarı kapat."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The Mac does not sleep while Always awake is on. Turn it off first."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hep uyanık açıkken Mac uyumaz. Önce bu ayarı kapat."
           }
         }
       }
@@ -19246,6 +19246,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İncelenmedi olarak işaretle"
+          }
+        }
+      }
+    },
+    "İndirdiğin dosyalar bu Mac'in **İndirilenler** klasörüne kaydedilir. Panelin altındaki satır ilerlemeyi gösterir; bitince **Finder'da göster** çıkar. Aynı adda dosya varsa üzerine yazılmaz, yenisinin adına sayı eklenir. Sekmeyi kapatmak indirmeyi durdurmaz, Kokpit'i kapatmak durdurur." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files you download are saved to this Mac's **Downloads** folder. The row at the bottom of the panel shows the progress; when it is done, **Show in Finder** appears. A file with the same name is not overwritten; a number is added to the name of the new one. Closing the tab does not stop the download, quitting Kokpit does."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İndirdiğin dosyalar bu Mac'in **İndirilenler** klasörüne kaydedilir. Panelin altındaki satır ilerlemeyi gösterir; bitince **Finder'da göster** çıkar. Aynı adda dosya varsa üzerine yazılmaz, yenisinin adına sayı eklenir. Sekmeyi kapatmak indirmeyi durdurmaz, Kokpit'i kapatmak durdurur."
+          }
+        }
+      }
+    },
+    "İndirilemedi: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download failed: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İndirilemedi: %@"
+          }
+        }
+      }
+    },
+    "İndirilenler klasörüne kaydedildi" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved to the Downloads folder"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İndirilenler klasörüne kaydedildi"
+          }
+        }
+      }
+    },
+    "İndiriliyor…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloading…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İndiriliyor…"
           }
         }
       }
@@ -21234,6 +21298,22 @@
         }
       }
     },
+    "Kokpit'in İndirilenler klasörüne yazma izni yok. macOS Ayarlar › Gizlilik ve Güvenlik › Dosyalar ve Klasörler altından izin ver." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kokpit does not have permission to write to the Downloads folder. Allow it in macOS under System Settings › Privacy & Security › Files & Folders."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kokpit'in İndirilenler klasörüne yazma izni yok. macOS Ayarlar › Gizlilik ve Güvenlik › Dosyalar ve Klasörler altından izin ver."
+          }
+        }
+      }
+    },
     "Kokpit'in iPhone uygulaması bu Mac'teki açık sekmeleri gösterir ve yönetir: canlı terminal, istem gönderme, izin sorularını yanıtlama, model ve efor, yeni sekme. Mac açık ve Kokpit çalışıyor olmalıdır." : {
       "localizations" : {
         "en" : {
@@ -22452,16 +22532,16 @@
     },
     "Mac başka bir eşleştirme isteğini bekliyor. Biraz sonra tekrar dene." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac başka bir eşleştirme isteğini bekliyor. Biraz sonra tekrar dene."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The Mac is waiting on another pairing request. Try again in a little while."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac başka bir eşleştirme isteğini bekliyor. Biraz sonra tekrar dene."
           }
         }
       }
@@ -22612,16 +22692,16 @@
     },
     "Mac’te reddedildi." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac’te reddedildi."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Denied on the Mac."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac’te reddedildi."
           }
         }
       }
@@ -22644,16 +22724,16 @@
     },
     "Mac’te zamanında onaylanmadı." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac’te zamanında onaylanmadı."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "It was not approved on the Mac in time."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac’te zamanında onaylanmadı."
           }
         }
       }
@@ -27854,6 +27934,22 @@
         }
       }
     },
+    "Sunucu dosyayı göndermedi (%lld)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server did not send the file (%lld)."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunucu dosyayı göndermedi (%lld)."
+          }
+        }
+      }
+    },
     "Sürdür" : {
       "localizations" : {
         "en" : {
@@ -27968,16 +28064,16 @@
     },
     "Sürümler uyuşmuyor: Mac %lld, telefon %lld. İkisini de güncelle." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sürümler uyuşmuyor: Mac %1$lld, telefon %2$lld. İkisini de güncelle."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The versions do not match: Mac %1$lld, phone %2$lld. Update both."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sürümler uyuşmuyor: Mac %1$lld, telefon %2$lld. İkisini de güncelle."
           }
         }
       }

@@ -22,6 +22,10 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     @ObservationIgnored var onNewWindow: ((WKWebViewConfiguration) -> BrowserController?)?
     /// Sayfa kendi penceresini kapattığında (`window.close()`) çağrılır.
     @ObservationIgnored var onClose: (() -> Void)?
+    /// Sekmeyi kullanıcı değil, başka bir sayfa açtı.
+    @ObservationIgnored var isOpenedByPage = false
+    /// İnen dosyalar; projenin bütün sekmeleri aynı listeyi kullanır.
+    @ObservationIgnored var downloads = BrowserDownloads()
     var addressText = ""
     private(set) var pageTitle = ""
     /// Sitenin simgesi; sayfa yüklenince bulunur, başka siteye geçince silinir.
@@ -250,12 +254,13 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
         }
         // Yeni görünür olan sayfanın bekleyen çizimleri ve görünürlük gözlemleri işlensin.
         if stage.wake() { try? await Task.sleep(for: .milliseconds(200)) }
-        guard Self.inputTools.contains(name) else { return await perform(name, arguments) }
+        let known = Set(downloads.items.map(\.id))
+        guard Self.inputTools.contains(name) else { return await noteDownloads(since: known, in: perform(name, arguments)) }
         // Aynı anda gelen iki çağrının tuşları ve fare olayları birbirine karışmasın.
         await lockInput()
         defer { unlockInput() }
         guard allowsClaude else { return .failure(Self.takenOver) }
-        return await perform(name, arguments)
+        return await noteDownloads(since: known, in: perform(name, arguments))
     }
 
     private static let inputTools: Set = ["click", "type_text", "press_key", "scroll", "select_option", "upload_file"]
@@ -272,6 +277,8 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
 
     enum LoadOutcome: Sendable {
         case finished, timedOut
+        /// Adres sayfa değil, dosyaydı.
+        case downloaded
         case failed(String)
     }
 
@@ -407,6 +414,30 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
         Task { await loadIcon() }
     }
 
+    /// Sekmede henüz hiçbir sayfa açılmadı.
+    private var isBlank: Bool { webView.backForwardList.currentItem == nil && pageTitle.isEmpty }
+
+    /// Tarayıcının gösteremediği türler ve sunucunun "ek" olarak gönderdiği dosyalar iner. Bu yöntem ve aşağıdakiler
+    /// olmadan WebKit indirmeleri sessizce iptal eder.
+    func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        let disposition = (navigationResponse.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
+        let isAttachment = disposition.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("attachment")
+        return isAttachment || !navigationResponse.canShowMIMEType ? .download : .allow
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        downloads.add(download)
+        // Dosya için açılan pencerede gösterilecek sayfa yoktur.
+        if navigationResponse.isForMainFrame, isOpenedByPage, isBlank { Task { onClose?() } }
+    }
+
+    /// `download` özniteliği olan bağlantı.
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { downloads.add(download) }
+
+    /// Sağ tık menüsündeki indirme komutları. WebKit'in açık başlıklarında yoktur; çağrılmazsa yalnızca o komutlar çalışmaz.
+    @objc(_webView:contextMenuDidCreateDownload:)
+    func webView(_ webView: WKWebView, contextMenuDidCreate download: WKDownload) { downloads.add(download) }
+
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { failed(error) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { failed(error) }
 
@@ -417,6 +448,16 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
         if error.domain == NSURLErrorDomain, error.code == NSURLErrorCancelled {
             if !webView.isLoading { resumeWaiters(.failed("Yükleme durduruldu.")) }
             return
+        }
+        // "Frame load interrupted": adres indirmeye dönüştü, açık sayfa yerinde kaldı.
+        if error.domain == "WebKitErrorDomain", error.code == 102 {
+            if isBlank {
+                // WebKit yüklenmekte olan adresi de sayfanın adresi sayar; saklanırsa dosya her açılışta yeniden iner.
+                currentURL = nil
+                onURLChange?("")
+            }
+            if !isEditingAddress { addressText = currentURL ?? "" }
+            return resumeWaiters(.downloaded)
         }
         let address = (error.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.absoluteString
         console.append("error: Sayfa açılamadı — \(error.localizedDescription)")
@@ -497,6 +538,12 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
         return await panel.beginSheetModal(for: window) == .OK ? panel.urls : nil
     }
 
+    /// PDF görüntüleyicinin kaydet düğmesi. WebKit'in açık başlıklarında yoktur; çağrılmazsa yalnızca o düğme çalışmaz.
+    @objc(_webView:saveDataToFile:suggestedFilename:mimeType:originatingURL:)
+    func webView(_ webView: WKWebView, saveDataToFile data: Data, suggestedFilename: String, mimeType: String, originatingURL: URL) {
+        downloads.save(data, suggestedName: suggestedFilename)
+    }
+
     // MARK: WKScriptMessageHandler
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -565,6 +612,7 @@ final class BrowserTabs {
     @ObservationIgnored var allowsScripts = false
     @ObservationIgnored var uploadRoots: [URL] = []
     @ObservationIgnored let account: Account
+    let downloads: BrowserDownloads
     /// Açık adresler ve seçili sekmenin adresi değişince çağrılır (kaldığı yerden açılış için).
     @ObservationIgnored var onChange: (([String], String?) -> Void)?
     /// Sayfa kapanınca (kullanıcı ya da sayfanın kendisi kapattı) çağrılır; ayrı penceresi varsa o da kapansın diye.
@@ -579,8 +627,9 @@ final class BrowserTabs {
     /// Açılır pencereyi hangi sekmenin açtığı; pencere kendini kapatınca oraya dönülür.
     @ObservationIgnored private var openers: [BrowserController.ID: BrowserController.ID] = [:]
 
-    init(account: Account, urls: [String] = [], selected: String? = nil, dataStore: WKWebsiteDataStore? = nil) {
+    init(account: Account, urls: [String] = [], selected: String? = nil, dataStore: WKWebsiteDataStore? = nil, downloads: BrowserDownloads = BrowserDownloads()) {
         self.account = account
+        self.downloads = downloads
         self.dataStore = dataStore
         let restored = urls.prefix(Self.limit).map { url in
             let tab = BrowserController(account: account, dataStore: dataStore)
@@ -632,6 +681,7 @@ final class BrowserTabs {
     private func openWindow(_ configuration: WKWebViewConfiguration, from opener: BrowserController.ID) -> BrowserController? {
         guard tabs.count < Self.limit else { return nil }
         let tab = BrowserController(configuration: configuration)
+        tab.isOpenedByPage = true
         openers[tab.id] = opener
         insert(tab)
         select(tab.id)
@@ -690,6 +740,7 @@ final class BrowserTabs {
     private func wire(_ tab: BrowserController) {
         tab.allowsClaude = allowsClaude
         tab.stage.viewport = viewport
+        tab.downloads = downloads
         tab.onURLChange = { [weak self] _ in self?.notify() }
         tab.onNewWindow = { [weak self, id = tab.id] configuration in self?.openWindow(configuration, from: id) }
         tab.onClose = { [weak self, id = tab.id] in self?.close(id) }
@@ -710,7 +761,11 @@ final class BrowserHub {
 
     /// Kaldırılan projelerin sayfalarını kapatır.
     func prune(keeping ids: [Project.ID]) {
-        for id in all.keys where !ids.contains(id) { all.removeValue(forKey: id)?.tabs.teardown() }
+        for id in all.keys where !ids.contains(id) {
+            let tabs = all.removeValue(forKey: id)?.tabs
+            tabs?.teardown()
+            tabs?.downloads.removeAll()
+        }
     }
 
     /// Projenin sekmeleri, depoya bağlanmış olarak: açık adresler saklanır, kapanan sayfanın penceresi kaldırılır.
@@ -726,13 +781,14 @@ final class BrowserHub {
     }
 
     func tabs(for project: Project, account: Account, onChange: @escaping ([String], String?) -> Void) -> BrowserTabs {
-        if let existing = all[project.id] {
+        let existing = all[project.id]
+        if let existing {
             if existing.account == account.id { return existing.tabs }
             // Hesap değişti: aynı adresler yeni hesabın çerezleriyle yeniden açılır.
             existing.tabs.teardown()
         }
         let urls = project.browserTabURLs ?? project.browserURL.map { [$0] } ?? []
-        let tabs = BrowserTabs(account: account, urls: urls, selected: project.browserURL)
+        let tabs = BrowserTabs(account: account, urls: urls, selected: project.browserURL, downloads: existing?.tabs.downloads ?? BrowserDownloads())
         tabs.onChange = onChange
         all[project.id] = (account.id, tabs)
         return tabs
