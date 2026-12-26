@@ -320,7 +320,9 @@ struct BrowserLargePageTests {
         #expect(try await js("olay") == "true")
         if let text = NSPasteboard.general.string(forType: .string), !text.isEmpty, text.count < 10_000 {
             let lines = { (text: String) in text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n") }
-            let isSame = try await tab.webView.evaluateJavaScript("t.value") as? String == lines(text)
+            let pasted = try #require(try await tab.webView.evaluateJavaScript("t.value") as? String)
+            // WebKit, metin kutusuna yapıştırırken panodaki metnin en sonundaki satır sonunu atar.
+            let isSame = pasted == lines(text) || pasted + "\n" == lines(text)
             #expect(isSame, "yapıştırılan metin panodakiyle aynı değil")
         }
     }
