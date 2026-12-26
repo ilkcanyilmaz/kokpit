@@ -1,64 +1,157 @@
-# Kokpit’te gizlilik ve erişim
+# Privacy and access in Kokpit
 
-## Terminal çıktısı
+[Türkçe](PRIVACY.tr.md)
 
-Yeni kurulumlarda **Ayarlar → Genel → Terminal sekmelerinin çıktısını sakla** kapalıdır. Önceden kaydedilmiş tercih korunur. Özellik açılırsa Kokpit, kabuk sekmelerinin son 1.500 satırını yerel düz metin dosyalarına yazar. Ekrana basılan parolalar ve erişim anahtarları bu metinde yer alabilir.
+## Terminal output
 
-Sekmeyi kapatmak o sekmenin kaydını siler. Ayarı kapatmak Kokpit’in tüm terminal çıktılarını silmeyi dener. Silme başarısız olursa ayarlardan yeniden deneyebilirsin. Kabuk geçmişi, Claude Code konuşma dosyaları, yedekler ve açık terminalin belleği ayrı yönetilir.
+On a fresh install, **Settings → General → Keep the output of terminal tabs** is
+off. A choice you saved earlier is kept. If you turn it on, Kokpit writes the
+last 1,500 lines of your shell tabs to local plain text files. Passwords and
+access keys printed on the screen can end up in that text.
 
-Varsayılan çalışma alanı `~/Library/Application Support/Kokpit/` altındadır. `workspace.json` proje yolları, sekme bilgileri ve tarayıcı adresleri içerebilir. Kokpit çalışma alanını, `scrollback/` içindeki kayıtları ve telefon anahtarını yalnızca dosya sahibine okuma ve yazma izniyle kaydeder. Bu izinler aynı macOS kullanıcısı adına çalışan diğer süreçlere karşı koruma sağlamaz. Hata bildirirken bu dosyaları paylaşma.
+Closing a tab deletes its record. Turning the setting off makes Kokpit try to
+delete all the terminal output it has saved. If that fails, you can try again in
+Settings. Shell history, Claude Code conversation files, backups and the memory
+of an open terminal are managed separately.
 
-## Dosyalar paneli
+The default workspace is under `~/Library/Application Support/Kokpit/`.
+`workspace.json` can contain project paths, tab details and browser addresses.
+Kokpit saves the workspace, the records in `scrollback/` and the phone key with
+read and write permission for the file's owner only. These permissions do not
+protect against other processes running as the same macOS user. Do not share
+these files when you report a bug.
 
-Dosyalar panelinde düzenleyip kaydetmediğin metin, Kokpit kapansa da kaybolmasın diye çalışma alanının `drafts/` klasörüne düz metin olarak yedeklenir. `.env` gibi gizli dosyalar da buna dahildir. Yedek yalnızca dosya sahibine okuma ve yazma izniyle yazılır; dosyayı kaydedince ya da sekmeyi kaydetmeden kapatınca silinir.
+## Files panel
 
-Markdown önizlemesi internetteki görselleri sen **Yükle** deyince indirir. Claude'un dosya gösterme aracı dosyayı panelde açar, içeriğini Claude'a döndürmez.
+Text you edit in the Files panel but have not saved is backed up as plain text in
+the workspace's `drafts/` folder, so that it is not lost if Kokpit closes. This
+includes secret files such as `.env`. The backup is written with read and write
+permission for the file's owner only. It is deleted when you save the file or
+close the tab without saving.
 
-## Güncellemeler
+The Markdown preview downloads images from the internet only when you press
+**Load**. Claude's tool for showing a file opens it in the panel and does not
+return its contents to Claude.
 
-Kaynaktan derlenen Kokpit güncelleme denetlemez. İmzalı sürüm, güncellemeleri otomatik denetleyip denetlemeyeceğini ilk açılışlardan birinde sorar. İzin verirsen günde bir kez GitHub’daki `appcast.xml` dosyasını indirir. Bu istekte yalnızca Kokpit’in ve Sparkle’ın sürümü gider; sistem ve donanım bilgisi gönderilmez. Yeni sürüm, EdDSA imzası ve Developer ID imzası doğrulanınca, güncelleme penceresinde otomatik kurulumu seçmediysen senin onayınla kurulur. Tercihi **Ayarlar → Genel → Güncellemeler** altından değiştirebilirsin.
+## Updates
 
-## Claude hesapları ve limitler
+A Kokpit built from source does not check for updates. The signed version asks,
+on one of its first launches, whether it should check for updates automatically.
+If you allow it, it downloads the `appcast.xml` file from GitHub once a day. That
+request carries only the versions of Kokpit and Sparkle; no system or hardware
+information is sent. A new version is installed after its EdDSA signature and
+Developer ID signature are verified, and with your approval unless you chose
+automatic installation in the update window. You can change your choice under
+**Settings → General → Updates**.
 
-Yeni hesap klasörleri varsayılan olarak bağımsız oluşturulur. **Ayarlar → Hesaplar** altında paylaşımı açarsan listelenen dosya ve klasörler ana hesabın `~/.claude` dizinine sembolik bağlarla bağlanır. Örneğin ortak `settings.json` içindeki değişiklikler iki hesabı da etkiler. Önceden kurulmuş bağlantılar korunur.
+## Claude accounts and limits
 
-**Canlı limit sorgusu** yeni kurulumlarda kapalıdır. Kapalıyken Kokpit son yerel ölçümü gösterir. Açarsan Claude Code üzerinden yaklaşık beş dakikada bir `/usage` çalıştırarak kullanım bilgilerini yeniler. Bu işlem internet bağlantısı kullanır.
+New account folders are independent by default. If you turn on sharing under
+**Settings → Accounts**, the listed files and folders are linked to the main
+account's `~/.claude` directory with symbolic links. For example, a change in a
+shared `settings.json` affects both accounts. Links that were set up earlier are
+kept.
 
-## Claude tur geçmişi
+**Live limit check** is off on a fresh install. While it is off, Kokpit shows the
+last local measurement. If you turn it on, Kokpit refreshes the usage figures by
+running `/usage` through Claude Code about every five minutes. This uses the
+internet connection.
 
-**Ayarlar → Genel → Tur bazında dosya değişikliklerini kaydet** varsayılan olarak kapalıdır.
-Açıldığında Kokpit, karşılaştırma ve geri alma için commit edilmemiş içerikleri projenin
-yerel Git nesne deposuna yazabilir. Tur listesi uygulama kapanınca sıfırlanır. Git nesneleri
-daha uzun süre kalabilir. Ayarı kapatmak yeni tur kayıtlarını durdurur.
+## Claude turn history
 
-Kokpit, .env dosyalarını ve yaygın anahtar dosyalarını görüntü dışında bırakır. Projeye
-özel gizli dosyaları Git ile izlemeye alma ve .gitignore içine ekle.
+**Settings → General → Record file changes per turn** is off by default. When it
+is on, Kokpit can write uncommitted content to the project's local Git object
+store so that you can compare and undo changes. The list of turns is cleared when
+the app closes. The Git objects can remain longer. Turning the setting off stops
+new turns from being recorded.
 
-## Tarayıcı ve çerezler
+Kokpit leaves `.env` files and common key files out of the snapshot. Do not track
+your project's own secret files with Git, and add them to `.gitignore`.
 
-Kokpit’in tarayıcı verileri hesap başına ayrılır. Aynı hesabı kullanan projeler aynı WebKit verilerini paylaşır. Bir projenin tarayıcısını o projeye atanmış hesap belirler. Farklı hesapla açılan bir Claude sekmesi, Kokpit’in yerel tarayıcı araçları üzerinden proje tarayıcısını yönetemez. Bu denetim kabukta çalışan komutları yalıtmaz.
+## Browser and cookies
 
-Claude'un tarayıcı araçları açık sayfayı senin oturumunla kullanır: okur, tıklar, yazar. Parola, tek kullanımlık kod ve kart alanlarının değeri araç çıktısında gizlenir; ekran görüntüsü ve sayfa metni süzülmez. Dosya yükleme aracı yalnızca proje klasöründeki ve **Ayarlar → Tarayıcı** bölümünde eklediğin klasörlerdeki, gizli olmayan dosyaları kabul eder. `Meta+v` tuşu sistem panosundaki metni sayfaya yapıştırır. İnceleme aracı her sitede sayfanın yapısını okur; çerezleri, sitenin sakladığı verileri ve gizli alanları döndürmez. JavaScript aracı localhost dışında başta kapalıdır; **Ayarlar → Tarayıcı** bölümünde açarsan Claude, oturum açtığın sitelerde senin adına istek gönderebilir ve sitenin sakladığı verileri okuyabilir.
+Kokpit keeps browser data separate for each account. Projects that use the same
+account share the same WebKit data. The account assigned to a project determines
+that project's browser. A Claude tab opened with a different account cannot
+control the project's browser through Kokpit's local browser tools. This check
+does not isolate commands that run in the shell.
 
-Claude'un cihaz araçları yan paneldeki iOS simülatörünün ya da Android emülatörünün ekranını görür, dokunur ve yazar. Ekran görüntüsündeki kişisel bilgiler süzülmez. Yazılan metin cihazın panosundan geçebilir. Cihaz sekmesindeki **Durdur** düğmesi bu erişimi kapatır.
+Claude's browser tools use the open page with your session: they read, click and
+type. The values of password, one-time code and card fields are hidden in the
+tool output; screenshots and page text are not filtered. The file upload tool
+accepts only files that are not hidden and are in the project folder or in
+folders you added under **Settings → Browser**. The `Meta+v` key pastes the text
+on the system clipboard into the page. The inspection tool can read the structure
+of the page on any site; it does not return cookies, data stored by the site or
+hidden fields. The JavaScript tool is off at first except on localhost. If you
+turn it on under **Settings → Browser**, Claude can send requests in your name on
+sites you are signed in to and read the data those sites store.
 
-**Ayarlar → Tarayıcı** bölümünde hedef hesabı ve siteleri kontrol et. Site seçimi alt alan adlarını gruplayabilir. Aktarılan çerezler oturum açma yetkisi verebilir. Chrome aktarımı sırasında geçici bir veritabanı kopyası oluşturulur ve işlem sonunda silinmeye çalışılır. Safari için Tam Disk Erişimi verirsen bu izin terminal komutlarını da etkileyebilir. Aktarımdan sonra gerekmiyorsa izni kaldır.
+Claude's device tools see the screen of the iOS simulator or Android emulator in
+the side panel, tap on it and type. Personal information in screenshots is not
+filtered. Typed text can pass through the device's clipboard. The **Stop** button
+in the device tab turns this access off.
 
-**Aktarılanları sil** yeni aktarımlarda alan adı, yol ve çerez adı eşleşen kayıtları siler. Aynı kimlikle yenilenen çerez de silinir. Eski sürümlerde yalnızca site adları kaydedildiği için onayda belirtilen eski sitelerdeki tüm çerezler silinir. Bu işlem kaynak tarayıcıyı, diğer hesapları veya sitelerin yerel depolamasını temizlemez. Oturumu kesin olarak sonlandırmak için ilgili hizmetten çıkış yap.
+Check the target account and the sites under **Settings → Browser**. Choosing a
+site can include its subdomains. Imported cookies can grant signed-in access.
+During an import from Chrome, a temporary copy of the database is created, and
+Kokpit tries to delete it at the end. If you grant Full Disk Access for Safari,
+the permission can also apply to terminal commands. Remove it after the import if
+you no longer need it.
 
-Hesabı kaldırırken **Tarayıcı verilerini temizle ve kaldır** seçeneği o hesabın
-Kokpit çerezlerini ve site verilerini temizler. Claude hesap klasörü ve kaynak
-tarayıcıdaki veriler korunur.
+For newer imports, **Delete imported cookies** deletes the records whose domain,
+path and cookie name match. A cookie that was renewed with the same identity is
+deleted too. Older versions recorded only the site names, so all cookies of the
+older sites named in the confirmation are deleted. This does not clear the source
+browser, other accounts or the sites' local storage. To end a session for
+certain, sign out of the service itself.
 
-## Telefondan erişim
+When you remove an account, **Clear browser data and remove** clears that
+account's Kokpit cookies and site data. The Claude account folder and the data in
+the source browser are kept.
 
-Erişim varsayılan olarak kapalıdır. Açıldığında eşleşen telefon tüm projeleri, terminal çıktılarını ve konuşmaları görebilir, terminalde komut çalıştırabilir. Erişimi yalnızca güvendiğin cihazlara ver.
+## Access from the phone
 
-- Mac’te çalışan Tailscale ve komut satırı aracı gerekir. Kokpit yerel Tailscale durumunu etkin tünel adresiyle karşılaştırır. Doğrulama sağlanamazsa dinleme ve çıktı yakalama durur. Ağ durumu yaklaşık 10 saniyede bir denetlenir.
-- Bu sürümde telefon ve Mac, Tailscale üzerinden eşleştirme anahtarından türetilen bir anahtarla TLS kullanır. Önce Mac, sonra iPhone uygulamasını güncelle. Önceki sürümün şifresiz WebSocket bağlantısı desteklenmez.
-- Erişim açıkken doğrulanan bağlantı adresinde sunucu çalıştığı sürece, telefon bağlı olmasa da terminal akışı için geçici dosyalar ve bellekte sekme başına son 384 KiB tutulabilir. Bu işlem terminal çıktısını saklama tercihinden bağımsızdır. Uygulama beklenmedik şekilde kapanırsa geçici dosyalar bir sonraki açılışa kadar kalabilir.
-- Eşleştirme kodu bir paroladır. QR kodunu tercih et. Bağlantıyı panoya kopyalarsan başka uygulamalar ve pano yöneticileri okuyabilir. Kokpit açık kaldığı sürece pano değişmediyse 60 saniye sonra temizlenir. Kodun kendisi geçerliliğini korur.
-- Mac anahtarı `remote-token` dosyasında tutar. iPhone’da yeni eşleştirmeler yalnızca cihaz kilidi açıkken erişilebilen Anahtar Zinciri kaydına yazılır.
-- **Ayarlar → Telefon** üzerinden erişimi kapatmak bağlantıları keser ve anahtarı korur. Telefon kaybolduysa veya kod paylaşıldıysa **Eşleştirmeyi sıfırla** ile tüm eski eşleştirmeleri iptal et. Yeni anahtar kaydedilemezse erişim kapalı kalır. Hata giderildikten sonra yeniden sıfırla.
-- **Kodsuz eşleştirme** varsayılan olarak kapalıdır. Açıkken Mac, telefon bağlantı kapısının bir üstündeki kapıda (varsayılan 47616) yalnızca Tailscale adresinden eşleştirme isteği dinler. Her istek Mac’te sorulur ve yalnızca onaylanınca anahtar gönderilir. Onaylanmayan cihaz bir dakika yeniden soramaz. Anahtar, iki ucun geçici X25519 anahtarlarından türetilen sırla şifrelenir. Mac ayrıca adını ve Tailscale adresini bağlı olduğu yerel ağda Bonjour ile duyurur; aynı ağdaki herkes bunu görebilir.
-- iPhone paylaşım eklentisi eşleştirme anahtarlarını uygulamayla ortak Anahtar Zinciri grubundan okur. Mac’e o an gönderilemeyen görseller uygulamanın ortak klasöründe (App Group) bekler; gönderilince, sen silince ya da o Mac’in eşleştirmesini kaldırınca silinir. Paylaşılan görseller Mac’te geçici klasöre (`kokpit-birakilan`) kaydedilir. Açık Claude sekmelerinin proje adı ve başlığı paylaşım menüsü önerisi olarak iOS’a bildirilir; sekme kapanınca, uygulama o sırada kapalıysa Mac’e ilk bağlandığında öneri silinir.
+Access is off by default. When it is on, a paired phone can see all projects,
+terminal output and conversations, and can run commands in the terminal. Give
+access only to devices you trust.
+
+- Tailscale must be running on the Mac, and its command line tool is required.
+  Kokpit compares the local Tailscale status with the address of the active
+  tunnel. If this cannot be verified, listening and output capture stop. The
+  network status is checked about every 10 seconds.
+- In this version, the phone and the Mac use TLS over Tailscale with a key
+  derived from the pairing key. Update the Mac app first, then the iPhone app.
+  The unencrypted WebSocket connection of the previous version is not supported.
+- While access is on and the server is running on the verified address, temporary
+  files for the terminal stream and the last 384 KiB per tab in memory can be
+  kept, even when no phone is connected. This does not depend on the setting for
+  keeping terminal output. If the app quits unexpectedly, the temporary files can
+  remain until the next launch.
+- The pairing code is a password. Prefer the QR code. If you copy the link to the
+  clipboard, other apps and clipboard managers can read it. If Kokpit stays open
+  and the clipboard has not changed, it is cleared after 60 seconds. The code
+  itself stays valid.
+- The Mac keeps the key in the `remote-token` file. On the iPhone, new pairings
+  are written only to a Keychain item that can be read while the device is
+  unlocked.
+- Turning access off under **Settings → Phone** drops the connections and keeps
+  the key. If you lost the phone or the code was shared, use **Reset pairing** to
+  cancel all earlier pairings. If the new key cannot be saved, access stays off.
+  Reset again once the problem is fixed.
+- **Pairing without a code** is off by default. While it is on, the Mac listens
+  for pairing requests on the port one above the phone connection port (47616 by
+  default), on its Tailscale address only. Every request is shown on the Mac, and
+  the key is sent only after you approve it. A device that was not approved cannot
+  ask again for one minute. The key is encrypted with a secret derived from the
+  temporary X25519 keys of the two ends. The Mac also announces its name and
+  Tailscale address with Bonjour on the local network it is connected to; everyone
+  on the same network can see this.
+- The iPhone share extension reads the pairing keys from the Keychain group it
+  shares with the app. Images that cannot be sent to the Mac right away wait in
+  the app's shared folder (App Group); they are deleted when they are sent, when
+  you delete them or when you remove that Mac's pairing. Shared images are saved
+  to a temporary folder on the Mac (`kokpit-birakilan`). The project name and
+  title of open Claude tabs are given to iOS as share sheet suggestions. A
+  suggestion is deleted when its tab closes or, if the app was closed at that
+  moment, the next time it connects to the Mac.

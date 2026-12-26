@@ -147,7 +147,7 @@ Her çalıştırmada yeni bir örnek oluşturulur.
 Yeni kurulumlarda terminal kaydı, yeni hesapla ayar paylaşımı, canlı limit
 sorgusu ve telefondan erişim kapalıdır. Aynı hesabı kullanan projeler tarayıcı
 verilerini paylaşır. Çerez aktarımı, Claude’a oturum açtığın sitelerde işlem
-yapma yetkisi verebilir. [Verilerin nerede saklandığını ve nasıl silindiğini incele.](PRIVACY.md)
+yapma yetkisi verebilir. [Verilerin nerede saklandığını ve nasıl silindiğini incele.](PRIVACY.tr.md)
 
 iPhone uygulaması Mac’te komut çalıştırabilir. Telefondan erişimi açana kadar
 kapalı kalır.
