@@ -21,6 +21,20 @@ enum RemoteNetwork {
         }.value
     }
 
+    /// Bu Mac'in Tailscale adı (`mac.tailnet.ts.net`, sondaki nokta olmadan); MagicDNS kapalıysa ya da ad geçersizse `nil`.
+    static func tailnetName(status: Data) -> String? {
+        guard let info = try? JSONSerialization.jsonObject(with: status) as? [String: Any],
+              let node = info["Self"] as? [String: Any], var name = (node["DNSName"] as? String)?.lowercased() else { return nil }
+        if name.hasSuffix(".") { name.removeLast() }
+        return RemotePairing.isTailnetName(name) ? name : nil
+    }
+
+    static func tailscaleName() async -> String? {
+        await Task.detached(priority: .utility) {
+            tailscale(["status", "--json", "--peers=false"]).flatMap(tailnetName(status:))
+        }.value
+    }
+
     /// Ağdaki diğer çevrimiçi Mac'ler; telefon eşleştirme listesinde gösterir.
     static func macPeers() async -> [RemotePeer] {
         await Task.detached(priority: .utility) {
@@ -153,6 +167,7 @@ final class RemoteAccess {
     private var capture: TerminalCapture?
     private var watcher: Task<Void, Never>?
     private let addressProvider: @Sendable () async -> String?
+    private let nameProvider: @Sendable () async -> String?
     private var token: String?
     /// Dinlenen adresler; boşsa sunucu kapalı.
     private(set) var addresses: [String] = []
@@ -163,8 +178,10 @@ final class RemoteAccess {
 
     init(store: WorkspaceStore, usage: UsageMonitor, workspace: URL, temporary: URL, sleepLock: SleepLock? = nil,
          addressProvider: @escaping @Sendable () async -> String? = { await RemoteNetwork.tailscaleAddress() },
+         nameProvider: @escaping @Sendable () async -> String? = { await RemoteNetwork.tailscaleName() },
          approver: @escaping PairingDesk.Approver = PairingDesk.ask) {
         self.addressProvider = addressProvider
+        self.nameProvider = nameProvider
         self.approver = approver
         self.store = store
         self.usage = usage
@@ -232,6 +249,11 @@ final class RemoteAccess {
         tailscale = address
         addresses = [address]
         self.server = server
+        // Ad, telefona giden duruma girer; telefon onunla bağlanınca VPN'i iOS açabilir.
+        Task { [weak server, nameProvider] in
+            let name = await nameProvider()
+            server?.tailnetName = name
+        }
         applyPairingRequests()
         let tap = TerminalTap(base: tapBase) { [weak server] sessionID, data in
             // Parçalar sırayla işlenmek zorundadır; ana kuyruk sırayı korur.

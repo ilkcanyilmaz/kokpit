@@ -63,7 +63,8 @@ final class ShareModel {
             }
             // Mac'e bir kez ulaşılamadıysa kalanlar beklemeden sıraya girer.
             let outcome: AttachmentSender.Outcome = queued > 0 ? .unreachable
-                : await AttachmentSender.send(prepared.data, name: prepared.name, session: session, to: pairing, device: UIDevice.current.name)
+                : await AttachmentSender.send(prepared.data, name: prepared.name, session: session, to: pairing, device: UIDevice.current.name,
+                                              tailnetName: MobileSettings.connectsByTailnetName ? ShareBox.tailnetName(host: host) : nil)
             switch outcome {
             case .sent:
                 sent += 1

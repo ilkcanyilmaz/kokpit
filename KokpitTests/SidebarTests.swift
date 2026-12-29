@@ -33,7 +33,8 @@ import Testing
 
     private func show() async throws -> NSOutlineView {
         let usage = UsageMonitor(archive: LimitArchive(file: folder.appending(path: "limits.json")), home: folder)
-        window.contentView = NSHostingView(rootView: NavigationSplitView { SidebarView(store: store, usage: usage) } detail: { Color.clear })
+        let macs = RemoteMacs(store: store, workspace: folder.appending(path: "workspace.json"), peers: { [] })
+        window.contentView = NSHostingView(rootView: NavigationSplitView { SidebarView(store: store, usage: usage, macs: macs) } detail: { Color.clear })
         for _ in 0..<100 where table == nil { try await Task.sleep(for: .milliseconds(20)) }
         return try #require(table)
     }

@@ -26,6 +26,19 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// Bir oturuma bağlı olmayan bildirim (eklentilerden gelenler gibi); tıklanınca yalnızca Kokpit öne gelir.
+    func post(title: String, body: String, identifier: String) {
+        Task {
+            let center = UNUserNotificationCenter.current()
+            guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body
+            content.sound = .default
+            try? await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
+        }
+    }
+
     func clear(_ sessionID: Session.ID) {
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [sessionID.uuidString])
     }

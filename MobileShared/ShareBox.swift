@@ -18,6 +18,8 @@ enum ShareBox {
         var host: String
         var name: String
         var targets: [Target]
+        /// Mac'in Tailscale adı; eklenti, ayar açıksa önce bununla bağlanır.
+        var tailnetName: String?
         var id: String { host }
     }
 
@@ -45,6 +47,11 @@ enum ShareBox {
     static func loadMacs(in folder: URL? = container) -> [Mac] {
         guard let file = folder?.appending(path: "macs.json"), let data = try? Data(contentsOf: file) else { return [] }
         return (try? JSONDecoder().decode([Mac].self, from: data)) ?? []
+    }
+
+    /// Son bilinen Tailscale adı; Mac henüz bağlanmadıysa önceki açılıştan kalan kayıttan okunur.
+    static func tailnetName(host: String, in folder: URL? = container) -> String? {
+        loadMacs(in: folder).first { $0.host == host }?.tailnetName
     }
 
     // MARK: Bekleyen paylaşımlar

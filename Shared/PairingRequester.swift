@@ -1,9 +1,8 @@
 import CryptoKit
 import Foundation
 import Network
-import UIKit
 
-/// Ağdaki bir Mac'ten QR kodsuz eşleştirme ister (`PairingRequest`): Mac'teki kişi onaylarsa eşleştirme bilgisi gelir.
+/// Ağdaki bir Mac'ten QR kodsuz eşleştirme ister (telefondan ya da başka bir Mac'ten) (`PairingRequest`): Mac'teki kişi onaylarsa eşleştirme bilgisi gelir.
 @MainActor
 final class PairingRequester {
     enum Outcome: Equatable {
@@ -17,8 +16,9 @@ final class PairingRequester {
     private let exchange = PairingRequest.Exchange()
     private var secret: SymmetricKey?
 
-    /// `host`: Mac'in Tailscale adresi ya da adı. Mac'te onay beklenirken `onAsking` çağrılır.
-    func request(host: String, remotePort: UInt16 = RemoteProtocol.defaultPort, proxy: ProxyConfiguration?,
+    /// `host`: Mac'in Tailscale adresi. `device`: Mac'teki onay penceresinde görünen ad (Tailscale adı bilinmiyorsa).
+    /// Mac'te onay beklenirken `onAsking` çağrılır.
+    func request(host: String, remotePort: UInt16 = RemoteProtocol.defaultPort, device: String, proxy: ProxyConfiguration?,
                  onAsking: @escaping @MainActor () -> Void) async -> Outcome {
         await withCheckedContinuation { continuation in
             self.continuation = continuation
@@ -27,7 +27,7 @@ final class PairingRequester {
             let phoneKey = exchange.publicKey
             socket.onReady = { [weak self, weak socket] in
                 guard let self, let socket, self.socket === socket else { return }
-                let device = String(UIDevice.current.name.prefix(PairingRequest.deviceNameLimit))
+                let device = String(device.prefix(PairingRequest.deviceNameLimit))
                 if let data = RemoteCoding.encode(PairingRequest.PhoneMessage.request(device: device, key: phoneKey, version: RemoteProtocol.version, language: AppLanguage.current)) {
                     socket.send(data)
                 }
@@ -86,5 +86,5 @@ final class PairingRequester {
         continuation = nil
     }
 
-    private static let unreachable = String(localized: "Mac’e ulaşılamadı. Mac açık mı ve Kokpit › Ayarlar › Telefon’da “Telefon kodsuz eşleştirme isteyebilsin” açık mı?")
+    private static let unreachable = String(localized: "Mac’e ulaşılamadı. Mac açık mı ve Kokpit › Ayarlar › Uzaktan erişim’de “Cihazlar kodsuz eşleştirme isteyebilsin” açık mı?")
 }

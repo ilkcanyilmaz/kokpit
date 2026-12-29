@@ -276,18 +276,18 @@
         }
       }
     },
-    "Aynı Wi-Fi’deki Mac’ler burada listelenir. Uygulamadaki Tailscale açıksa ya da bir Mac eşleştiyse ağdaki bütün Mac’ler görünür. Mac’te Kokpit › Ayarlar › Telefon’da kodsuz eşleştirme açık olmalı." : {
+    "Aynı Wi-Fi’deki Mac’ler burada listelenir. Uygulamadaki Tailscale açıksa ya da bir Mac eşleştiyse ağdaki bütün Mac’ler görünür. Mac’te Kokpit › Ayarlar › Uzaktan erişim’de kodsuz eşleştirme açık olmalı." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aynı Wi-Fi’deki Mac’ler burada listelenir. Uygulamadaki Tailscale açıksa ya da bir Mac eşleştiyse ağdaki bütün Mac’ler görünür. Mac’te Kokpit › Ayarlar › Telefon’da kodsuz eşleştirme açık olmalı."
+            "value" : "Aynı Wi-Fi’deki Mac’ler burada listelenir. Uygulamadaki Tailscale açıksa ya da bir Mac eşleştiyse ağdaki bütün Mac’ler görünür. Mac’te Kokpit › Ayarlar › Uzaktan erişim’de kodsuz eşleştirme açık olmalı."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Macs on the same Wi-Fi are listed here. If Tailscale in this app is on or a Mac is already paired, all Macs on the network appear. Pairing without a code must be on in Kokpit › Settings › Phone on the Mac."
+            "value" : "Macs on the same Wi-Fi are listed here. If Tailscale in this app is on or a Mac is already paired, all Macs on the network appear. Pairing without a code must be on in Kokpit › Settings › Remote access on the Mac."
           }
         }
       }
@@ -2084,6 +2084,22 @@
         }
       }
     },
+    "Kokpit ve paylaşım Mac’e Tailscale adıyla bağlanır; VPN kapalıysa iOS onu açar. Tailscale uygulamasında Ayarlar › VPN On Demand açık, kurallar “Do Nothing” ve MagicDNS eşleştirme açık olmalı. Ad bilinmiyor ya da çözülemiyorsa IP adresi denenir. VPN kendiliğinden kapanmaz." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kokpit ve paylaşım Mac’e Tailscale adıyla bağlanır; VPN kapalıysa iOS onu açar. Tailscale uygulamasında Ayarlar › VPN On Demand açık, kurallar “Do Nothing” ve MagicDNS eşleştirme açık olmalı. Ad bilinmiyor ya da çözülemiyorsa IP adresi denenir. VPN kendiliğinden kapanmaz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kokpit and sharing connect to the Mac by its Tailscale name; if the VPN is off, iOS turns it on. In the Tailscale app, Settings › VPN On Demand must be on, its rules set to “Do Nothing”, and MagicDNS matching on. If the name is unknown or cannot be resolved, the IP address is tried. The VPN does not turn itself off."
+          }
+        }
+      }
+    },
     "kokpit://pair?…" : {
       "localizations" : {
         "tr" : {
@@ -2612,18 +2628,18 @@
         }
       }
     },
-    "Mac’e ulaşılamadı. Mac açık mı ve Kokpit › Ayarlar › Telefon’da “Telefon kodsuz eşleştirme isteyebilsin” açık mı?" : {
+    "Mac’e ulaşılamadı. Mac açık mı ve Kokpit › Ayarlar › Uzaktan erişim’de “Cihazlar kodsuz eşleştirme isteyebilsin” açık mı?" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac’e ulaşılamadı. Mac açık mı ve Kokpit › Ayarlar › Telefon’da “Telefon kodsuz eşleştirme isteyebilsin” açık mı?"
+            "value" : "Mac’e ulaşılamadı. Mac açık mı ve Kokpit › Ayarlar › Uzaktan erişim’de “Cihazlar kodsuz eşleştirme isteyebilsin” açık mı?"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac could not be reached. Is the Mac on, and is “Let phones ask to pair without a code” on in Kokpit › Settings › Phone?"
+            "value" : "The Mac could not be reached. Is the Mac on, and is “Let devices ask to pair without a code” on in Kokpit › Settings › Remote access?"
           }
         }
       }
@@ -2788,18 +2804,18 @@
         }
       }
     },
-    "Mac’te Kokpit → Ayarlar → Telefon bölümünde **Telefondan erişime izin ver** seçeneğini aç." : {
+    "Mac’te Kokpit → Ayarlar → Uzaktan erişim bölümünde **Telefon ve Mac'lerden erişime izin ver** seçeneğini aç." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac’te Kokpit → Ayarlar → Telefon bölümünde **Telefondan erişime izin ver** seçeneğini aç."
+            "value" : "Mac’te Kokpit → Ayarlar → Uzaktan erişim bölümünde **Telefon ve Mac'lerden erişime izin ver** seçeneğini aç."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "On the Mac, turn on **Allow access from the phone** in Kokpit → Settings → Phone."
+            "value" : "On the Mac, turn on **Allow access from phones and Macs** in Kokpit → Settings → Remote access."
           }
         }
       }
@@ -2820,18 +2836,18 @@
         }
       }
     },
-    "Mac'te Kokpit'in açık olduğuna, Kokpit › Ayarlar › Telefon'da da erişimin açık ve durumun “Bağlantı bekleniyor” olduğuna bak." : {
+    "Mac'te Kokpit'in açık olduğuna, Kokpit › Ayarlar › Uzaktan erişim'de de erişimin açık ve durumun “Bağlantı bekleniyor” olduğuna bak." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac'te Kokpit'in açık olduğuna, Kokpit › Ayarlar › Telefon'da da erişimin açık ve durumun “Bağlantı bekleniyor” olduğuna bak."
+            "value" : "Mac'te Kokpit'in açık olduğuna, Kokpit › Ayarlar › Uzaktan erişim'de de erişimin açık ve durumun “Bağlantı bekleniyor” olduğuna bak."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "On the Mac, check that Kokpit is open. In Kokpit › Settings › Phone, access must be on and the status must be “Waiting for a connection”."
+            "value" : "On the Mac, check that Kokpit is open. In Kokpit › Settings › Remote access, access must be on and the status must be “Waiting for a connection”."
           }
         }
       }
@@ -3744,6 +3760,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign in to Tailscale"
+          }
+        }
+      }
+    },
+    "Tailscale'i gerektiğinde aç" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscale'i gerektiğinde aç"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on Tailscale when needed"
           }
         }
       }

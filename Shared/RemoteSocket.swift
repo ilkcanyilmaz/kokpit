@@ -79,8 +79,12 @@ final class RemoteSocket {
         return RemoteSocket(connection: NWConnection(to: endpoint, using: parameters), requiresKey: false)
     }
 
+    /// Ağ yokken (`.waiting`) bağlantı hemen düşürülmesin mi. Ad ile bağlanırken iOS VPN'i açarken bağlantı bir süre
+    /// bekler; VPN gelince kendiliğinden sürer. Süre sınırını çağıran koyar.
+    private var waitsForNetwork = false
+
     /// `proxy` verilirse bağlantı onun üzerinden kurulur (telefonda gömülü Tailscale'in yerel vekili).
-    convenience init(host: String, port: UInt16, token: String, proxy: ProxyConfiguration? = nil) {
+    convenience init(host: String, port: UInt16, token: String, proxy: ProxyConfiguration? = nil, waitsForNetwork: Bool = false) {
         // WebSocket el sıkışması adres ister; bu yüzden uç nokta `wss://` adresi olarak verilir.
         let fallback = NWEndpoint.hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port) ?? 80)
         let endpoint = URL(string: "wss://\(host):\(port)/").map { NWEndpoint.url($0) } ?? fallback
@@ -91,6 +95,7 @@ final class RemoteSocket {
             parameters.setPrivacyContext(context)
         }
         self.init(connection: NWConnection(to: endpoint, using: parameters))
+        self.waitsForNetwork = waitsForNetwork
     }
 
     func start() {
@@ -108,7 +113,8 @@ final class RemoteSocket {
                     self.wasReady = true
                     self.onReady?()
                     self.receive()
-                case .failed(let error), .waiting(let error): self.finish(self.ending(for: error))
+                case .failed(let error): self.finish(self.ending(for: error))
+                case .waiting(let error): if !self.waitsForNetwork { self.finish(self.ending(for: error)) }
                 case .cancelled: self.finish(.dropped)
                 default: break
                 }

@@ -41,6 +41,9 @@ final class RemoteClient {
     @ObservationIgnored var onPrompt: ((UUID) -> Void)?
     @ObservationIgnored private var attachWaiters: [UUID: CheckedContinuation<AttachmentSender.Outcome, Never>] = [:]
     @ObservationIgnored private var attempt = 0
+    /// Son denemede Tailscale adı kullanıldı ve bağlantı kurulamadı; sıradaki deneme IP adresiyle yapılır.
+    @ObservationIgnored private var nameFailed = false
+    @ObservationIgnored private var usedName = false
     @ObservationIgnored private var socket: RemoteSocket?
     @ObservationIgnored private var retry: Task<Void, Never>?
     @ObservationIgnored private var heartbeat: Task<Void, Never>?
@@ -180,10 +183,17 @@ final class RemoteClient {
         phase = .connecting
         attempt += 1
         guard tailnet.isEnabled else {
-            open(pairing, proxy: nil)
+            // Sistemin Tailscale'i kullanılıyorsa önce ad denenir: iOS VPN'i ada bağlanınca açabilir. Ad başarısız
+            // olursa bir sonraki deneme IP'yle yapılır, o da olmazsa yeniden ad.
+            let name = snapshot.tailnetName ?? ShareBox.tailnetName(host: pairing.host)
+            let hosts = pairing.hosts(tailnetName: name, prefersName: MobileSettings.connectsByTailnetName)
+            usedName = hosts.count > 1 && !nameFailed
+            nameFailed = false
+            open(pairing, proxy: nil, host: usedName ? hosts[0] : pairing.host)
             watchHandshake(attempt)
             return
         }
+        usedName = false
         // Düğüm henüz ağda değilse beklenir; ağa katılınca `tailnetCameUp` yeniden dener.
         tailnet.startIfEnabled()
         guard tailnet.isRunning else { return }
@@ -201,8 +211,9 @@ final class RemoteClient {
         }
     }
 
-    private func open(_ pairing: RemotePairing, proxy: ProxyConfiguration?) {
-        let socket = RemoteSocket(host: pairing.host, port: pairing.port, token: pairing.token, proxy: proxy)
+    private func open(_ pairing: RemotePairing, proxy: ProxyConfiguration?, host: String? = nil) {
+        let host = host ?? pairing.host
+        let socket = RemoteSocket(host: host, port: pairing.port, token: pairing.token, proxy: proxy, waitsForNetwork: host != pairing.host)
         self.socket = socket
         socket.onReady = { [weak self, weak socket] in
             guard let self, let socket, self.socket === socket else { return }
@@ -230,6 +241,7 @@ final class RemoteClient {
 
     private func fail(_ problem: ConnectionProblem) {
         heartbeat?.cancel()
+        if usedName, phase == .connecting { nameFailed = true }
         // Vekil ölmüşse düğüm yeniden başlar ve ağa katılınca bağlanılır.
         if tailnet.connectionFailed(proxyIsDown: problem == .tailnetDown) {
             self.problem = nil
@@ -301,6 +313,8 @@ final class RemoteClient {
             finishAttach(id, error.map(AttachmentSender.Outcome.rejected) ?? .sent)
         case .macs(let macs):
             nearby = macs
+        case .changes, .fileDiff:
+            break
         }
     }
 

@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// Ayarlar › Telefon: uzaktan erişimi açar, eşleştirme kodunu gösterir.
+/// Ayarlar › Uzaktan erişim. Üstte gelen bağlantılar: telefon ve başka Mac'ler bu Mac'e bağlanır, eşleştirme kodu
+/// buradadır. Altta giden bağlantılar: bu Mac başka Mac'lerdeki Kokpit'e bağlanır (`RemoteMacsSection`).
 struct RemoteSettingsView: View {
     @Bindable var store: WorkspaceStore
     let remote: RemoteAccess
+    let macs: RemoteMacs
     @State private var confirmsReset = false
     @State private var copied = false
     @State private var revealed = false
@@ -12,13 +14,13 @@ struct RemoteSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Telefondan erişime izin ver", isOn: $store.preferences.remoteAccess)
+                Toggle("Telefon ve Mac'lerden erişime izin ver", isOn: $store.preferences.remoteAccess)
                 if store.preferences.remoteAccess {
                     LabeledContent("Durum") {
                         if remote.addresses.isEmpty {
                             Label("Dinlenemiyor", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                         } else if remote.clientCount > 0 {
-                            Label("\(remote.clientCount) telefon bağlı", systemImage: "iphone").foregroundStyle(.green)
+                            Label("\(remote.clientCount) cihaz bağlı", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                         } else {
                             Text("Bağlantı bekleniyor").foregroundStyle(.secondary)
                         }
@@ -34,13 +36,13 @@ struct RemoteSettingsView: View {
                     Text(failure).font(.caption).foregroundStyle(.red)
                 }
             } header: {
-                Text("Uzaktan erişim")
+                Text("Bu Mac'e erişim")
             } footer: {
-                Text("Telefon, Mac’teki sekmeleri görebilir ve terminalde komut çalıştırabilir. İki cihazda aynı Tailscale ağına bağlan. Erişimi kapattığında Kokpit uzak bağlantıları durdurur.")
+                Text("Eşleşen telefon ya da Mac, bu Mac’teki sekmeleri görebilir ve terminalde komut çalıştırabilir. İki cihazda aynı Tailscale ağına bağlan. Erişimi kapattığında Kokpit uzak bağlantıları durdurur.")
             }
             if store.preferences.remoteAccess, let pairing = remote.pairing {
                 Section {
-                    Toggle("Telefon kodsuz eşleştirme isteyebilsin", isOn: $store.preferences.pairingRequests)
+                    Toggle("Cihazlar kodsuz eşleştirme isteyebilsin", isOn: $store.preferences.pairingRequests)
                     Button(revealed ? "Kodu gizle" : "Eşleştirme kodunu göster") { revealed.toggle() }
                     if revealed {
                         HStack(alignment: .top, spacing: 16) {
@@ -63,7 +65,7 @@ struct RemoteSettingsView: View {
                 } header: {
                     Text("Eşleştirme")
                 } footer: {
-                    Text("Kodu gören ve Tailscale ağına erişebilen biri Mac’i yönetebilir. Kodu paylaşma. Panoya kopyalarsan diğer uygulamalar da okuyabilir.\n\nKodsuz eşleştirme açıkken Tailscale ağındaki bir telefon bu Mac’i listeden seçip bağlanmak isteyebilir. Her istek burada sorulur ve sen izin verirsen eşleşir. Bu Mac, aynı Wi-Fi’deki telefonlar bulabilsin diye adını ve Tailscale adresini yerel ağda da duyurur.")
+                    Text("Kodu gören ve Tailscale ağına erişebilen biri Mac’i yönetebilir. Kodu paylaşma. Panoya kopyalarsan diğer uygulamalar da okuyabilir.\n\nKodsuz eşleştirme açıkken Tailscale ağındaki bir telefon ya da Mac bu Mac’i listeden seçip bağlanmak isteyebilir. Her istek burada sorulur ve sen izin verirsen eşleşir. Bu Mac, aynı Wi-Fi’deki telefonlar bulabilsin diye adını ve Tailscale adresini yerel ağda da duyurur.")
                 }
             }
             Section {
@@ -71,6 +73,7 @@ struct RemoteSettingsView: View {
             } footer: {
                 Text("Erişimi kapatmak anahtarı korur. Telefonunu kaybedersen eski kodu geçersiz kılmak için eşleştirmeyi sıfırla.")
             }
+            RemoteMacsSection(store: store, macs: macs)
         }
         .formStyle(.grouped)
         .frame(width: 604, height: 620)
@@ -91,7 +94,7 @@ struct RemoteSettingsView: View {
             }
             Button("Vazgeç", role: .cancel) {}
         } message: {
-            Text("Eşleşmiş bütün telefonların bağlantısı kesilir. Yeni kodu tekrar taramak gerekir.")
+            Text("Eşleşmiş bütün telefonların ve Mac'lerin bağlantısı kesilir. Yeniden eşleştirmek gerekir.")
         }
     }
 

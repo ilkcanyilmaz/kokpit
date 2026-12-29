@@ -35,15 +35,15 @@ struct LaunchView: View {
             }
             VStack(spacing: 0) {
                 if let project {
-                    LaunchAction("agent", String(localized: "Claude oturumu aç"), "⌘T") { store.addSession(.claude, to: project.id) }
+                    LaunchAction("agent", String(localized: "Claude oturumu aç"), Shortcuts.shared.hint(for: .newClaudeTab)) { store.addSession(.claude, to: project.id) }
                     Divider().padding(.leading, 44)
-                    LaunchAction("terminal", String(localized: "Terminal aç"), "⌥⌘T") { store.addSession(.shell, to: project.id) }
+                    LaunchAction("terminal", String(localized: "Terminal aç"), Shortcuts.shared.hint(for: .newTerminalTab)) { store.addSession(.shell, to: project.id) }
                     Divider().padding(.leading, 44)
-                    LaunchAction("branch", String(localized: "Ayrı çalışma kopyasında görev aç"), "⇧⌘T") { store.isNamingWorktree = true }
+                    LaunchAction("branch", String(localized: "Ayrı çalışma kopyasında görev aç"), Shortcuts.shared.hint(for: .newTask)) { store.isNamingWorktree = true }
                 } else {
-                    LaunchAction("folder-add", String(localized: "Proje klasörü aç…"), "⌘O") { store.isPickingProject = true }
+                    LaunchAction("folder-add", String(localized: "Proje klasörü aç…"), Shortcuts.shared.hint(for: .addProject)) { store.isPickingProject = true }
                     Divider().padding(.leading, 44)
-                    LaunchAction("cockpit", String(localized: "Başlangıç rehberi"), "⌘?") { openWindow(id: "help") }
+                    LaunchAction("cockpit", String(localized: "Başlangıç rehberi"), Shortcuts.shared.hint(for: .help)) { openWindow(id: "help") }
                 }
             }.padding(4).card()
             Button { store.isPaletteOpen = true } label: {
@@ -51,7 +51,7 @@ struct LaunchView: View {
                     Glyph("search", 14)
                     Text("Komut paleti")
                     Spacer()
-                    Text("⌘K").monospaced()
+                    Text(verbatim: Shortcuts.shared.hint(for: .commandPalette)).monospaced()
                 }.contentShape(Rectangle())
             }
             .buttonStyle(.plain)

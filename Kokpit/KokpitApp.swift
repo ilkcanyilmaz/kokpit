@@ -7,6 +7,7 @@ struct KokpitApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var services = AppServices()
     private var store: WorkspaceStore { services.store }
+    private var shortcuts: Shortcuts { services.shortcuts }
 
     private var sideContext: SideContext {
         SideContext(store: store, browsers: services.browsers, turns: services.turns, devices: services.devices, files: services.files)
@@ -38,7 +39,7 @@ struct KokpitApp: App {
 
     var body: some Scene {
         Window("Kokpit", id: "main") {
-            ContentView(store: store, browsers: services.browsers, usage: services.usage, turns: services.turns, sleep: services.sleep, performance: services.performance, devices: services.devices, files: services.files)
+            ContentView(store: store, browsers: services.browsers, usage: services.usage, turns: services.turns, sleep: services.sleep, performance: services.performance, devices: services.devices, files: services.files, macs: services.macs)
                 .environment(\.locale, AppLanguage.locale)
                 .frame(minWidth: 760, minHeight: 440)
                 .modifier(HelpLauncher())
@@ -64,13 +65,13 @@ struct KokpitApp: App {
             CommandGroup(after: .pasteboard) {
                 Divider()
                 Button("Bul…") { find(.showFindPanel) }
-                    .keyboardShortcut("f")
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .find))
                 Button("Sonrakini Bul") { find(.next) }
-                    .keyboardShortcut("g")
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .findNext))
                 Button("Öncekini Bul") { find(.previous) }
-                    .keyboardShortcut("g", modifiers: [.command, .shift])
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .findPrevious))
                 Button("Bul ve Değiştir…") { services.files.current?.active?.openFind(replacing: true) }
-                    .keyboardShortcut("f", modifiers: [.command, .option])
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .findAndReplace))
                     .disabled(services.files.isEmpty)
                 Button("Projede Ara…") {
                     guard let project = store.selectedProject else { return }
@@ -78,91 +79,91 @@ struct KokpitApp: App {
                     if model.projectID == project.id, services.files.current == nil { store.openSideTab(.files, for: project.id) }
                     model.beginSearch()
                 }
-                .keyboardShortcut("f", modifiers: [.command, .shift])
+                .keyboardShortcut(shortcuts.keyboardShortcut(for: .searchProject))
                 .disabled(store.selectedProject == nil)
                 Button("Satıra Git…") { store.quickOpenQuery = ":" }
-                    .keyboardShortcut("l")
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .goToLine))
                     .disabled(services.files.isEmpty)
                 Button("Yorum Satırı Yap ya da Kaldır") { services.files.focused?.active?.editor?.toggleComment() }
-                    .keyboardShortcut("/")
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .toggleComment))
                     .disabled(services.files.isEmpty)
             }
             CommandGroup(replacing: .saveItem) {
                 Button("Kaydet") { services.files.current?.active?.save() }
-                    .keyboardShortcut("s")
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .save))
                     .disabled(services.files.isEmpty)
             }
             CommandGroup(after: .toolbar) {
                 Group {
                     Button("Tarayıcı") { store.toggleSideTab(.browser) }
-                        .keyboardShortcut("b")
+                        .keyboardShortcut(shortcuts.keyboardShortcut(for: .toggleBrowser))
                     Button("Değişiklikler") { store.toggleSideTab(.changes) }
-                        .keyboardShortcut("d")
+                        .keyboardShortcut(shortcuts.keyboardShortcut(for: .toggleChanges))
                     Button("Dosyalar") { store.toggleSideTab(.files) }
-                        .keyboardShortcut("e")
+                        .keyboardShortcut(shortcuts.keyboardShortcut(for: .toggleFiles))
                     Button("iOS Simülatörü") { store.toggleSideTab(.device(.ios)) }
-                        .keyboardShortcut("i", modifiers: [.command, .shift])
+                        .keyboardShortcut(shortcuts.keyboardShortcut(for: .toggleIOSSimulator))
                     Button("Android Emülatörü") { store.toggleSideTab(.device(.android)) }
-                        .keyboardShortcut("a", modifiers: [.command, .shift])
+                        .keyboardShortcut(shortcuts.keyboardShortcut(for: .toggleAndroidEmulator))
                     Button("Tasarım") { store.toggleSideTab(.design) }
-                        .keyboardShortcut("e", modifiers: [.command, .shift])
+                        .keyboardShortcut(shortcuts.keyboardShortcut(for: .toggleDesign))
                     Button("Oturumu Yan Panele Al ya da Geri Getir") { store.toggleSideSession() }
-                        .keyboardShortcut("\\")
+                        .keyboardShortcut(shortcuts.keyboardShortcut(for: .toggleSideSession))
                     Divider()
                     let side = store.selectedProject.map { store.side(of: $0) }
                     Button(side?.isShrunk == true ? "Yan Paneli Aç" : "Yan Paneli Küçült") { store.toggleSide() }
-                        .keyboardShortcut("b", modifiers: [.command, .option])
+                        .keyboardShortcut(shortcuts.keyboardShortcut(for: .toggleSidePanel))
                     Button(store.selectedProject.map { store.isSideExpanded($0) } == true ? "Oturumu Göster" : "Yan Paneli Genişlet") { store.toggleSideExpanded() }
-                        .keyboardShortcut(.return, modifiers: [.command, .shift])
+                        .keyboardShortcut(shortcuts.keyboardShortcut(for: .expandSidePanel))
                     Button("Yan Sekmeyi Yeni Pencereye Taşı") {
                         guard let project = store.selectedProject, let chip = sideContext.chips(of: project).first(where: { sideContext.isActive($0, in: project) }) else { return }
                         sideContext.detach(chip, in: project)
                     }
-                    .keyboardShortcut("o", modifiers: [.command, .option])
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .detachSideTab))
                     Divider()
                     Button("Git Alanı") { store.toggleHistory() }
-                        .keyboardShortcut("y")
+                        .keyboardShortcut(shortcuts.keyboardShortcut(for: .toggleGit))
                 }
                 .disabled(store.selectedProject == nil)
                 Divider()
                 Button("Yazıyı Büyüt") { store.preferences.fontSize += 1 }
-                    .keyboardShortcut("+")
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .increaseFontSize))
                 Button("Yazıyı Küçült") { store.preferences.fontSize -= 1 }
-                    .keyboardShortcut("-")
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .decreaseFontSize))
                 Divider()
                 // Hesap sırası ⌘1…⌘9 ile eşleşir; seçili projenin yeni sekmeleri o hesapla açılır.
                 ForEach(Array(store.accounts.prefix(9).enumerated()), id: \.element.id) { index, account in
                     Button("Hesap: \(account.name)") {
                         if let project = store.selectedProject { store.setAccount(account.id, for: project.id) }
                     }
-                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .switchAccountByNumber, key: "\(index + 1)"))
                     .disabled(store.selectedProject == nil)
                 }
             }
             CommandGroup(before: .appTermination) {
-                // VS Code'daki "Reload Window" ile aynı kısayol; Ayarlar › Genel'den açılır.
+                // Başlangıçta kısayolu yok; Ayarlar › Kısayollar'dan verilir (VS Code'daki "Reload Window" gibi ⇧⌘P).
                 Button("Kokpit'i Yeniden Başlat") { Relaunch.request() }
-                    .keyboardShortcut(store.preferences.relaunchShortcut ? KeyboardShortcut("p", modifiers: [.command, .shift]) : nil)
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .relaunch))
             }
-            CommandGroup(replacing: .help) { HelpMenuButton() }
+            CommandGroup(replacing: .help) { HelpMenuButton(shortcut: shortcuts.keyboardShortcut(for: .help)) }
             CommandGroup(replacing: .newItem) {
                 Button("Yeni Claude Sekmesi") { store.addSession(.claude) }
-                    .keyboardShortcut("t")
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .newClaudeTab))
                     .disabled(store.selectedProject == nil)
                 Button("Yeni Terminal Sekmesi") { store.addSession(.shell) }
-                    .keyboardShortcut("t", modifiers: [.command, .option])
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .newTerminalTab))
                     .disabled(store.selectedProject == nil)
                 Button("Yeni Görev (Ayrı Worktree)…") { store.isNamingWorktree = true }
-                    .keyboardShortcut("t", modifiers: [.command, .shift])
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .newTask))
                     .disabled(store.selectedProject == nil)
                 Button("Dosya Aç…") { store.quickOpenQuery = store.quickOpenQuery == nil ? "" : nil }
-                    .keyboardShortcut("p")
-                    .disabled(store.selectedProject == nil || store.showsOverview)
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .openFile))
+                    .disabled(store.selectedProject == nil || store.coversProject)
                 Button("Komut Paleti") { store.isPaletteOpen.toggle() }
-                    .keyboardShortcut("k")
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .commandPalette))
                 Divider()
                 Button("Proje Ekle…") { store.isPickingProject = true }
-                    .keyboardShortcut("o")
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .addProject))
             }
         }
 
@@ -196,7 +197,9 @@ struct KokpitApp: App {
                 Tab("Hesaplar", image: SettingsTab.accounts.image, value: SettingsTab.accounts.rawValue) { AccountsSettingsView(store: store) }
                 Tab("İstemler", image: SettingsTab.prompts.image, value: SettingsTab.prompts.rawValue) { PromptsSettingsView(store: store) }
                 Tab("Tarayıcı", image: SettingsTab.browser.image, value: SettingsTab.browser.rawValue) { BrowserSettingsView(store: store) }
-                Tab("Telefon", image: SettingsTab.phone.image, value: SettingsTab.phone.rawValue) { RemoteSettingsView(store: store, remote: services.remote) }
+                Tab("Uzaktan erişim", image: SettingsTab.phone.image, value: SettingsTab.phone.rawValue) { RemoteSettingsView(store: store, remote: services.remote, macs: services.macs) }
+                Tab("Kısayollar", systemImage: SettingsTab.shortcuts.image, value: SettingsTab.shortcuts.rawValue) { ShortcutsSettingsView(shortcuts: shortcuts, hotkey: services.hotkey) }
+                Tab("Eklentiler", systemImage: SettingsTab.extensions.image, value: SettingsTab.extensions.rawValue) { ExtensionsSettingsView(extensions: services.extensions) }
             }
             .environment(\.locale, AppLanguage.locale)
             .tint(Surface.accent)

@@ -10,13 +10,14 @@ struct ContentView: View {
     let performance: PerformanceMonitor
     let devices: DeviceHub
     let files: FilesHub
+    let macs: RemoteMacs
     @State private var columns = NavigationSplitViewVisibility.automatic
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
-            SidebarView(store: store, usage: usage)
+            SidebarView(store: store, usage: usage, macs: macs)
                 .navigationSplitViewColumnWidth(min: 216, ideal: 254, max: 360)
         } detail: {
             ZStack {
@@ -24,28 +25,34 @@ struct ContentView: View {
                 if let project = store.selectedProject {
                     ProjectView(context: SideContext(store: store, browsers: browsers, turns: turns, devices: devices, files: files), usage: usage, sleep: sleep, performance: performance, project: project,
                                 isSidebarHidden: columns == .detailOnly)
-                        .opacity(store.showsOverview ? 0 : 1)
-                        .allowsHitTesting(!store.showsOverview)
-                        .accessibilityHidden(store.showsOverview)
-                } else if !store.showsOverview {
+                        .opacity(store.coversProject ? 0 : 1)
+                        .allowsHitTesting(!store.coversProject)
+                        .accessibilityHidden(store.coversProject)
+                } else if !store.coversProject {
                     LaunchView(store: store, project: nil)
                 }
                 if store.showsOverview {
                     OverviewView(store: store, usage: usage)
                         .background { Surface.panel.ignoresSafeArea() }
                 }
+                if let link = store.selectedRemote {
+                    RemoteProjectView(store: store, macs: macs, link: link)
+                }
             }
-            .navigationTitle(store.showsOverview ? String(localized: "Genel bakış") : store.selectedProject?.name ?? String(localized: "Kokpit"))
-            .navigationSubtitle(store.showsOverview ? "" : store.selectedProject?.path.abbreviatingHome ?? "")
-            // Projede uyku kilidi oturum başlığında durur; Genel bakışta ve proje seçili değilken araç çubuğunda.
+            .navigationTitle(store.showsOverview ? String(localized: "Genel bakış") : store.selectedRemote?.name ?? store.selectedProject?.name ?? String(localized: "Kokpit"))
+            .navigationSubtitle(store.showsOverview ? "" : store.selectedRemote.map { macs.name(of: $0.host) }
+                                ?? store.selectedProject?.path.abbreviatingHome ?? "")
+            // Projede uyku kilidi oturum başlığında durur; Genel bakışta, uzak projede ve proje seçili değilken araç çubuğunda.
             .toolbar {
-                if store.showsOverview || store.selectedProject == nil {
+                if store.coversProject || store.selectedProject == nil {
                     ToolbarItem(placement: .primaryAction) { SleepLockButton(lock: sleep) }
                 }
             }
         }
         // Tam ekranda araç çubuğu ayrı ve opak bir pencerede çizilir; fare ekranın üstüne gidince menü çubuğuyla birlikte iner.
         .windowToolbarFullScreenVisibility(.onHover)
+        // Eklenti eylemlerinin onayı ve formu: alt çubuktaki panelden ve komut paletinden gelenler.
+        .extensionPrompts(Extensions.shared, origin: .main)
         .overlay {
             if store.isPaletteOpen { PaletteView(store: store) }
             if store.quickOpenQuery != nil, let project = store.selectedProject { QuickOpenView(store: store, files: files, project: project).id(project.id) }
@@ -70,6 +77,8 @@ struct ContentView: View {
             for window in new where !old.contains(window) { openWindow(id: "side", value: window) }
             for window in old where !new.contains(window) { dismissWindow(id: "side", value: window) }
         }
+        // Göster/gizle kısayolu ana pencere kapatılmışsa onu bu yoldan yeniden açar.
+        .onAppear { WindowVisibility.openMainWindow = { [openWindow] in openWindow(id: "main") } }
         .fileImporter(isPresented: $store.isPickingProject, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { store.addProject(at: url) }
         }
@@ -372,7 +381,7 @@ private struct ProjectView: View {
         .background { Surface.terminal.ignoresSafeArea() }
         .modifier(ExtendsUnderToolbar())
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { availableHeight = $0 }
-        .toolbarBackgroundVisibility(store.showsOverview ? .automatic : .hidden, for: .windowToolbar)
+        .toolbarBackgroundVisibility(store.coversProject ? .automatic : .hidden, for: .windowToolbar)
         // Model ve token sayıları sekme seçilince ve Claude her tur bitirdiğinde yeniden okunur.
         .task(id: store.activeSession.map { "\($0.id)|\(store.status(of: $0.id))" }) {
             guard let session = store.activeSession, session.kind == .claude else { return }
@@ -383,7 +392,7 @@ private struct ProjectView: View {
         .onChange(of: store.sideSession?.id, initial: true) { _, id in
             if let id { store.ensureStarted(id) }
         }
-        .toolbar(removing: store.showsOverview ? nil : .title)
+        .toolbar(removing: store.coversProject ? nil : .title)
         .task(id: "\(activeDirectory)|\(center.revision(in: activeDirectory))") { await branch.watch(activeDirectory) }
         // Claude limit hatasıyla durduysa ölçümü beklemeden görülür: etkin sekmenin kaydının sonuna birkaç saniyede bir bakılır.
         .task(id: "\(store.activeSession?.id.uuidString ?? "")|\(store.preferences.suggestSwitch)") {
@@ -457,7 +466,7 @@ private struct ProjectView: View {
             accountMenu
             Button { store.isPaletteOpen = true } label: { Glyph("search", 15).accessibilityLabel("Komut paleti") }
                 .buttonStyle(HeaderButtonStyle())
-                .tip(String(localized: "Komut paleti"), shortcut: "⌘K", String(localized: "Sekmelerde, projelerde ve geçmiş konuşmalarda arar; komut çalıştırır."))
+                .tip(String(localized: "Komut paleti"), shortcut: Shortcuts.shared.label(for: .commandPalette), String(localized: "Sekmelerde, projelerde ve geçmiş konuşmalarda arar; komut çalıştırır."))
         }
         .padding(.leading, 16 + headerInset)
         .padding(.trailing, 12)
@@ -575,8 +584,11 @@ private struct ProjectView: View {
                             }
                         },
                         onExternalFileLink: { $0.open(with: store.preferences.editor) },
+                        onPanelFileLink: { context.files.open($0.path, line: $0.line, in: live.project, store: store) },
+                        editor: store.preferences.editor,
+                        optionKey: store.preferences.optionKey,
                         // Palet ya da Genel bakış açıkken terminal klavye odağını almaz; kapanınca geri alır.
-                        isActive: isShown && isSide == focusesSide && !store.isPaletteOpen && !store.showsOverview,
+                        isActive: isShown && isSide == focusesSide && !store.isPaletteOpen && !store.coversProject,
                         isVisible: isShown || isDetached,
                         focusToken: store.focusToken,
                         pendingInput: store.inputRequests[live.session.id],
@@ -584,8 +596,9 @@ private struct ProjectView: View {
                         onTitle: { store.setLiveTitle($0, for: live.session.id) },
                         onExit: { store.markExited(live.session.id, $0) }
                     )
-                    // Telefon bu sekmeyi izliyorsa terminal telefonun sütun ve satır sayısına daralır; ikisi aynı ekranı görür.
+                    // Telefon ya da başka bir Mac bu sekmeyi izliyorsa terminal onun sütun ve satır sayısını alır; ikisi aynı ekranı görür.
                     .modifier(RemoteFitFrame(fit: store.appliedRemoteFit(for: live.session.id), isWatched: store.remoteFits[live.session.id] != nil,
+                                             viewer: store.remoteViewers[live.session.id],
                                              setIgnored: { store.setRemoteFitIgnored($0, for: live.session.id) },
                                              cell: TerminalPane.cellSize(of: live.session.id),
                                              limit: CGSize(width: area.width - 24, height: area.height - 12)))
@@ -691,7 +704,7 @@ private struct TabBar: View {
                 Glyph("add", 15).frame(width: 26, height: 26).contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            .help("Claude oturumu aç (⌘T)")
+            .help(Shortcuts.shared.titled(String(localized: "Claude oturumu aç"), .newClaudeTab))
             .accessibilityLabel("Claude oturumu aç")
             Menu {
                 Button("Claude oturumu", systemImage: "sparkle") { store.addSession(.claude) }
@@ -904,35 +917,56 @@ enum TaskName {
     }
 }
 
-/// Telefonun izlediği sekmeyi telefonun boyutuna daraltır ve nedenini yanında söyler.
-private struct RemoteFitFrame: ViewModifier {
+/// İzlenen sekmeyi izleyenin (telefon, başka Mac) sütun ve satır sayısına getirir ve nedenini yanında söyler.
+struct RemoteFitFrame: ViewModifier {
     let fit: TerminalFit?
-    /// Telefon sekmeyi izliyor; `fit` yoksa Mac boyutu seçilmiştir.
+    /// Telefon ya da başka bir Mac sekmeyi izliyor; `fit` yoksa bu Mac'in boyutu seçilmiştir.
     let isWatched: Bool
+    /// İzleyen cihazın adı.
+    let viewer: String?
     let setIgnored: (Bool) -> Void
     let cell: CGSize?
+    /// Pencerede terminale ayrılan alan.
     let limit: CGSize
+
+    /// Terminal görünümünün boyutu. Pencereye sığdırılmaz: başka bir Mac tam ekranda izlerken bu Mac'in penceresi daha
+    /// küçük olabilir ve terminal büyümezdi. Pencereyi taşan kısım burada kırpılır (bkz. `alignment`); izleyen tam ekranı görür.
+    static func terminalSize(fit: TerminalFit?, cell: CGSize?) -> CGSize? {
+        guard let fit, let cell else { return nil }
+        return TerminalPane.size(for: fit, cell: cell)
+    }
+
+    /// Terminal pencereye sığmıyorsa alt kenarı görünür kalır: istem ve son çıktı oradadır, kırpılan eski satırlardır.
+    static func alignment(size: CGSize?, limit: CGSize) -> Alignment {
+        guard let size, size.height > limit.height else { return .topLeading }
+        return .bottomLeading
+    }
+
+    /// İzleyen telefon da olabilir başka bir Mac de; adı biliniyorsa söylenir.
+    static func watchText(viewer: String?, fitsViewer: Bool) -> String {
+        switch (viewer.flatMap { $0.isEmpty ? nil : $0 }, fitsViewer) {
+        case (let name?, true): String(localized: "\(name) bu sekmeyi izliyor; terminal onun boyutunda.")
+        case (let name?, false): String(localized: "\(name) bu sekmeyi izliyor; terminal bu Mac'in boyutunda.")
+        case (nil, true): String(localized: "Bu sekme başka bir cihazdan izleniyor; terminal onun boyutunda.")
+        case (nil, false): String(localized: "Bu sekme başka bir cihazdan izleniyor; terminal bu Mac'in boyutunda.")
+        }
+    }
 
     /// Görünümün yapısı iki durumda da aynıdır: yapı değişseydi terminal görünümü yeniden kurulur ve sekmedeki süreç sonlanırdı.
     func body(content: Content) -> some View {
-        let size: CGSize? = if let fit, let cell {
-            CGSize(width: min(TerminalPane.size(for: fit, cell: cell).width, limit.width),
-                   height: min(TerminalPane.size(for: fit, cell: cell).height, limit.height))
-        } else {
-            nil
-        }
+        let size = Self.terminalSize(fit: fit, cell: cell)
         content
             .frame(width: size?.width, height: size?.height)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(width: max(limit.width, 0), height: max(limit.height, 0), alignment: Self.alignment(size: size, limit: limit))
+            .clipped()
             .overlay(alignment: .bottomTrailing) {
                 if isWatched {
                     HStack(spacing: 8) {
-                        Label(fit != nil ? "Telefon bu sekmeyi izliyor; terminal telefonun boyutunda." : "Telefon bu sekmeyi izliyor; terminal Mac boyutunda.",
-                              systemImage: "iphone")
+                        Label(Self.watchText(viewer: viewer, fitsViewer: fit != nil), systemImage: "eye")
                             .foregroundStyle(.secondary)
-                        Button(fit != nil ? "Mac boyutuna dön" : "Telefon boyutuna dön") { setIgnored(fit != nil) }
+                        Button(fit != nil ? "Bu Mac'in boyutuna dön" : "İzleyenin boyutuna dön") { setIgnored(fit != nil) }
                             .controlSize(.small)
-                            .help(fit != nil ? "Terminali pencereye yayar; telefonda satırlar küçülür ya da kayar." : "Terminali telefonun sütun ve satır sayısına daraltır.")
+                            .help(fit != nil ? "Terminali pencereye yayar; izleyen cihazda satırlar küçülür, kayar ya da boş kalır." : "Terminali izleyen cihazın sütun ve satır sayısına getirir.")
                     }
                     .font(.caption)
                     .padding(8)

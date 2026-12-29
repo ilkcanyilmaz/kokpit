@@ -58,6 +58,15 @@ enum ClaudeLaunch: Equatable, Sendable {
 
 /// Hesap klasöründeki `projects/<proje>/<kimlik>.jsonl` dosyalarını okur. Hiçbir şey yazmaz.
 enum HistoryReader {
+    /// Claude Code'un yazdığı kayıt dosyası mı. Konuşma kimlikleri (UUID) ve alt ajan adları (`agent-…`) yalnızca harf,
+    /// rakam, `-` ve `_` içerir. Eşitleme araçlarının bıraktığı kopyalar (Syncthing'in `.sync-conflict-…`, Dropbox'ın
+    /// "conflicted copy", iCloud'un " 2" eki) ayrı konuşma sayılmaz: hem listede yinelenir hem de her taramada boşuna okunurlar.
+    static func isRecord(_ file: URL) -> Bool {
+        guard file.pathExtension == "jsonl" else { return false }
+        let name = file.deletingPathExtension().lastPathComponent
+        return !name.isEmpty && name.unicodeScalars.allSatisfy { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || $0 == "-" || $0 == "_") }
+    }
+
     /// Claude Code proje yolundaki harf ve rakam dışı her karakteri `-` yapar.
     static func encodedDirectoryName(for path: String) -> String {
         String(path.unicodeScalars.map { scalar -> Character in
@@ -109,7 +118,7 @@ enum HistoryReader {
     private static func records(in directory: URL) -> [(file: URL, modified: Date)] {
         let keys: [URLResourceKey] = [.contentModificationDateKey]
         guard let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys) else { return [] }
-        return files.filter { $0.pathExtension == "jsonl" }.compactMap { file in
+        return files.filter(isRecord).compactMap { file in
             (try? file.resourceValues(forKeys: Set(keys)).contentModificationDate).map { (file, $0) }
         }
         .sorted { $0.modified > $1.modified }

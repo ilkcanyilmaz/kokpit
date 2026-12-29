@@ -34,13 +34,6 @@ struct GeneralSettingsView: View {
                 Text("Sistem dili Türkçe değilse Kokpit İngilizce açılır. Terminaldeki programların ve Claude'un dili değişmez.")
             }
             Section {
-                Toggle("⇧⌘P ile Kokpit'i yeniden başlat", isOn: $store.preferences.relaunchShortcut)
-            } header: {
-                Text("Kısayollar")
-            } footer: {
-                Text("VS Code'daki “Reload Window” kısayolu. Kapalıyken de Kokpit'i yeniden başlat komutu Kokpit menüsünde ve komut paletinde (⌘K) durur.")
-            }
-            Section {
                 Stepper(value: $store.preferences.fontSize, in: 9...28, step: 1) {
                     LabeledContent("Yazı boyutu", value: "\(Int(store.preferences.fontSize)) pt")
                 }
@@ -71,6 +64,10 @@ struct GeneralSettingsView: View {
                     Text("Önceki terminal kayıtları silinemedi.").foregroundStyle(Surface.waiting)
                     Button("Silmeyi yeniden dene") { deletionFailed = !Scrollback.removeAll() }
                 }
+                Picker("Option tuşu", selection: $store.preferences.optionKey) {
+                    ForEach(OptionKey.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .help("Karakter yazarken Option klavye düzeninin karakterini yazar (Türkçe Q'da Option+Q @, Option+3 #). Oklarda, Return'de ve Backspace'te Option yine Meta'dır. Kabuğun Option+B/F'si ya da Claude Code'un Option+P'si gibi harfli kısayollar için bir Option tuşunu Meta yap.")
                 Toggle("Terminali ekran kartıyla çiz", isOn: $store.preferences.metalRenderer)
                     .help("Claude çalışırken terminal sürekli yenilenir. Ekran kartıyla (Metal) çizim işlemci kullanımını azaltır; yazı görünümü az da olsa değişebilir.")
             } header: {

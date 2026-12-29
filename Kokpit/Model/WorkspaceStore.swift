@@ -27,7 +27,21 @@ final class WorkspaceStore {
     private var generations: [Session.ID: Int] = [:]
     var isPickingProject = false
     /// Genel bakış açıkken hiçbir sekme "ekranda" sayılmaz.
-    var showsOverview = false
+    var showsOverview = false {
+        didSet { if showsOverview { selectedRemoteID = nil } }
+    }
+    /// Başka Mac'teki seçili proje; açıkken yerel proje görünümü genel bakıştaki gibi arkada çalışır.
+    var selectedRemoteID: RemoteProjectLink.ID? {
+        didSet { if selectedRemoteID != nil { showsOverview = false } }
+    }
+    /// Uzak projelerde seçili sekme; Mac'teki seçimi değiştirmez.
+    var remoteSessionSelection: [RemoteProjectLink.ID: UUID] = [:]
+    /// Değişiklikler paneli açık uzak projeler.
+    var remoteChangesShown: Set<RemoteProjectLink.ID> = []
+    /// Kenar çubuğunda sekmeleri gizlenen uzak projeler.
+    var collapsedRemotes: Set<RemoteProjectLink.ID> = []
+    /// Yerel proje görünümünün önünde başka bir şey (genel bakış ya da uzak proje) var mı.
+    var coversProject: Bool { showsOverview || selectedRemoteID != nil }
     var isNamingWorktree = false
     /// Kullanıcıya gösterilecek hata; her zaman ne yapabileceğini de söyler.
     var errorMessage: String?
@@ -719,6 +733,93 @@ final class WorkspaceStore {
         return project.id
     }
 
+    // MARK: Uzak projeler
+
+    var remoteProjects: [RemoteProjectLink] { state.remoteProjects }
+    var selectedRemote: RemoteProjectLink? { state.remoteProjects.first { $0.id == selectedRemoteID } }
+
+    func isRemoteProjectAdded(_ id: RemoteProjectLink.ID) -> Bool { state.remoteProjects.contains { $0.id == id } }
+
+    /// Başka Mac'teki projeyi kenar çubuğuna ekler ya da çıkarır; oradaki projeye ve sekmelerine dokunulmaz.
+    func toggleRemoteProject(_ link: RemoteProjectLink) {
+        if let index = state.remoteProjects.firstIndex(where: { $0.id == link.id }) {
+            state.remoteProjects.remove(at: index)
+            if selectedRemoteID == link.id { selectedRemoteID = nil }
+        } else {
+            state.remoteProjects.append(link)
+            selectedRemoteID = link.id
+        }
+        save()
+    }
+
+    /// Mac'ten gelen yeni ad ve yol kaydedilir; proje orada yeniden adlandırılmış olabilir.
+    func refreshRemoteProjects(host: String, projects: [RemoteProject]) {
+        var changed = false
+        for index in state.remoteProjects.indices where state.remoteProjects[index].host == host {
+            guard let project = projects.first(where: { $0.id == state.remoteProjects[index].projectID }) else { continue }
+            let conversations = project.sessions.filter { $0.isRunning && $0.isClaude }.compactMap(\.conversationID)
+            let current = state.remoteProjects[index]
+            guard project.name != current.name || project.path != current.path || conversations != (current.conversations ?? []) else { continue }
+            state.remoteProjects[index].name = project.name
+            state.remoteProjects[index].path = project.path
+            state.remoteProjects[index].conversations = conversations
+            changed = true
+        }
+        if changed { save() }
+    }
+
+    /// Bağlantı yokken uzak projeye bu Mac'teki kopyadan devam eder: aynı klasör yerel proje olarak açılır ve o Mac'te
+    /// açık olan Claude konuşmaları burada sürdürülür. Klasör bu Mac'te yoksa `nil`.
+    @discardableResult
+    func continueLocally(_ linkID: RemoteProjectLink.ID) -> Project.ID? {
+        guard let index = state.remoteProjects.firstIndex(where: { $0.id == linkID }) else { return nil }
+        let link = state.remoteProjects[index]
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: link.path, isDirectory: &isDirectory), isDirectory.boolValue else { return nil }
+        let projectID = addProject(at: URL(filePath: link.path))
+        state.remoteProjects[index].localProjectID = projectID
+        let conversations = link.conversations ?? []
+        if conversations.isEmpty {
+            addSession(.claude, to: projectID)
+        } else {
+            for conversation in conversations { addSession(.claude, to: projectID, conversationID: conversation) }
+        }
+        selectProject(projectID)
+        save()
+        return projectID
+    }
+
+    /// Bu Mac'te sürdürülen yerel sekmeler kapanır; konuşmalar o Mac'te sürer. Kapatılan Claude sekmelerinin konuşmaları döner.
+    @discardableResult
+    func returnToRemote(_ linkID: RemoteProjectLink.ID) -> [String] {
+        guard let index = state.remoteProjects.firstIndex(where: { $0.id == linkID }) else { return [] }
+        var conversations: [String] = []
+        if let localID = state.remoteProjects[index].localProjectID, let project = state.projects.first(where: { $0.id == localID }) {
+            for session in project.sessions {
+                if session.kind == .claude { conversations.append(conversationID(of: session)) }
+                closeSession(session.id)
+            }
+        }
+        state.remoteProjects[index].localProjectID = nil
+        selectedRemoteID = linkID
+        save()
+        return conversations
+    }
+
+    /// Bu Mac'te devam edilen yerel projede hâlâ çalışan sekme var mı.
+    func hasLocalContinuation(_ link: RemoteProjectLink) -> Bool {
+        guard let localID = link.localProjectID, let project = state.projects.first(where: { $0.id == localID }) else { return false }
+        return project.sessions.contains { isRunning($0.id) }
+    }
+
+    /// Eşleştirmesi kaldırılan Mac'in projeleri kenar çubuğundan çıkar.
+    func removeRemoteProjects(host: String) {
+        guard state.remoteProjects.contains(where: { $0.host == host }) else { return }
+        state.remoteProjects.removeAll { $0.host == host }
+        if selectedRemote == nil { selectedRemoteID = nil }
+        save()
+    }
+
     func removeProject(_ id: Project.ID) {
         guard let index = state.projects.firstIndex(where: { $0.id == id }) else { return }
         for session in state.projects[index].sessions { forget(session.id) }
@@ -738,6 +839,7 @@ final class WorkspaceStore {
         if state.selectedProjectID != id { applySideStart(to: id) }
         state.selectedProjectID = id
         showsOverview = false
+        selectedRemoteID = nil
         startSelected()
         markSeenIfFrontmost()
         save()
@@ -778,6 +880,7 @@ final class WorkspaceStore {
         state.projects[index].isCollapsed = nil
         state.selectedProjectID = id
         showsOverview = false
+        selectedRemoteID = nil
         if kind == .claude, let prompt = initialPrompt?.trimmingCharacters(in: .whitespacesAndNewlines), !prompt.isEmpty {
             initialPrompts[session.id] = prompt
         }
@@ -810,6 +913,7 @@ final class WorkspaceStore {
         state.projects[index].isCollapsed = nil
         state.selectedProjectID = projectID
         showsOverview = false
+        selectedRemoteID = nil
         started.insert(sessionID)
         markSeenIfFrontmost()
         save()
@@ -987,7 +1091,7 @@ final class WorkspaceStore {
     }
 
     private func isFrontmost(_ sessionID: Session.ID) -> Bool {
-        isAppActive && !showsOverview && (isShowingActive && activeSession?.id == sessionID || sideSession?.id == sessionID
+        isAppActive && !coversProject && (isShowingActive && activeSession?.id == sessionID || sideSession?.id == sessionID
             || sideWindows.contains { $0.tab == .session(sessionID) })
     }
 
@@ -1211,13 +1315,18 @@ final class WorkspaceStore {
     /// Telefonun izlediği sekmelerin istenen boyutu: terminal bu kadar sütun ve satıra daraltılır ki telefonda okunabilsin.
     private(set) var remoteFits: [Session.ID: TerminalFit] = [:]
 
-    func setRemoteFit(_ fit: TerminalFit?, for sessionID: Session.ID) {
+    /// Sekmeyi izleyen cihazın adı (telefon ya da başka bir Mac); boşsa bilinmiyor.
+    private(set) var remoteViewers: [Session.ID: String] = [:]
+
+    func setRemoteFit(_ fit: TerminalFit?, for sessionID: Session.ID, viewer: String? = nil) {
         if remoteFits[sessionID] != fit { remoteFits[sessionID] = fit }
+        let viewer = fit == nil ? nil : viewer?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if remoteViewers[sessionID] != viewer { remoteViewers[sessionID] = viewer }
         // Telefon sekmeden çıkınca Mac'teki tercih de biter: bir sonraki izlemede terminal yine telefona sığar.
         if fit == nil { remoteFitsIgnored.remove(sessionID) }
     }
 
-    /// Telefon izlerken Mac'te "Mac boyutuna dön" denen sekmeler: telefonun istediği boyut uygulanmaz.
+    /// İzlenirken Mac'te "Bu Mac'in boyutuna dön" denen sekmeler: izleyenin istediği boyut uygulanmaz.
     private(set) var remoteFitsIgnored: Set<Session.ID> = []
 
     /// Terminale uygulanacak telefon boyutu; Mac boyutu seçildiyse yok.

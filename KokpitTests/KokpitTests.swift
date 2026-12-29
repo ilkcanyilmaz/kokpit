@@ -359,6 +359,86 @@ struct ProcessEnvironmentTests {
         #expect((try? JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(quiet)))?.promptSuggestions == false)
     }
 
+    @Test @MainActor func dosyaYoluMenusuAcmaGostermeVeKopyalamaSunar() throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "kokpit-menu-\(UUID().uuidString).png")
+        try Data([0x89, 0x50, 0x4E, 0x47]).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let view = KokpitTerminalView(frame: .zero)
+        let link = try #require(FileLink.resolve(file.path(percentEncoded: false), directory: "/"))
+        let titles = view.menu(for: link).items.map(\.title)
+        #expect(titles.contains("Finder’da göster"))
+        #expect(titles.contains("Yolu kopyala"))
+        #expect(!titles.contains { $0.hasPrefix("VS Code") })
+        view.editor = .vscode
+        #expect(view.menu(for: link).items.map(\.title).contains("VS Code ile aç"))
+        #expect(!titles.contains("Dosyalar panelinde aç"))
+        view.onPanelFileLink = { _ in }
+        #expect(view.menu(for: link).items.first?.title == "Dosyalar panelinde aç")
+    }
+
+    @Test @MainActor func optionTusuVarsayilandaKarakterYazarOklardaMetaKalir() throws {
+        #expect((try? JSONDecoder().decode(Preferences.self, from: Data("{}".utf8)))?.optionKey == .characters)
+        var meta = Preferences()
+        meta.optionKey = .leftMeta
+        #expect((try? JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(meta)))?.optionKey == .leftMeta)
+        let view = KokpitTerminalView(frame: .zero)
+        OptionKey.characters.apply(to: view)
+        #expect(!view.optionAsMetaKey && view.optionAsMetaKeyForFunctionalKeys)
+        OptionKey.rightMeta.apply(to: view)
+        #expect(view.optionAsMetaKey && view.optionAsMetaSide == .right)
+        OptionKey.meta.apply(to: view)
+        #expect(view.optionAsMetaKey && view.optionAsMetaSide == .both)
+    }
+
+    @Test @MainActor func uzakSekmeYenidenAcilincaSonEkraniHemenGosterir() {
+        let connection = RemoteMacConnection(pairing: .init(host: "100.64.0.9", port: 1, token: "t", name: "Mac"))
+        let session = UUID()
+        let first = NSObject(), second = NSObject()
+        var shown: [(Data, Bool)] = []
+        connection.subscribe(session, owner: first) { data, reset, _, _ in shown.append((data, reset)) }
+        #expect(shown.isEmpty)
+        connection.unsubscribe(session, owner: first, screen: Data("ekran".utf8))
+        connection.subscribe(session, owner: second) { data, reset, _, _ in shown.append((data, reset)) }
+        #expect(shown.count == 1 && shown.first?.0 == Data("ekran".utf8) && shown.first?.1 == true)
+        // Bağlı değilken yükleniyor gösterilmez; bağlantı uyarısı zaten görünür.
+        #expect(connection.loading.isEmpty)
+    }
+
+    @Test func isaretcininAltindakiSozcukAyraclaraKadarAlinir() {
+        let cells = Array("bak: `FileLink.swift:42`, (src/lib) ve │x.md").map(String.init)
+        let at = { (text: String) in cells.joined().range(of: text).map { cells.joined().distance(from: cells.joined().startIndex, to: $0.lowerBound) }! }
+        #expect(KokpitTerminalView.word(in: cells, at: at("Link")) == "FileLink.swift:42")
+        #expect(KokpitTerminalView.word(in: cells, at: at("lib")) == "src/lib")
+        #expect(KokpitTerminalView.word(in: cells, at: at("x.md")) == "x.md")
+        #expect(KokpitTerminalView.word(in: cells, at: at(" ve")) == nil)
+    }
+
+    @Test func goreliYolKlasorunIcindekiDosyadaSatiriylaVerilir() {
+        #expect(FileLink(path: "/p/src/a.swift", line: 42).relativePath(to: "/p") == "src/a.swift:42")
+        #expect(FileLink(path: "/p/src/a.swift").relativePath(to: "/p/") == "src/a.swift")
+        #expect(FileLink(path: "/pp/a.swift").relativePath(to: "/p") == nil)
+        #expect(FileLink(path: "/x/a.swift").relativePath(to: "") == nil)
+    }
+
+    @Test @MainActor func webAdresiMenusuTarayicidaAcmaVeKopyalamaSunar() throws {
+        let view = KokpitTerminalView(frame: .zero)
+        #expect(KokpitTerminalView.webURL(from: "https://example.com/a?b=1")?.host() == "example.com")
+        #expect(KokpitTerminalView.webURL(from: "mailto:a@example.com") == nil)
+        #expect(KokpitTerminalView.webURL(from: "ftp://example.com") == nil)
+        #expect(view.menu(forLink: "ssh://example.com") == nil)
+        let titles = try #require(view.menu(forLink: "https://example.com")).items.map(\.title)
+        #expect(titles.contains("Bağlantıyı kopyala"))
+        #expect(!titles.contains("Kokpit tarayıcısında aç"))
+        view.onLocalLink = { _ in }
+        #expect(try #require(view.menu(forLink: "https://example.com")).items.first?.title == "Kokpit tarayıcısında aç")
+    }
+
+    @Test func resimDestegiYalnizcaClaudeSekmesineSoylenir() {
+        let key = ProcessEnvironment.terminalImagesKey
+        #expect(ProcessEnvironment.make(from: [key: "1"], configDir: nil)[key] == nil)
+        #expect(ProcessEnvironment.make(from: [:], configDir: nil, terminalImages: true)[key] == "1")
+    }
+
     @Test func claudeSekmesiCikincaKabukKalir() {
         #expect(ProcessEnvironment.arguments(for: .shell, shell: "/bin/zsh") == ["-l", "-i"])
         #expect(ProcessEnvironment.arguments(for: .claude, shell: "/bin/zsh") == ["-l", "-i", "-c", "command claude; exec '/bin/zsh' -l -i"])
@@ -568,6 +648,23 @@ struct HistoryTests {
         #expect(HistoryReader.conversations(projectPath: project, configDir: other, home: home).isEmpty)
     }
 
+    @Test func esitlemeKopyalariKonusmaSayilmaz() throws {
+        let home = try temporaryHome()
+        let project = home.appending(path: "proje").path(percentEncoded: false)
+        let id = "77f3aae8-4b27-4532-a6ff-d44b0f38e196"
+        let line = [#"{"type":"user","message":{"content":"Özet ekranına komisyonu ekle"}}"#]
+        try write(line, id: id, project: project, configDir: nil, home: home, age: 60)
+        for copy in ["\(id).sync-conflict-20261223-090948-ABCDEF1", "\(id) (conflicted copy 2026-12-23)", "\(id) 2"] {
+            try write(line, id: copy, project: project, configDir: nil, home: home, age: 30)
+        }
+        #expect(HistoryReader.conversations(projectPath: project, configDir: nil, home: home).map(\.id) == [id])
+        #expect(HistoryReader.isRecord(URL(filePath: "/p/agent-a1b2c3d4e5f6.jsonl")))
+        #expect(!HistoryReader.isRecord(URL(filePath: "/p/agent-a1b2c3d4e5f6.sync-conflict-20261223-090948-ABCDEF1.jsonl")))
+        #expect(!HistoryReader.isRecord(URL(filePath: "/p/\(id).meta.json")))
+        let root = home.appending(path: ".claude/projects")
+        #expect(ConversationSearch.conversationFiles(in: root).map { URL(filePath: $0.path).lastPathComponent } == ["\(id).jsonl"])
+    }
+
     @Test func oncekiOturumlarTumHesaplardanAcikOlanlarHaricListelenir() throws {
         let home = try temporaryHome()
         let project = home.appending(path: "proje").path(percentEncoded: false)
@@ -722,11 +819,13 @@ struct HistoryTests {
 
     /// Ayarlar penceresi sekme görselini 32 pt'ye gerer; daha küçüğü bulanık görünür.
     @MainActor @Test func ayarSekmesiSimgeleriGerilmedenCizilir() throws {
-        for tab in SettingsTab.allCases where tab != .side {
+        for tab in SettingsTab.allCases where !tab.usesSystemSymbol {
             let image = try #require(NSImage(named: tab.image), "\(tab.image)")
             #expect(image.size == NSSize(width: 32, height: 32) && image.isTemplate, "\(tab.image)")
         }
-        #expect(NSImage(systemSymbolName: SettingsTab.side.image, accessibilityDescription: nil) != nil)
+        for tab in SettingsTab.allCases where tab.usesSystemSymbol {
+            #expect(NSImage(systemSymbolName: tab.image, accessibilityDescription: nil) != nil, "\(tab.image)")
+        }
     }
 
     @Test func yenidenBaslatmaUygulamaKapanincaAcar() throws {
@@ -2164,6 +2263,54 @@ struct FileLinkTests {
         #expect(resolve("src/../README.md:1") == FileLink(path: "/proje/README.md", line: 1))
         #expect(resolve("src/a.swift:") == FileLink(path: "/proje/src/a.swift", line: nil))
         #expect(resolve("src/a.swift:0") == FileLink(path: "/proje/src/a.swift", line: nil))
+    }
+
+    @Test func sondakiNoktalamaYoldanAyrilir() {
+        #expect(resolve("/proje/README.md.") == FileLink(path: "/proje/README.md", line: nil))
+        #expect(resolve("(src/a.swift:42),") == nil)
+        #expect(resolve("src/a.swift:42),") == FileLink(path: "/proje/src/a.swift", line: 42))
+        #expect(resolve("~/notlar.txt\"") == FileLink(path: "/Users/x/notlar.txt", line: nil))
+    }
+
+    @Test @MainActor func klasorVeUygulamaPaketiMenusuAcar() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "kokpit-klasor-\(UUID().uuidString)")
+        let app = root.appending(path: "Deneme.app")
+        try FileManager.default.createDirectory(at: app.appending(path: "Contents"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let base = root.path(percentEncoded: false)
+        let appPath = app.path(percentEncoded: false)
+        #expect(FileLink.folder(appPath + ".", directory: "/") == (appPath.hasSuffix("/") ? String(appPath.dropLast()) : appPath))
+        #expect(FileLink.resolve(app.path(percentEncoded: false), directory: "/") == nil)
+        let view = KokpitTerminalView(frame: .zero)
+        view.directory = base
+        let titles = try #require(view.menu(forLink: "Deneme.app")).items.map(\.title)
+        #expect(titles.contains("Finder’da göster") && titles.contains("Göreli yolu kopyala"))
+        #expect(try #require(view.menu(forLink: ".")).items.first?.title == "Finder’da aç")
+    }
+
+    @Test func yalinDosyaAdiSatiriylaAyrisir() {
+        #expect(FileLink.bareName("FileLink.swift:42")! == ("FileLink.swift", 42))
+        #expect(FileLink.bareName("README.md.")! == ("README.md", nil))
+        #expect(FileLink.bareName("package.json:3:7),")! == ("package.json", 3))
+        #expect(FileLink.bareName("Kokpit.app")! == ("Kokpit.app", nil))
+        #expect(FileLink.bareName("main") == nil)
+        #expect(FileLink.bareName("v1.2") == nil)
+        #expect(FileLink.bareName("src/a.swift") == nil)
+        #expect(FileLink.bareName("https://a.com") == nil)
+    }
+
+    @Test func projedeAdlaAranirBagimlilikKlasorleriAtlanir() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "kokpit-ara-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        for path in ["a/b/Hedef.swift", "c/Hedef.swift", "node_modules/x/Hedef.swift", ".gizli/Hedef.swift", "d/Baska.swift"] {
+            let url = root.appending(path: path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: url)
+        }
+        var base = root.standardizedFileURL.path(percentEncoded: false)
+        if base.hasSuffix("/") { base.removeLast() }
+        #expect(FileLink.find(named: "Hedef.swift", in: base) == [base + "/c/Hedef.swift", base + "/a/b/Hedef.swift"])
+        #expect(FileLink.find(named: "Yok.swift", in: base).isEmpty)
     }
 
     @Test func olmayanDosyaVeAdresAcilmaz() {
@@ -4512,6 +4659,22 @@ struct ReplayBufferTests {
         // Yarım kalan dizi ve soru işaretsiz diziler kip sayılmaz.
         ReplayBuffer.track(Data("\u{1B}[4h\u{1B}[?1006".utf8), into: &modes)
         #expect(modes.isEmpty)
+    }
+
+    @Test func alternatifEkranAnlikIzlenir() {
+        var buffer = ReplayBuffer(limit: 64)
+        #expect(!buffer.isAlternateScreen)
+        buffer.append(Data("$ vim\n\u{1B}[?1049h".utf8))
+        #expect(buffer.isAlternateScreen)
+        // Tampon kırpılsa da şimdiki durum kalır.
+        for index in 0..<20 { buffer.append(Data("\u{1B}[H kare \(index)\n".utf8)) }
+        #expect(buffer.isAlternateScreen)
+        buffer.append(Data("\u{1B}[?1049l$ ".utf8))
+        #expect(!buffer.isAlternateScreen)
+        buffer.append(Data("\u{1B}[?47h".utf8))
+        #expect(buffer.isAlternateScreen)
+        buffer.append(Data("\u{1B}c".utf8))
+        #expect(!buffer.isAlternateScreen)
     }
 }
 

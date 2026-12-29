@@ -438,8 +438,8 @@ private struct FileFindBar: View {
                 .modifier(FindField(isFocused: focus == .query))
                 SearchToggle(text: "Aa", title: String(localized: "Büyük/küçük harf ayır"), isOn: $document.find.options.matchesCase)
                 SearchToggle(text: ".*", title: String(localized: "Düzenli ifade"), isOn: $document.find.options.isRegex)
-                button("chevron.up", String(localized: "Öncekini bul (⇧⌘G)")) { document.findNext(-1) }
-                button("chevron.down", String(localized: "Sonrakini bul (⌘G)")) { document.findNext() }
+                button("chevron.up", Shortcuts.shared.titled(String(localized: "Öncekini bul"), .findPrevious)) { document.findNext(-1) }
+                button("chevron.down", Shortcuts.shared.titled(String(localized: "Sonrakini bul"), .findNext)) { document.findNext() }
                 button("xmark", String(localized: "Aramayı kapat (Esc)")) { document.closeFind() }
             }
             if document.find.showsReplace, document.isEditable {

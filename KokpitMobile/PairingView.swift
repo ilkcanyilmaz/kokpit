@@ -44,7 +44,7 @@ struct PairingView: View {
                         }
                         .padding(.leading, 36)
                         Divider()
-                        step("settings", "Mac’te Kokpit → Ayarlar → Telefon bölümünde **Telefondan erişime izin ver** seçeneğini aç.")
+                        step("settings", "Mac’te Kokpit → Ayarlar → Uzaktan erişim bölümünde **Telefon ve Mac'lerden erişime izin ver** seçeneğini aç.")
                     }
                     if scanAvailable {
                         Button { focused = false; isScanning = true } label: {
@@ -129,7 +129,7 @@ struct PairingView: View {
             if macs.isEmpty {
                 Text(fleet.tailnet.isRunning || !fleet.clients.isEmpty
                      ? "Ağda eşleşmemiş Mac bulunamadı."
-                     : "Aynı Wi-Fi’deki Mac’ler burada listelenir. Uygulamadaki Tailscale açıksa ya da bir Mac eşleştiyse ağdaki bütün Mac’ler görünür. Mac’te Kokpit › Ayarlar › Telefon’da kodsuz eşleştirme açık olmalı.")
+                     : "Aynı Wi-Fi’deki Mac’ler burada listelenir. Uygulamadaki Tailscale açıksa ya da bir Mac eşleştiyse ağdaki bütün Mac’ler görünür. Mac’te Kokpit › Ayarlar › Uzaktan erişim’de kodsuz eşleştirme açık olmalı.")
                     .font(.footnote).foregroundStyle(Surface.muted)
             }
             ForEach(macs, id: \.host) { mac in

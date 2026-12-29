@@ -5,6 +5,7 @@ struct TailnetView: View {
     let fleet: MacFleet
     @Environment(\.openURL) private var openURL
     @State private var confirmsForget = false
+    @State private var connectsByName = MobileSettings.connectsByTailnetName
 
     private var tailnet: Tailnet { fleet.tailnet }
 
@@ -27,6 +28,18 @@ struct TailnetView: View {
                 }
             } footer: {
                 Text("Açtığında Kokpit ağa “kokpit-iphone” adıyla katılır. Kapalıyken iPhone’daki Tailscale uygulaması kullanılır. Her iki durumda da Mac’te Tailscale açık olmalı.")
+            }
+            if !tailnet.isEnabled {
+                Section {
+                    Toggle(isOn: $connectsByName) {
+                        Label("Tailscale'i gerektiğinde aç", systemImage: "bolt.horizontal")
+                    }
+                    .onChange(of: connectsByName) { _, isOn in
+                        MobileSettings.connectsByTailnetName = isOn
+                    }
+                } footer: {
+                    Text("Kokpit ve paylaşım Mac’e Tailscale adıyla bağlanır; VPN kapalıysa iOS onu açar. Tailscale uygulamasında Ayarlar › VPN On Demand açık, kurallar “Do Nothing” ve MagicDNS eşleştirme açık olmalı. Ad bilinmiyor ya da çözülemiyorsa IP adresi denenir. VPN kendiliğinden kapanmaz.")
+                }
             }
             if tailnet.isEnabled {
                 Section("Durum") {

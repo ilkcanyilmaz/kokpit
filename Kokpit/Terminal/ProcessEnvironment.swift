@@ -5,7 +5,7 @@ enum ProcessEnvironment {
     /// Devralınan ortamdan Claude Code'un oturum ve kimlik değişkenlerini çıkarır; bunlar kalırsa CLI,
     /// uygulamayı başlatan sürecin hesabına bağlanır. Hesabı yalnızca `configDir` belirler.
     static func make(from base: [String: String], configDir: String?, sessionID: Session.ID? = nil, hook: HookContext? = nil,
-                     promptSuggestions: Bool = false) -> [String: String] {
+                     promptSuggestions: Bool = false, terminalImages: Bool = false) -> [String: String] {
         var env = base.filter { key, _ in !(key.hasPrefix("CLAUDE") || key.hasPrefix("KOKPIT_") || key == "ANTHROPIC_BASE_URL") }
         if let configDir { env["CLAUDE_CONFIG_DIR"] = configDir }
         if let sessionID, let hook {
@@ -14,6 +14,9 @@ enum ProcessEnvironment {
         }
         // Claude Code bu değişken olmadan öneri üretmeyebiliyor (ölçüldü); yalnızca tercih açıkken verilir.
         if promptSuggestions { env[promptSuggestionKey] = "1" }
+        // Claude Code, terminali XTVERSION yanıtındaki adla tanır; SwiftTerm'in Kitty grafik desteğini bilmez ve
+        // resim sorgusuna olumlu yanıt alsa da resim çizmez (ölçüldü). Bu değişkenle çizer; Claude sekmelerine hep verilir.
+        if terminalImages { env[terminalImagesKey] = "1" }
         env["TERM"] = "xterm-256color"
         env["COLORTERM"] = "truecolor"
         env["TERM_PROGRAM"] = "Kokpit"
@@ -23,6 +26,7 @@ enum ProcessEnvironment {
     }
 
     static let promptSuggestionKey = "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION"
+    static let terminalImagesKey = "CLAUDE_CODE_FORCE_TERMINAL_IMAGES"
 
     static func shell(from env: [String: String]) -> String {
         if let shell = env["SHELL"], shell.hasPrefix("/") { return shell }

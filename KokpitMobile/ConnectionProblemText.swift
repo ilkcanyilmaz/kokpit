@@ -16,7 +16,7 @@ extension ConnectionProblem {
 
     var advice: String {
         switch self {
-        case .kokpitClosed: String(localized: "Mac'te Kokpit'in açık olduğuna, Kokpit › Ayarlar › Telefon'da da erişimin açık ve durumun “Bağlantı bekleniyor” olduğuna bak.")
+        case .kokpitClosed: String(localized: "Mac'te Kokpit'in açık olduğuna, Kokpit › Ayarlar › Uzaktan erişim'de de erişimin açık ve durumun “Bağlantı bekleniyor” olduğuna bak.")
         case .macOffline: String(localized: "Mac uyuyor, kapalı ya da internetsiz olabilir. Uyandır ve Mac'te Tailscale'in bağlı olduğuna bak.")
         case .noRoute: String(localized: "Bu telefonda Tailscale'in bağlı olduğuna ve telefonun internete çıkabildiğine bak.")
         case .noAnswer: String(localized: "Mac uyuyor ya da ağ yavaş olabilir. Mac'i uyandır ve iki cihazda da Tailscale'in bağlı olduğuna bak.")

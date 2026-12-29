@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct SidebarView: View {
     let store: WorkspaceStore
     let usage: UsageMonitor
+    let macs: RemoteMacs
     @Environment(\.openWindow) private var openWindow
     @State private var projectToRemove: Project?
     /// Listede sekmeleriyle birlikte çizilmiş projeler. İlk sekmesi açılan proje düz satırdan gruba dönüşür; seçim aynı çizimde yeni
@@ -14,11 +15,17 @@ struct SidebarView: View {
         case overview
         case project(Project.ID)
         case session(Project.ID, Session.ID)
+        case remote(RemoteProjectLink.ID)
+        case remoteSession(RemoteProjectLink.ID, UUID)
     }
 
     private var selection: Binding<Item?> {
         Binding {
             if store.showsOverview { return .overview }
+            if let id = store.selectedRemoteID {
+                if !store.collapsedRemotes.contains(id), let session = store.remoteSessionSelection[id] { return .remoteSession(id, session) }
+                return .remote(id)
+            }
             guard let project = store.selectedProject else { return nil }
             // Sekmeleri gizli projede seçili sekmenin satırı yoktur; vurgu proje satırında durur.
             if project.isCollapsed != true, groupedProjects.contains(project.id), let sessionID = project.selectedSessionID { return .session(project.id, sessionID) }
@@ -28,6 +35,10 @@ struct SidebarView: View {
             case .overview: store.showsOverview = true
             case .project(let id): store.selectProject(id)
             case .session(let projectID, let sessionID): store.selectSession(sessionID, in: projectID)
+            case .remote(let id): store.selectedRemoteID = id
+            case .remoteSession(let id, let session):
+                store.remoteSessionSelection[id] = session
+                store.selectedRemoteID = id
             case nil: break
             }
         }
@@ -85,18 +96,35 @@ struct SidebarView: View {
                         }
                     }
                 }
+                ForEach(store.remoteProjects) { link in
+                    remoteProject(link)
+                }
             } header: {
                 HStack {
                     Text("Projeler").foregroundStyle(.secondary)
                     Spacer()
-                    Button {
-                        store.isPickingProject = true
-                    } label: {
-                        Glyph("add", 15).frame(width: 24, height: 22).contentShape(Rectangle())
+                    if macs.isEnabled, !macs.connections.isEmpty {
+                        Menu {
+                            Button(Shortcuts.shared.titled(String(localized: "Klasör seç…"), .addProject)) { store.isPickingProject = true }
+                            ForEach(macs.connections, id: \.host) { connection in
+                                remoteMenu(connection)
+                            }
+                        } label: {
+                            Glyph("add", 15).frame(width: 24, height: 22).contentShape(Rectangle())
+                        }
+                        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                        .help("Proje ekle")
+                        .accessibilityLabel("Proje ekle")
+                    } else {
+                        Button {
+                            store.isPickingProject = true
+                        } label: {
+                            Glyph("add", 15).frame(width: 24, height: 22).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        .help(Shortcuts.shared.titled(String(localized: "Proje ekle"), .addProject))
+                        .accessibilityLabel("Proje ekle")
                     }
-                    .buttonStyle(.borderless)
-                    .help("Proje ekle (⌘O)")
-                    .accessibilityLabel("Proje ekle")
                 }
             }
         }
@@ -111,6 +139,85 @@ struct SidebarView: View {
             Button("Listeden kaldır", role: .destructive) { store.removeProject(project.id) }
         } message: { project in
             Text("Açık \(project.sessions.count) sekme kapanır ve içlerinde çalışan süreçler sonlanır. Klasördeki dosyalara dokunulmaz.")
+        }
+    }
+
+    // MARK: Uzak projeler
+
+    /// Mac'teki projeler; işaretli olanlar kenar çubuğunda durur.
+    private func remoteMenu(_ connection: RemoteMacConnection) -> some View {
+        Menu("\(connection.name)") {
+            if connection.isConnected {
+                if connection.snapshot.projects.isEmpty { Text("Projesi yok") }
+                ForEach(connection.snapshot.projects) { project in
+                    let link = RemoteProjectLink(host: connection.host, projectID: project.id, name: project.name, path: project.path)
+                    Toggle(project.name, isOn: Binding { store.isRemoteProjectAdded(link.id) } set: { _ in store.toggleRemoteProject(link) })
+                }
+            } else {
+                Text("Bağlı değil")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func remoteProject(_ link: RemoteProjectLink) -> some View {
+        let connection = macs.connection(for: link.host)
+        // Bağlantı yeniden kurulurken son bilinen sekmeler kalır; uzak proje ekranı da son halini gösterir.
+        let isAvailable = connection?.isConnected == true || connection?.isReconnecting == true
+        let project = isAvailable ? connection?.snapshot.projects.first { $0.id == link.projectID } : nil
+        let sessions = project?.sessions.filter(\.isRunning) ?? []
+        if sessions.isEmpty {
+            remoteRow(link, connection: connection, sessions: sessions)
+        } else {
+            DisclosureGroup(isExpanded: Binding { !store.collapsedRemotes.contains(link.id) } set: { expanded in
+                if expanded { store.collapsedRemotes.remove(link.id) } else { store.collapsedRemotes.insert(link.id) }
+            }) {
+                // Yerel sekme satırlarıyla aynı düzen: solda sekme türü, sağda durum. Durum simgesi solda olsaydı boşta
+                // (simgesiz) sekmenin adı sola kayardı.
+                ForEach(sessions) { session in
+                    HStack {
+                        Label {
+                            Text(session.title.isEmpty ? (session.isClaude ? "Claude" : "Terminal") : session.title).lineLimit(1)
+                        } icon: {
+                            Glyph((session.isClaude ? Session.Kind.claude : .shell).glyph, 15).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        StatusIcon(status: session.sessionStatus)
+                    }
+                    .tag(Item.remoteSession(link.id, session.id))
+                }
+            } label: {
+                remoteRow(link, connection: connection, sessions: sessions)
+            }
+        }
+    }
+
+    private func remoteRow(_ link: RemoteProjectLink, connection: RemoteMacConnection?, sessions: [RemoteSession]) -> some View {
+        HStack {
+            Label {
+                Text(link.name).lineLimit(1).truncationMode(.middle)
+            } icon: {
+                Image(systemName: "desktopcomputer").foregroundStyle(link.id == store.selectedRemoteID ? Surface.accent : Color.secondary)
+            }
+            .fontWeight(.medium)
+            Spacer()
+            Text(connection?.name ?? link.host)
+                .font(.caption).lineLimit(1).truncationMode(.tail).frame(maxWidth: 90, alignment: .trailing)
+                .foregroundStyle(connection?.isConnected == true ? Color.secondary : Surface.waiting)
+            if store.collapsedRemotes.contains(link.id), !sessions.isEmpty {
+                StatusIcon(status: SessionStatus.summary(of: sessions.map(\.sessionStatus)))
+            }
+        }
+        .tag(Item.remote(link.id))
+        .help(connection?.isConnected == true ? String(localized: "\(link.path)\n\(connection?.name ?? link.host) üzerinde çalışır")
+                                                : String(localized: "\(link.path)\n\(connection?.name ?? link.host) üzerinde çalışır · şu an bağlı değil"))
+        .contextMenu {
+            if let connection, connection.isConnected {
+                Button("Claude oturumu aç") { connection.newSession(in: link.projectID, kind: "claude"); store.selectedRemoteID = link.id }
+                Button("Terminal aç") { connection.newSession(in: link.projectID, kind: "shell"); store.selectedRemoteID = link.id }
+                Divider()
+            }
+            Button("Listeden kaldır") { store.toggleRemoteProject(link) }
         }
     }
 
@@ -271,7 +378,7 @@ private struct SidebarUsage: View {
 
     /// Etkin hesap: açık sekmenin hesabı; sekme yoksa seçili projenin, o da yoksa ilk hesap.
     private var activeAccount: Account? {
-        if let session = store.activeSession, !store.showsOverview { return store.account(session.accountID) }
+        if let session = store.activeSession, !store.coversProject { return store.account(session.accountID) }
         if let project = store.selectedProject { return store.account(for: project) }
         return store.accounts.first
     }

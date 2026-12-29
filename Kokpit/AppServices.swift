@@ -11,9 +11,17 @@ final class AppServices {
     let usage = UsageMonitor()
     let turns = TurnLog()
     let sleep = SleepLock()
+    /// Komutların kısayolları (Ayarlar › Kısayollar ve `~/.config/kokpit/kokpit.json`).
+    let shortcuts = Shortcuts.shared
+    /// Kokpit'i her uygulamadan gösterip gizleyen kısayol.
+    let hotkey = GlobalHotkey()
+    /// `~/.config/kokpit/extensions` altındaki eklentiler; yalnızca açılanlar çalışır.
+    let extensions = Extensions.shared
     let updater = Updater()
     let remote: RemoteAccess
     let performance: PerformanceMonitor
+    /// Bu Mac'in bağlandığı başka Mac'lerdeki Kokpit'ler.
+    let macs: RemoteMacs
     private var scrollbackTimer: Timer?
     private var termination: (any DispatchSourceSignal)?
     private let bridge: HookBridge?
@@ -35,6 +43,7 @@ final class AppServices {
         let shared = RuntimeDirectory.claimShared(beside: WorkspaceStore.defaultFileURL, fallback: directory)
         remote = RemoteAccess(store: store, usage: usage, workspace: WorkspaceStore.defaultFileURL, temporary: directory, sleepLock: sleep)
         let remote = remote
+        macs = RemoteMacs(store: store, workspace: WorkspaceStore.defaultFileURL)
         do {
             let bridge = try HookBridge(directory: shared)
             bridge.onEvent = { event in
@@ -122,7 +131,7 @@ final class AppServices {
                 store.returnFocus()
                 return nil
             }
-            guard !store.showsOverview, let project = store.selectedProject else { return nil }
+            guard !store.coversProject, let project = store.selectedProject else { return nil }
             let focus = window.firstResponder as? NSView
             if store.visibleSideTab(of: project) == .browser, let page = browsers.existing(for: project.id)?.panelPage, focus?.isDescendant(of: page.webView) == true {
                 SideContext(store: store, browsers: browsers, turns: turns, devices: devices, files: files).close(.page(page), in: project)
@@ -167,6 +176,13 @@ final class AppServices {
         }
 
         remote.apply()
+        macs.apply()
+        hotkey.onPress = { WindowVisibility.toggle() }
+        let shortcuts = shortcuts
+        let hotkey = hotkey
+        shortcuts.migrateRelaunch(from: store)
+        shortcuts.onChange = { hotkey.apply(shortcuts.isRecording ? nil : shortcuts.combo(for: .showHideKokpit)) }
+        shortcuts.onChange?()
         let notifier = notifier
         notifier.onOpen = { id in
             NSApp.activate()
@@ -194,7 +210,13 @@ final class AppServices {
         scrollbackTimer = Timer.scheduledTimer(withTimeInterval: 120, repeats: true) { _ in
             MainActor.assumeIsolated { if !NSApp.isActive { saveScrollback() } }
         }
+        let extensions = extensions
+        extensions.onNotify = { [notifier] manifest, title, body in
+            notifier.post(title: title, body: body, identifier: "extension-\(manifest.id)-\(UUID().uuidString)")
+        }
+        extensions.activate()
         let shutdown: @MainActor () -> Void = { [weak self] in
+            extensions.stopAll()
             remote.stop()
             self?.mcp?.stop()
             devices.shutdown()
@@ -221,7 +243,12 @@ final class AppServices {
             }
         })
         observers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { store.isAppActive = true }
+            MainActor.assumeIsolated {
+                store.isAppActive = true
+                // Kısayol dosyası elle düzenlenmiş, eklenti kurulmuş olabilir.
+                shortcuts.reload()
+                extensions.reload()
+            }
         })
         observers.append(center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {

@@ -31,6 +31,8 @@ struct PaletteItem: Identifiable, Equatable, Sendable {
         case newWorktree
         case toggleSideSession
         case relaunch
+        /// Bir eklentinin komutu.
+        case extensionCommand(extension: String, command: String)
     }
 
     var id: String

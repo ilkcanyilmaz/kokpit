@@ -53,6 +53,7 @@ sample project shown here.* [View stills](#inside-the-workspace)
 - **Preview a change.** Open the browser with **⌘B**. Select an element to send its context to Claude. Claude can click, type and check the page itself, and you can take back control at any time.
 - **Try it on a phone.** Open an iOS simulator or Android emulator in the side panel with **+**. **Run** starts the project's own command, and Claude can tap, type and take screenshots on the device. iOS needs Xcode; Android needs Android Studio with a virtual device.
 - **Pick up where you left off.** Reopen project tabs and resume Claude conversations. Shell tabs start new processes. Optional saved output is read-only.
+- **Add extensions.** An extension is a separate program that shows its status in the bottom bar, a panel of rows and buttons, and commands in **⌘K**. Turn it on in **Settings › Extensions**. See [docs/EXTENSIONS.md](docs/EXTENSIONS.md) to write one.
 
 ## On your iPhone
 
@@ -205,9 +206,9 @@ screen to try the app with sample sessions.
 
 **Pair**
 
-1. On the Mac, open **Kokpit → Settings → Phone** and turn on
-   **Allow access from the phone**. Kokpit listens only on the Mac's Tailscale
-   address.
+1. On the Mac, open **Kokpit → Settings → Remote access** and turn on
+   **Allow access from phones and Macs**. Kokpit listens only on the Mac's
+   Tailscale address.
 2. Choose **Show pairing code**. On the phone, tap **Scan QR code**
    and scan the code. Without a camera, copy the pairing link on the Mac and
    paste it under **Pair with a link**.

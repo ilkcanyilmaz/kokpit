@@ -103,7 +103,7 @@ enum UsageReader {
         let files = FileManager.default
         let keys: [URLResourceKey] = [.contentModificationDateKey, .isDirectoryKey]
         func isRecent(_ file: URL) -> Bool {
-            file.pathExtension == "jsonl" && ((try? file.resourceValues(forKeys: Set(keys)).contentModificationDate).flatMap { $0 } ?? .distantPast) >= earliest
+            HistoryReader.isRecord(file) && ((try? file.resourceValues(forKeys: Set(keys)).contentModificationDate).flatMap { $0 } ?? .distantPast) >= earliest
         }
         var result: [RecordFile] = []
         for project in (try? files.contentsOfDirectory(at: base, includingPropertiesForKeys: nil)) ?? [] {

@@ -83,8 +83,8 @@ struct FilesPane: View {
             Text("Ağaçtan seç, adını yazarak aç ya da terminaldeki bir dosya yoluna ⌘ ile tıkla.")
                 .foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 320)
             HStack(spacing: 8) {
-                Button("Hızlı aç  ⌘P") { store.quickOpenQuery = "" }.buttonStyle(.borderedProminent)
-                Button("Projede ara  ⇧⌘F") { model.beginSearch() }
+                Button(Shortcuts.shared.spaced(String(localized: "Hızlı aç"), .openFile)) { store.quickOpenQuery = "" }.buttonStyle(.borderedProminent)
+                Button(Shortcuts.shared.spaced(String(localized: "Projede ara"), .searchProject)) { model.beginSearch() }
             }
             .controlSize(.large)
         }
@@ -250,7 +250,7 @@ private struct FileTreeView: View {
                 Text((model.root as NSString).lastPathComponent).font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).help(model.root.abbreviatingHome)
                 Spacer(minLength: 4)
                 Button { model.beginSearch() } label: { Glyph("search", 13).frame(width: 24, height: 24).contentShape(.rect) }
-                    .help("Projede ara (⇧⌘F)").accessibilityLabel("Projede ara")
+                    .help(Shortcuts.shared.titled(String(localized: "Projede ara"), .searchProject)).accessibilityLabel("Projede ara")
                 Button { model.collapseAll() } label: { Image(systemName: "arrow.down.right.and.arrow.up.left").font(.system(size: 10)).frame(width: 24, height: 24).contentShape(.rect) }
                     .help("Klasörleri kapat").accessibilityLabel("Klasörleri kapat")
             }
@@ -478,7 +478,7 @@ private struct FileStatusBar: View {
                 if document.isDirty {
                     HStack(spacing: 5) {
                         Circle().fill(Surface.waiting).frame(width: 6, height: 6)
-                        Text("Kaydedilmedi · ⌘S")
+                        Text(verbatim: Shortcuts.shared.label(for: .save).map { String(localized: "Kaydedilmedi") + " · " + $0 } ?? String(localized: "Kaydedilmedi"))
                     }
                     .foregroundStyle(Surface.waiting)
                 }

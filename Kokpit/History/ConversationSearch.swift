@@ -94,7 +94,7 @@ enum ConversationSearch {
         let folders = (try? manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
         return folders.flatMap { folder -> [(path: String, size: Int)] in
             let files = (try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])) ?? []
-            return files.filter { $0.pathExtension == "jsonl" }.map {
+            return files.filter(HistoryReader.isRecord).map {
                 ($0.path(percentEncoded: false), (try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
             }
         }

@@ -15,10 +15,23 @@ struct HelpTopic: Identifiable, Hashable, Sendable {
     struct Shortcut: Hashable, Sendable {
         var keys: String
         var action: String
+        /// Kısayolu değiştirilebilen komut; tabloda o anki kısayolu gösterilir.
+        var binding: ShortcutAction?
 
         init(keys: String, action: LocalizedStringResource) {
             self.keys = keys
             self.action = String(localized: action)
+        }
+
+        init(_ binding: ShortcutAction, action: LocalizedStringResource? = nil) {
+            self.binding = binding
+            keys = binding.defaultCombo?.label ?? ""
+            self.action = action.map { String(localized: $0) } ?? binding.title
+        }
+
+        @MainActor var currentKeys: String {
+            guard let binding else { return keys }
+            return Shortcuts.shared.label(for: binding) ?? "—"
         }
     }
 
@@ -128,7 +141,7 @@ private struct HelpTopicView: View {
                     Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 18, verticalSpacing: 8) {
                         ForEach(topic.shortcuts, id: \.self) { shortcut in
                             GridRow {
-                                Text(shortcut.keys)
+                                Text(verbatim: shortcut.currentKeys)
                                     .font(.body.monospaced())
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 3)
@@ -153,11 +166,12 @@ private struct HelpTopicView: View {
 
 /// Yardım menüsündeki komut; pencere açmak için ortam değerine ihtiyaç duyduğu için ayrı bir görünüm.
 struct HelpMenuButton: View {
+    let shortcut: KeyboardShortcut?
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Button("Kokpit Yardımı") { openWindow(id: "help") }
-            .keyboardShortcut("?")
+            .keyboardShortcut(shortcut)
     }
 }
 

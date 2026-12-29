@@ -136,17 +136,19 @@ extension SideTab {
         }
     }
 
-    var shortcut: String? {
+    var shortcutAction: ShortcutAction? {
         switch self {
-        case .changes: "⌘D"
-        case .files: "⌘E"
-        case .browser: "⌘B"
-        case .device(.ios): "⇧⌘I"
-        case .device(.android): "⇧⌘A"
-        case .design: "⇧⌘E"
+        case .changes: .toggleChanges
+        case .files: .toggleFiles
+        case .browser: .toggleBrowser
+        case .device(.ios): .toggleIOSSimulator
+        case .device(.android): .toggleAndroidEmulator
+        case .design: .toggleDesign
         case .session: nil
         }
     }
+
+    @MainActor var shortcut: String? { shortcutAction.flatMap { Shortcuts.shared.label(for: $0) } }
 
     var summary: String {
         switch self {
@@ -214,7 +216,7 @@ private struct SideHeader: View {
                         .background(Surface.raised, in: .rect(cornerRadius: 7))
                 }
                 .buttonStyle(.plain)
-                .help("Paneli eski genişliğine döndürür (⇧⌘↩)")
+                .help(Shortcuts.shared.titled(String(localized: "Paneli eski genişliğine döndürür"), .expandSidePanel))
             }
             if chips.isEmpty {
                 Text("Yan panel").font(.callout.weight(.medium)).foregroundStyle(.secondary).padding(.leading, 6)
@@ -238,11 +240,11 @@ private struct SideHeader: View {
             Spacer(minLength: 0)
             HStack(spacing: 2) {
                 if let active = chips.first(where: { context.isActive($0, in: project) }) {
-                    SideIconButton("macwindow.on.rectangle", String(localized: "Bu sekmeyi yeni pencereye taşı"), "⌥⌘O") { context.detach(active, in: project) }
+                    SideIconButton("macwindow.on.rectangle", String(localized: "Bu sekmeyi yeni pencereye taşı"), .detachSideTab) { context.detach(active, in: project) }
                 }
                 SideIconButton(isExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                               isExpanded ? String(localized: "Yan paneli eski genişliğine döndür") : String(localized: "Yan paneli genişlet"), "⇧⌘↩") { store.toggleSideExpanded() }
-                SideIconButton("sidebar.right", String(localized: "Yan paneli küçült"), "⌥⌘B") { store.setSideShrunk(true, for: project.id) }
+                               isExpanded ? String(localized: "Yan paneli eski genişliğine döndür") : String(localized: "Yan paneli genişlet"), .expandSidePanel) { store.toggleSideExpanded() }
+                SideIconButton("sidebar.right", String(localized: "Yan paneli küçült"), .toggleSidePanel) { store.setSideShrunk(true, for: project.id) }
             }
             .fixedSize()
         }
@@ -320,11 +322,11 @@ private struct SideChipIcon: View {
 private struct SideIconButton: View {
     let symbol: String
     let title: String
-    let shortcut: String
+    let shortcut: ShortcutAction
     let action: () -> Void
     @State private var isHovered = false
 
-    init(_ symbol: String, _ title: String, _ shortcut: String, action: @escaping () -> Void) {
+    init(_ symbol: String, _ title: String, _ shortcut: ShortcutAction, action: @escaping () -> Void) {
         self.symbol = symbol
         self.title = title
         self.shortcut = shortcut
@@ -342,7 +344,7 @@ private struct SideIconButton: View {
         .buttonStyle(.plain)
         .foregroundStyle(.secondary)
         .onHover { isHovered = $0 }
-        .help("\(title) (\(shortcut))")
+        .help(Shortcuts.shared.titled(title, shortcut))
         .accessibilityLabel(title)
     }
 }
@@ -447,7 +449,7 @@ private struct SideRail: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            SideIconButton("sidebar.right", String(localized: "Yan paneli aç"), "⌥⌘B") { context.store.setSideShrunk(false, for: project.id) }
+            SideIconButton("sidebar.right", String(localized: "Yan paneli aç"), .toggleSidePanel) { context.store.setSideShrunk(false, for: project.id) }
                 .frame(height: SideLayout.headerHeight)
             ForEach(context.chips(of: project)) { chip in
                 let title = context.title(of: chip, in: project)

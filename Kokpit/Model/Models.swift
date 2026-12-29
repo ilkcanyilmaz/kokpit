@@ -329,6 +329,23 @@ struct SidePanelState: Codable, Hashable, Sendable {
     }
 }
 
+/// Terminalde Option tuşunun işi. Türkçe gibi düzenlerde `@`, `#`, `|` Option ile yazılır; Meta olan Option tuşu bunları
+/// yazamaz, programa ESC ile başlayan bir kısayol gönderir.
+enum OptionKey: String, Codable, CaseIterable, Sendable {
+    /// Option klavye düzeninin karakterini yazar; oklar, Return, Backspace gibi karakter yazmayan tuşlarda Meta kalır.
+    case characters
+    case leftMeta, rightMeta, meta
+
+    var label: String {
+        switch self {
+        case .characters: String(localized: "Karakter yazar")
+        case .leftMeta: String(localized: "Sol Option Meta")
+        case .rightMeta: String(localized: "Sağ Option Meta")
+        case .meta: String(localized: "İki Option da Meta")
+        }
+    }
+}
+
 /// Proje açılınca yan panelin hali.
 enum SidePanelStart: String, Codable, CaseIterable, Sendable {
     case remember, open, shrunk
@@ -385,6 +402,12 @@ struct Preferences: Codable, Equatable, Sendable {
     /// Tailscale ağındaki telefonlar QR kod olmadan eşleştirme isteyebilsin mi; her istek Mac'te onaylanır. Varsayılan
     /// kapalı: açıkken ağdaki herkes bu Mac'e onay penceresi açtırabilir.
     var pairingRequests = false
+    /// Başka bir Mac'teki Kokpit'e bağlanıp oradaki projeleri bu pencerede açabilsin mi (Ayarlar › Uzaktan erişim › Başka Mac'lere bağlan).
+    /// Varsayılan kapalı: kapalıyken hiçbir Mac'e bağlanılmaz.
+    var remoteMacs = false
+    /// Uzak projelerde Syncthing'in eşitleme durumu gösterilsin mi; Syncthing'in yerel arayüzü kendi ayar dosyasındaki
+    /// anahtarla sorulur. Varsayılan kapalı.
+    var syncthingStatus = false
     /// Görünümü hiç seçilmemiş Claude sekmelerinin açıldığı görünüm.
     var claudeView = SessionViewMode.terminal
     /// Claude sekmeleri, Claude Code'un sonraki istem önerisi açık olarak başlatılsın mı. Açıkken Claude Code her turdan
@@ -397,8 +420,8 @@ struct Preferences: Codable, Equatable, Sendable {
     var browserFitsPanel = false
     /// Claude'un proje klasörü dışında dosya yükleyebileceği klasörler; kullanıcı ayarlardan ekler.
     var uploadFolders: [String] = []
-    /// ⇧⌘P Kokpit'i yeniden başlatsın mı (VS Code'daki "Reload Window" kısayolu). Varsayılan kapalı: kısayol başka bir
-    /// alışkanlıkla çakışabilir; komut kapalıyken de menüde ve komut paletinde durur.
+    /// ⇧⌘P Kokpit'i yeniden başlatsın mı (VS Code'daki "Reload Window" kısayolu). Artık Ayarlar › Kısayollar'dan
+    /// seçilir; açılışta açıksa kısayol dosyasına taşınır ve kapatılır (`Shortcuts.migrateRelaunch`).
     var relaunchShortcut = false
     /// Terminaller ekran kartıyla (Metal) çizilsin mi. Claude çalışırken ekran sürekli yenilenir; işlemciyle çizim bunu
     /// pahalı yapar. Varsayılan kapalı: çizim farklı bir yoldan yapılır ve yazı görünümü az da olsa değişebilir.
@@ -407,6 +430,8 @@ struct Preferences: Codable, Equatable, Sendable {
     var sidePanelStart = SidePanelStart.remember
     /// Yeni projede yan panelde ilk gelen sekme. `nil`: seçim ekranı.
     var firstSideTab: SideTab?
+    /// Terminalde Option tuşu karakter mi yazar, Meta mı olur.
+    var optionKey = OptionKey.characters
 }
 
 extension Preferences {
@@ -434,6 +459,8 @@ extension Preferences {
             wrapsFileLines: try container.decodeIfPresent(Bool.self, forKey: .wrapsFileLines) ?? defaults.wrapsFileLines,
             remoteAccess: try container.decodeIfPresent(Bool.self, forKey: .remoteAccess) ?? defaults.remoteAccess,
             pairingRequests: try container.decodeIfPresent(Bool.self, forKey: .pairingRequests) ?? defaults.pairingRequests,
+            remoteMacs: try container.decodeIfPresent(Bool.self, forKey: .remoteMacs) ?? defaults.remoteMacs,
+            syncthingStatus: try container.decodeIfPresent(Bool.self, forKey: .syncthingStatus) ?? defaults.syncthingStatus,
             claudeView: try container.decodeIfPresent(SessionViewMode.self, forKey: .claudeView) ?? defaults.claudeView,
             promptSuggestions: try container.decodeIfPresent(Bool.self, forKey: .promptSuggestions) ?? defaults.promptSuggestions,
             claudeRunsPageScripts: try container.decodeIfPresent(Bool.self, forKey: .claudeRunsPageScripts) ?? defaults.claudeRunsPageScripts,
@@ -442,7 +469,8 @@ extension Preferences {
             relaunchShortcut: try container.decodeIfPresent(Bool.self, forKey: .relaunchShortcut) ?? defaults.relaunchShortcut,
             metalRenderer: try container.decodeIfPresent(Bool.self, forKey: .metalRenderer) ?? defaults.metalRenderer,
             sidePanelStart: (try? container.decodeIfPresent(SidePanelStart.self, forKey: .sidePanelStart)) ?? defaults.sidePanelStart,
-            firstSideTab: (try? container.decodeIfPresent(SideTab.self, forKey: .firstSideTab)) ?? nil
+            firstSideTab: (try? container.decodeIfPresent(SideTab.self, forKey: .firstSideTab)) ?? nil,
+            optionKey: (try? container.decodeIfPresent(OptionKey.self, forKey: .optionKey)) ?? defaults.optionKey
         )
     }
 }
@@ -454,6 +482,23 @@ struct WorkspaceState: Codable, Equatable, Sendable {
     var accounts: [Account] = []
     var prompts: [SavedPrompt] = []
     var preferences = Preferences()
+    /// Kenar çubuğuna eklenen, başka bir Mac'te çalışan projeler.
+    var remoteProjects: [RemoteProjectLink] = []
+}
+
+/// Başka bir Mac'teki Kokpit projesine bağlantı. Proje orada çalışır; bu Mac yalnızca sekmelerini gösterir ve yönetir.
+struct RemoteProjectLink: Identifiable, Codable, Hashable, Sendable {
+    /// Projenin bulunduğu Mac'in Tailscale adresi.
+    var host: String
+    /// Projenin o Mac'teki kimliği.
+    var projectID: UUID
+    var name: String
+    var path: String
+    /// O Mac'te açık Claude sekmelerinin konuşmaları (son bağlantıdaki); bağlantı kopunca bu Mac'te sürdürülür.
+    var conversations: [String]? = nil
+    /// Bağlantı kopunca bu Mac'te devam edilen yerel proje; eve dönülünce temizlenir.
+    var localProjectID: UUID? = nil
+    var id: String { "\(host)/\(projectID.uuidString)" }
 }
 
 struct SavedPrompt: Identifiable, Codable, Hashable, Sendable {
@@ -471,5 +516,6 @@ extension WorkspaceState {
         accounts = try container.decodeIfPresent([Account].self, forKey: .accounts) ?? []
         prompts = try container.decodeIfPresent([SavedPrompt].self, forKey: .prompts) ?? []
         preferences = try container.decodeIfPresent(Preferences.self, forKey: .preferences) ?? Preferences()
+        remoteProjects = try container.decodeIfPresent([RemoteProjectLink].self, forKey: .remoteProjects) ?? []
     }
 }

@@ -10,6 +10,7 @@ struct BottomBar: View {
     let directory: String
     static let height: CGFloat = 38
     @State private var width: CGFloat = 1000
+    private let extensions = Extensions.shared
 
     private var session: Session? { store.activeSession }
     private var center: GitCenter { watcher.center }
@@ -36,6 +37,10 @@ struct BottomBar: View {
                 }
             }
             Spacer(minLength: 8)
+            if extensions.active.contains(where: { $0.status != nil }) {
+                ExtensionStatusItems(extensions: extensions, compact: width < 820)
+                if session != nil || performance.status != nil { rule }
+            }
             if let session { sessionInfo(session) }
             if performance.status != nil {
                 if session != nil { rule }
@@ -67,7 +72,7 @@ struct BottomBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(isGitOpen ? "Git alanını kapat (⌘Y)" : "Git alanını aç: branch'ler, commit'ler ve commit etme (⌘Y)")
+        .help(Shortcuts.shared.titled(isGitOpen ? String(localized: "Git alanını kapat") : String(localized: "Git alanını aç: branch'ler, commit'ler ve commit etme"), .toggleGit))
         .accessibilityLabel("Git alanı")
         .accessibilityValue(isGitOpen ? "açık" : "kapalı")
     }

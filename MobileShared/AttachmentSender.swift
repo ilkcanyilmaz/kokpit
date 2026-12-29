@@ -16,17 +16,27 @@ final class AttachmentSender {
     private var continuation: CheckedContinuation<Outcome, Never>?
     private var timeout: Task<Void, Never>?
 
+    /// `tailnetName` verilirse önce Mac'in Tailscale adı denenir (iOS VPN'i açabilir; açılması birkaç saniye sürer),
+    /// ulaşılamazsa IP adresi.
     static func send(_ data: Data, name: String, session: UUID?, to pairing: RemotePairing, device: String,
-                     connectTimeout: Duration = .seconds(6)) async -> Outcome {
-        await AttachmentSender().run(data, name: name, session: session, pairing: pairing, device: device, connectTimeout: connectTimeout)
+                     tailnetName: String? = nil, connectTimeout: Duration = .seconds(6)) async -> Outcome {
+        let hosts = pairing.hosts(tailnetName: tailnetName, prefersName: tailnetName != nil)
+        var outcome = Outcome.unreachable
+        for host in hosts {
+            let timeout = host == pairing.host ? connectTimeout : .seconds(10)
+            outcome = await AttachmentSender().run(data, name: name, session: session, pairing: pairing, host: host, device: device,
+                                                   connectTimeout: timeout)
+            guard outcome == .unreachable else { return outcome }
+        }
+        return outcome
     }
 
-    private func run(_ data: Data, name: String, session: UUID?, pairing: RemotePairing, device: String,
+    private func run(_ data: Data, name: String, session: UUID?, pairing: RemotePairing, host: String, device: String,
                      connectTimeout: Duration) async -> Outcome {
         await withCheckedContinuation { continuation in
             self.continuation = continuation
             let request = UUID()
-            let socket = RemoteSocket(host: pairing.host, port: pairing.port, token: pairing.token)
+            let socket = RemoteSocket(host: host, port: pairing.port, token: pairing.token, waitsForNetwork: host != pairing.host)
             self.socket = socket
             socket.onReady = { [weak self] in
                 guard let hello = RemoteCoding.encode(ClientMessage.hello(token: pairing.token, device: device, version: RemoteProtocol.version, language: AppLanguage.current))

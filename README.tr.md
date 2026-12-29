@@ -204,8 +204,9 @@ oturumlarla deneyebilirsin.
 
 **Eşleştir**
 
-1. Mac’te **Kokpit → Ayarlar → Telefon** bölümünü açıp **Telefondan erişime
-   izin ver** seçeneğini aç. Kokpit yalnızca Mac’in Tailscale adresini dinler.
+1. Mac’te **Kokpit → Ayarlar → Uzaktan erişim** bölümünü açıp **Telefon ve
+   Mac'lerden erişime izin ver** seçeneğini aç. Kokpit yalnızca Mac’in Tailscale
+   adresini dinler.
 2. **Eşleştirme kodunu göster**’i seç. Telefonda **QR kodunu tara**’ya dokunup
    kodu tara. Kamera yoksa Mac’te eşleştirme bağlantısını kopyalayıp telefonda
    **Bağlantıyla eşleştir** bölümüne yapıştır.

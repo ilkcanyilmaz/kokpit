@@ -25,4 +25,4 @@ isteyin. Güvenlik açığının ayrıntılarını oraya yazmayın.
 Özel bildirime sürüm, işletim sistemi, etki ve kurgu verilerle tekrarlama
 adımlarını ekleyin. Ham terminal çıktısı, hesap e-postası, çerez, anahtar,
 eşleştirme kodu veya konuşma kaydı paylaşmayın. Eşleştirme kodu ifşa olduysa
-Mac’te **Ayarlar → Telefon → Eşleştirmeyi sıfırla** seçeneğini kullanın.
+Mac’te **Ayarlar → Uzaktan erişim → Eşleştirmeyi sıfırla** seçeneğini kullanın.
