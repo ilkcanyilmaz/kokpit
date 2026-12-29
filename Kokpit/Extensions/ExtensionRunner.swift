@@ -25,6 +25,8 @@ final class ExtensionRunner: Identifiable {
     nonisolated var id: String { identifier }
     private nonisolated let identifier: String
     var isRunning: Bool { if case .running = state { true } else { false } }
+    /// Durduruldu ama programı henüz çıkmadı.
+    var isStopping: Bool { !wantsRun && process != nil }
 
     @ObservationIgnored var onNotify: ((String, String) -> Void)?
     @ObservationIgnored private var process: Process?
@@ -71,19 +73,7 @@ final class ExtensionRunner: Identifiable {
 
     /// Önce girdisi kapanır: eklenti bunu görüp kendisi çıkar. Çıkmazsa önce SIGTERM, sonra SIGKILL gönderilir.
     func stop(grace: Duration = .seconds(2)) {
-        wantsRun = false
-        restartsNow = false
-        retryTask?.cancel()
-        retryTask = nil
-        clear()
-        state = .stopped
-        guard let process else { return }
-        try? input?.close()
-        input = nil
-        guard grace > .zero else {
-            process.terminate()
-            return
-        }
+        guard let process = close() else { return }
         Task {
             try? await Task.sleep(for: grace)
             guard process.isRunning else { return }
@@ -91,6 +81,33 @@ final class ExtensionRunner: Identifiable {
             try? await Task.sleep(for: .seconds(3))
             if process.isRunning { kill(process.processIdentifier, SIGKILL) }
         }
+    }
+
+    /// Kokpit kapanırken: `stop` ile aynı sıra, ama uygulama birazdan biteceği için beklenerek yapılır. Bütün eklentilerin
+    /// girdisi aynı anda kapanır; hepsi hemen çıkarsa bekleme olmaz.
+    static func stopAndWait(_ runners: [ExtensionRunner], grace: Duration = .seconds(2), termination: Duration = .seconds(1)) {
+        let processes = runners.compactMap { $0.close() }
+        func wait(_ duration: Duration) {
+            let deadline = ContinuousClock.now + duration
+            while processes.contains(where: \.isRunning), .now < deadline { usleep(10_000) }
+        }
+        wait(grace)
+        for process in processes where process.isRunning { process.terminate() }
+        wait(termination)
+        for process in processes where process.isRunning { kill(process.processIdentifier, SIGKILL) }
+    }
+
+    /// Programın girdisini kapatır ve durumu temizler; çalışan program varsa onu döner.
+    private func close() -> Process? {
+        wantsRun = false
+        restartsNow = false
+        retryTask?.cancel()
+        retryTask = nil
+        clear()
+        state = .stopped
+        try? input?.close()
+        input = nil
+        return process
     }
 
     func restart() {
@@ -130,6 +147,11 @@ final class ExtensionRunner: Identifiable {
         process.standardInput = stdin
         process.standardOutput = stdout
         process.standardError = stderr
+        // Uçlar Kokpit'in başlattığı öteki programlara geçmesin: terminal sekmesindeki kabuk yazma ucunun kopyasını tutarsa
+        // eklenti, girdisi kapanınca dosya sonunu görmez.
+        for pipe in [stdin, stdout, stderr] {
+            for handle in [pipe.fileHandleForReading, pipe.fileHandleForWriting] { _ = fcntl(handle.fileDescriptor, F_SETFD, FD_CLOEXEC) }
+        }
         // Eklenti girdisini kapatmışken yazılırsa Kokpit SIGPIPE ile kapanmasın; yazma hata döner.
         _ = fcntl(stdin.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
 

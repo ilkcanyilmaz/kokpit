@@ -324,3 +324,22 @@ struct LineBuffer: Sendable {
         return lines.map { $0.last == 0x0D ? $0.dropLast() : $0 }.filter { !$0.isEmpty }
     }
 }
+
+/// Eklentiden gelen bir öğe ve listede onu ayıran kimlik.
+struct ExtensionListItem<Item>: Identifiable {
+    let id: String
+    let item: Item
+}
+
+extension Array where Element: Identifiable, Element.ID == String {
+    /// Listede çizilecek öğeler, hepsi ayrı kimlikle. Eklenti kimliği boş bırakabilir ya da yineleyebilir (adsız iki bölüm
+    /// gibi); SwiftUI aynı kimlikli öğeleri hiç çizmez. Öğenin eklentiye geri gönderilen kendi kimliği değişmez.
+    var listed: [ExtensionListItem<Element>] {
+        var used: Set<String> = []
+        return enumerated().map { index, item in
+            var id = item.id
+            while !used.insert(id).inserted { id = "\(id)#\(index)" }
+            return ExtensionListItem(id: id, item: item)
+        }
+    }
+}

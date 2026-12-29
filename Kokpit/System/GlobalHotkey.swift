@@ -13,18 +13,23 @@ final class GlobalHotkey {
     @ObservationIgnored private var ref: EventHotKeyRef?
     @ObservationIgnored private var handler: EventHandlerRef?
     @ObservationIgnored private var current: KeyCombo?
+    @ObservationIgnored private var registeredCode: UInt32?
+    @ObservationIgnored private var layoutObserver: (any NSObjectProtocol)?
 
     /// "KkPt": bu uygulamanın kısayol kimliği.
     nonisolated static let signature: OSType = 0x4B6B_5074
 
     /// `nil`: kısayol kapalı.
     func apply(_ combo: KeyCombo?) {
-        guard combo != current || (combo != nil && ref == nil) else { return }
+        let code = combo?.carbonKeyCode
+        guard combo != current || code != registeredCode || (combo != nil && ref == nil) else { return }
         unregister()
         current = combo
+        registeredCode = code
         failure = nil
         guard let combo else { return }
-        guard let code = combo.carbonKeyCode else {
+        observeLayout()
+        guard let code else {
             failure = String(localized: "\(combo.label) sistem geneli kısayol olarak kullanılamıyor; başka bir tuş seç.")
             return
         }
@@ -37,6 +42,18 @@ final class GlobalHotkey {
             return
         }
         self.ref = ref
+    }
+
+    /// Klavye düzeni değişince aynı karakter başka tuşa geçebilir; kısayol o tuşa yeniden kaydedilir.
+    private func observeLayout() {
+        guard layoutObserver == nil else { return }
+        let name = Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String)
+        layoutObserver = DistributedNotificationCenter.default().addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.apply(self.current)
+            }
+        }
     }
 
     private func unregister() {

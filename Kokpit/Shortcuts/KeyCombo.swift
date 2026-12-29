@@ -125,7 +125,18 @@ struct KeyCombo: Hashable, Sendable {
         !modifiers.isDisjoint(with: [.command, .control, .option]) || key.hasPrefix("f") && Self.named[key] != nil
     }
 
-    var keyboardShortcut: KeyboardShortcut? {
+    /// Kısayol komuta verilebilir mi. Terminalde yazılan tuşlar kısayol yapılmaz. macOS menüleri ⌘ı'yı (`\u{131}`) hiçbir klavyede
+    /// çalıştırmaz (⌥ ile çalıştırır); sistem geneli kısayolda bu sınır yoktur.
+    func canBeRecorded(for action: ShortcutAction) -> Bool {
+        if action.takesModifiersOnly { return !modifiers.isDisjoint(with: [.command, .control, .option]) }
+        return isUsable && (action.isSystemWide || key != "\u{131}" || modifiers.contains(.option))
+    }
+
+    var keyboardShortcut: KeyboardShortcut? { keyboardShortcut(localization: .automatic) }
+
+    /// `.automatic`: macOS karakteri ABD klavyesindeki yerine göre seçili düzene çevirir; Türkçe Q'da ⌘. menüde ⌘ç olur.
+    /// `.custom`: karakter olduğu gibi kalır.
+    func keyboardShortcut(localization: KeyboardShortcut.Localization) -> KeyboardShortcut? {
         let equivalent: KeyEquivalent
         if let named = Self.named[key] {
             equivalent = named.equivalent
@@ -134,7 +145,7 @@ struct KeyCombo: Hashable, Sendable {
         } else {
             return nil
         }
-        return KeyboardShortcut(equivalent, modifiers: eventModifiers)
+        return KeyboardShortcut(equivalent, modifiers: eventModifiers, localization: localization)
     }
 
     var eventModifiers: SwiftUI.EventModifiers {
@@ -146,9 +157,13 @@ struct KeyCombo: Hashable, Sendable {
         return result
     }
 
-    /// Sistem geneli kısayol için tuşun ABD klavyesindeki konumu. Harfler ve rakamlar Türkçe Q klavyede de aynı yerdedir.
-    var carbonKeyCode: UInt32? {
+    /// Sistem geneli kısayol için tuşun kodu, yani klavyedeki yeri: karakteri seçili düzende veren tuş. O düzende yoksa
+    /// Latin düzendeki, orada da yoksa ABD klavyesindeki yeri.
+    @MainActor var carbonKeyCode: UInt32? { carbonKeyCode(in: [KeyboardLayout.current, KeyboardLayout.latin].compactMap(\.self)) }
+
+    @MainActor func carbonKeyCode(in layouts: [KeyboardLayout]) -> UInt32? {
         if let named = Self.named[key] { return UInt32(named.code) }
+        for layout in layouts { if let code = layout.keyCode(for: key) { return code } }
         return Self.characterCodes[key].map(UInt32.init)
     }
 

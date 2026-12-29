@@ -1,3 +1,4 @@
+import AppKit
 import Carbon.HIToolbox
 import Foundation
 import SwiftUI
@@ -180,5 +181,106 @@ struct ShortcutsTests {
         kept.migrateRelaunch(from: store)
         #expect(kept.combo(for: .relaunch) == nil)
         #expect(store.preferences.relaunchShortcut == false)
+    }
+
+    /// Ayarlardan bir kısayol değiştirmek, dosyadaki anlaşılmayan ve bilinmeyen satırları silmez.
+    @Test func anlasilmayanSatirlarKorunur() throws {
+        let url = temporaryFile()
+        try write(#"{"shortcuts": {"bindings": {"find": "cmd+shft+f", "gelecekKomut": "cmd+j", "toggleGit": "cmd+option+y", "save": 5}}}"#, to: url)
+        let shortcuts = Shortcuts(fileURL: url)
+        shortcuts.set(KeyCombo("p", [.command, .shift]), for: .relaunch)
+        var bindings = try bindings(in: url)
+        #expect(bindings["find"] as? String == "cmd+shft+f" && bindings["save"] as? Int == 5)
+        #expect(bindings["gelecekKomut"] as? String == "cmd+j")
+        #expect(bindings["relaunch"] as? String == "cmd+shift+p" && bindings["toggleGit"] as? String == "cmd+option+y")
+        // Uyarılar da kalır; düzeltilen satırınki gider.
+        #expect(shortcuts.problems.count == 3)
+        shortcuts.set(KeyCombo("f", [.command, .shift]), for: .find)
+        #expect(shortcuts.problems.count == 2)
+
+        // Tümünü sıfırlamak yalnızca Kokpit'in bildiği komutları siler.
+        shortcuts.resetAll()
+        bindings = try self.bindings(in: url)
+        #expect(bindings.keys.sorted() == ["gelecekKomut"])
+        #expect(shortcuts.overrides.isEmpty)
+    }
+
+    /// Ayar dosyası başka yerdeki bir dosyaya bağlantıysa bağlantı kalır, asıl dosya yazılır; henüz olmayan dosya oluşturulur.
+    @Test func baglantiOlanDosyaBaglantiKalir() throws {
+        let url = temporaryFile()
+        let folder = url.deletingLastPathComponent()
+        let real = folder.appending(path: "depo/kokpit.json")
+        try write(#"{"theme": "dark"}"#, to: real)
+        try FileManager.default.createSymbolicLink(atPath: url.path, withDestinationPath: "depo/kokpit.json")
+        let shortcuts = Shortcuts(fileURL: url)
+        shortcuts.set(nil, for: .newTask)
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: url.path) == "depo/kokpit.json")
+        #expect(try bindings(in: real)["newTask"] is NSNull)
+
+        let dangling = folder.appending(path: "bos.json")
+        try FileManager.default.createSymbolicLink(atPath: dangling.path, withDestinationPath: folder.appending(path: "yeni/ayar.json").path)
+        let extensions = Extensions(directory: folder.appending(path: "extensions"), configURL: dangling)
+        extensions.setEnabled(true, for: "ornek")
+        #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: dangling.path)) != nil)
+        #expect(Extensions.parse(try Data(contentsOf: folder.appending(path: "yeni/ayar.json"))).enabled == ["ornek"])
+    }
+
+    /// Kullanıcının seçtiği kısayol yazdığı karakterle çalışır; Kokpit'in kendi kısayollarını macOS klavyeye uydurur.
+    @Test func secilenKisayolKlavyeyeCevrilmez() throws {
+        let shortcuts = Shortcuts(fileURL: temporaryFile())
+        func localization(_ action: ShortcutAction) throws -> String {
+            try String(describing: #require(shortcuts.keyboardShortcut(for: action)).localization)
+        }
+        #expect(String(describing: KeyboardShortcut.Localization.custom) != String(describing: KeyboardShortcut.Localization.automatic))
+        #expect(try localization(.toggleComment) == String(describing: KeyboardShortcut.Localization.automatic))
+        shortcuts.set(KeyCombo("."), for: .toggleGit)
+        #expect(try localization(.toggleGit) == String(describing: KeyboardShortcut.Localization.custom))
+        #expect(shortcuts.keyboardShortcut(for: .toggleGit)?.key == ".")
+    }
+
+    /// macOS menüleri ⌘ı'yı çalıştırmaz: kayıtta kabul edilmez. ⌥ ile ve sistem geneli kısayolda çalışır.
+    @Test func calismayanKisayolKaydedilmez() {
+        #expect(!KeyCombo("ı").canBeRecorded(for: .toggleGit))
+        #expect(!KeyCombo("ı", [.command, .shift]).canBeRecorded(for: .toggleGit))
+        #expect(KeyCombo("ı", [.command, .option]).canBeRecorded(for: .toggleGit))
+        #expect(KeyCombo("ı").canBeRecorded(for: .showHideKokpit))
+        #expect(KeyCombo(".").canBeRecorded(for: .toggleGit) && !KeyCombo("p", [.shift]).canBeRecorded(for: .toggleGit))
+        #expect(KeyCombo("5").canBeRecorded(for: .switchAccountByNumber) && !KeyCombo("5", [.shift]).canBeRecorded(for: .switchAccountByNumber))
+    }
+
+    /// Kayıt yalnızca başladığı pencerenin tuşunu alır; başka pencerede yazılan tuş oraya gider ve kaydı bitirir.
+    @Test func kayitBaskaPencereninTusunuAlmaz() throws {
+        func window() -> NSWindow {
+            let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            return window
+        }
+        func press(_ character: String, _ code: Int, _ flags: NSEvent.ModifierFlags, in window: NSWindow) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: window.windowNumber,
+                                          context: nil, characters: character, charactersIgnoringModifiers: character, isARepeat: false, keyCode: UInt16(code)))
+        }
+        let settings = window(), main = window()
+        let shortcuts = Shortcuts(fileURL: temporaryFile())
+        let recorder = ShortcutRecorder(shortcuts: shortcuts)
+        defer { recorder.stop() }
+
+        recorder.start(.toggleGit, in: settings)
+        #expect(recorder.action == .toggleGit && shortcuts.isRecording)
+        let paste = try press("v", kVK_ANSI_V, .command, in: main)
+        #expect(recorder.handle(paste) === paste)
+        #expect(recorder.action == nil && !shortcuts.isRecording && !shortcuts.isCustomized(.toggleGit))
+
+        // Ayarlar penceresi odağı kaybedince de biter.
+        recorder.start(.toggleGit, in: settings)
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: settings)
+        #expect(recorder.action == nil && !shortcuts.isRecording)
+
+        // Kendi penceresindeki tuş kaydedilir ve başka yere gitmez.
+        recorder.start(.toggleGit, in: settings)
+        #expect(recorder.handle(try press("", kVK_F5, .command, in: settings)) == nil)
+        #expect(shortcuts.combo(for: .toggleGit) == KeyCombo("f5") && recorder.action == nil)
+        recorder.start(.toggleGit, in: settings)
+        #expect(recorder.handle(try press("\u{1B}", kVK_Escape, [], in: settings)) == nil)
+        #expect(recorder.action == nil && shortcuts.combo(for: .toggleGit) == KeyCombo("f5"))
     }
 }

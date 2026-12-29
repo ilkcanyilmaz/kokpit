@@ -52,8 +52,9 @@ final class Shortcuts {
         return action.defaultCombo
     }
 
+    /// Kullanıcının seçtiği kısayol yazdığı karakterle çalışır; Kokpit'in kendi kısayollarını macOS klavyeye uydurur.
     func keyboardShortcut(for action: ShortcutAction) -> KeyboardShortcut? {
-        combo(for: action)?.keyboardShortcut
+        combo(for: action)?.keyboardShortcut(localization: isCustomized(action) ? .custom : .automatic)
     }
 
     /// ⌘1…⌘9 gibi tuşu komutun belirlediği kısayollar için, `key` tuşuyla.
@@ -98,28 +99,31 @@ final class Shortcuts {
     func set(_ combo: KeyCombo?, for action: ShortcutAction) {
         var combo = combo
         if action.takesModifiersOnly, let modifiers = combo?.modifiers { combo = KeyCombo("", modifiers) }
-        change { $0[action] = .some(combo) }
+        change([action: combo.map { $0.text as Any } ?? NSNull()])
     }
 
     /// Kokpit'in kendi kısayoluna döner.
     func reset(_ action: ShortcutAction) {
-        change { $0.removeValue(forKey: action) }
+        change([action: nil])
     }
 
+    /// Bilinmeyen komutların satırları (daha yeni bir Kokpit'in yazdıkları gibi) dosyada kalır.
     func resetAll() {
-        change { $0.removeAll() }
+        change(Dictionary(uniqueKeysWithValues: ShortcutAction.allCases.map { ($0, nil) }))
     }
 
-    private func change(_ update: (inout [ShortcutAction: KeyCombo?]) -> Void) {
+    /// Verilen komutların dosyadaki değerini değiştirir; `nil` satırı siler.
+    private func change(_ changes: [ShortcutAction: Any?]) {
         // Elle yapılan değişiklikler kaybolmasın: önce dosya yeniden okunur.
         reload()
         guard !fileIsBroken else { return }
-        var next = overrides
-        update(&next)
-        guard next != overrides else { return }
         do {
-            try write(next)
-            overrides = next
+            guard let data = try write(changes) else { return }
+            lastRead = data
+            let (parsed, found, _) = Self.parse(data)
+            problems = found
+            guard parsed != overrides else { return }
+            overrides = parsed
             onChange?()
         } catch {
             problems = [String(localized: "Kısayol dosyası yazılamadı: \(error.localizedDescription)")]
@@ -185,28 +189,42 @@ final class Shortcuts {
         return (overrides, problems, false)
     }
 
-    private func write(_ next: [ShortcutAction: KeyCombo?]) throws {
+    /// Dosyada yalnızca verilen satırları değiştirir; öteki satırlar, anlaşılmayanlar da olduğu gibi kalır. Yazılan içeriği,
+    /// değişen bir şey yoksa `nil` döner.
+    private func write(_ changes: [ShortcutAction: Any?]) throws -> Data? {
         var root: [String: Any] = [:]
         if let data = try? Data(contentsOf: fileURL), !data.isEmpty {
             root = (try JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
         }
         var shortcuts = root["shortcuts"] as? [String: Any] ?? [:]
-        var bindings: [String: Any] = [:]
-        for (action, combo) in next {
-            bindings[action.rawValue] = combo.map { $0.text as Any } ?? NSNull()
-        }
+        let existing = shortcuts["bindings"] as? [String: Any] ?? [:]
+        var bindings = existing
+        for (action, value) in changes { bindings[action.rawValue] = value }
+        guard !(bindings as NSDictionary).isEqual(to: existing) else { return nil }
         shortcuts["bindings"] = bindings
         root["shortcuts"] = shortcuts
         let data = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: fileURL, options: .atomic)
-        lastRead = data
+        try Self.save(data, to: fileURL)
+        return data
+    }
+
+    /// Ayar dosyasını yazar. Dosya bir bağlantıysa (ayarlarını git deposunda tutanlar gibi) bağlantının kendisi değil
+    /// gösterdiği dosya yazılır.
+    nonisolated static func save(_ data: Data, to url: URL) throws {
+        var target = url.resolvingSymlinksInPath()
+        // Gösterdiği dosya henüz yoksa bağlantı çözülmeden kalır.
+        for _ in 0..<8 {
+            guard let next = try? FileManager.default.destinationOfSymbolicLink(atPath: target.path(percentEncoded: false)) else { break }
+            target = URL(filePath: next, relativeTo: target.deletingLastPathComponent()).standardizedFileURL
+        }
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: target, options: .atomic)
     }
 
     /// Dosyayı varsayılan uygulamada açar; yoksa önce boş bir kısayol listesiyle oluşturur.
     func openFile() {
         if !FileManager.default.fileExists(atPath: fileURL.path) {
-            try? write(overrides)
+            try? Self.save(Data("{\n  \"shortcuts\" : {\n    \"bindings\" : {\n\n    }\n  }\n}".utf8), to: fileURL)
         }
         NSWorkspace.shared.open(fileURL)
     }

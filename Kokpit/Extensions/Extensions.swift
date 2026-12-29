@@ -42,6 +42,9 @@ final class Extensions {
     @ObservationIgnored var onNotify: ((ExtensionManifest, String, String) -> Void)?
     @ObservationIgnored private var configIsBroken = false
     @ObservationIgnored private var isActive = false
+    /// Kapatılmış ama programı henüz çıkmamış eklentiler. Yeniden açılırsa aynı çalıştırıcı kullanılır: yeni program, eskisi
+    /// çıkınca başlar; ikisi aynı anda çalışmaz.
+    @ObservationIgnored private var stopping: [String: ExtensionRunner] = [:]
     @ObservationIgnored private let makeRunner: (ExtensionManifest) -> ExtensionRunner
 
     init(directory: URL, configURL: URL, makeRunner: @escaping (ExtensionManifest) -> ExtensionRunner = { ExtensionRunner(manifest: $0) }) {
@@ -65,11 +68,12 @@ final class Extensions {
         reload()
     }
 
-    /// Uygulama kapanırken: eklentiler beklemeden kapatılır.
+    /// Uygulama kapanırken: eklentilere durumlarını kaydetmeleri için kısa bir süre tanınır.
     func stopAll() {
         isActive = false
-        for runner in runners.values { runner.stop(grace: .zero) }
+        ExtensionRunner.stopAndWait(Array(runners.values) + Array(stopping.values))
         runners = [:]
+        stopping = [:]
     }
 
     /// Klasörü ve ayar dosyasını yeniden okur, açık eklentileri başlatır, kapatılanları durdurur.
@@ -86,7 +90,9 @@ final class Extensions {
         for (id, runner) in runners where !isActive || manifests[id] == nil || !enabled.contains(id) {
             runner.stop()
             runners[id] = nil
+            stopping[id] = runner
         }
+        stopping = stopping.filter { $0.value.isStopping }
         guard isActive else { return }
         for id in enabled.sorted() {
             guard let manifest = manifests[id] else { continue }
@@ -95,7 +101,8 @@ final class Extensions {
                 // Başlatılamamış eklenti, dosyası düzeltilmiş olabilir diye yeniden denenir.
                 if case .failed = runner.state { runner.start() }
             } else {
-                let runner = makeRunner(manifest)
+                let runner = stopping.removeValue(forKey: id) ?? makeRunner(manifest)
+                runner.update(manifest)
                 runner.onNotify = { [weak self, weak runner] title, body in
                     guard let runner else { return }
                     self?.onNotify?(runner.manifest, title, body)
@@ -172,8 +179,7 @@ final class Extensions {
         section["enabled"] = ids.sorted()
         root["extensions"] = section
         let data = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        try FileManager.default.createDirectory(at: configURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: configURL, options: .atomic)
+        try Shortcuts.save(data, to: configURL)
     }
 
     /// Eklenti klasörünü Finder'da açar; yoksa oluşturur.

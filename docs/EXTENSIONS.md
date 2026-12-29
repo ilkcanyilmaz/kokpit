@@ -62,7 +62,8 @@ variables added:
 
 When the extension is turned off, or Kokpit quits, its standard input is
 closed. The program should exit when it reads end of file. If it doesn't,
-Kokpit sends `SIGTERM` after two seconds and `SIGKILL` three seconds later.
+Kokpit sends `SIGTERM` after two seconds and `SIGKILL` three seconds later
+(one second later when Kokpit quits).
 
 If the program exits on its own, Kokpit starts it again after 1, 2, 5, 10, 30
 and then every 60 seconds. The wait starts over after the program has run for

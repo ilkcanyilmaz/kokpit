@@ -104,15 +104,17 @@ struct ExtensionPanelSections: View {
     let perform: (ExtensionAction, String?) -> Void
 
     var body: some View {
-        ForEach(panel.sections) { section in
+        ForEach(panel.sections.listed) { listed in
+            let section = listed.item
             Section {
-                ForEach(section.rows) { row in
-                    ExtensionRowView(row: row) { perform($0, row.id) }
+                ForEach(section.rows.listed) { row in
+                    ExtensionRowView(row: row.item) { perform($0, row.item.id) }
                 }
                 if !section.actions.isEmpty {
                     HStack {
                         Spacer()
-                        ForEach(section.actions) { action in
+                        ForEach(section.actions.listed) { listed in
+                            let action = listed.item
                             Button(role: action.destructive ? .destructive : nil) { perform(action, nil) } label: {
                                 if let symbol = action.symbol { Label(action.title, systemImage: symbol) } else { Text(action.title) }
                             }
@@ -171,8 +173,8 @@ private struct ExtensionRowView: View {
             }
             if row.actions.count > 2 {
                 Menu {
-                    ForEach(row.actions) { action in
-                        Button(role: action.destructive ? .destructive : nil) { perform(action) } label: { label(action) }
+                    ForEach(row.actions.listed) { listed in
+                        Button(role: listed.item.destructive ? .destructive : nil) { perform(listed.item) } label: { label(listed.item) }
                     }
                 } label: { Image(systemName: "ellipsis.circle") }
                 .menuStyle(.borderlessButton)
@@ -180,8 +182,8 @@ private struct ExtensionRowView: View {
                 .fixedSize()
                 .accessibilityLabel("Eylemler")
             } else {
-                ForEach(row.actions) { action in
-                    Button(role: action.destructive ? .destructive : nil) { perform(action) } label: { label(action) }
+                ForEach(row.actions.listed) { listed in
+                    Button(role: listed.item.destructive ? .destructive : nil) { perform(listed.item) } label: { label(listed.item) }
                         .controlSize(.small)
                 }
             }

@@ -216,12 +216,13 @@ final class AppServices {
         }
         extensions.activate()
         let shutdown: @MainActor () -> Void = { [weak self] in
-            extensions.stopAll()
             remote.stop()
             self?.mcp?.stop()
             devices.shutdown()
             files.flushDrafts()
             saveScrollback()
+            // En sonda: çıkmayan eklenti üç saniyeye kadar bekletir, kullanıcının yazdıkları o sırada kaydedilmiş olur.
+            extensions.stopAll()
         }
         // `kill` ile kapatılınca da çıktı kaydedilir; sonra uygulama olağan yoldan kapanır.
         signal(SIGTERM, SIG_IGN)

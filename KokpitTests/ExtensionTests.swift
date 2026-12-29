@@ -265,4 +265,109 @@ struct ExtensionTests {
             return
         }
     }
+
+    // MARK: Kapanış ve kimlikler
+
+    /// Kimliği boş ya da yinelenen öğeler de çizilir: her birine ayrı kimlik verilir, eklentiye dönen kimlik değişmez.
+    @Test func kimliksizBolumlerDeListelenir() throws {
+        let message = ExtensionMessage.decode(Data(##"{"type":"panel","sections":[{"rows":[{"id":"a","title":"A"},{"id":"a","title":"B"}]},{"rows":[{"id":"a","title":"C"}]},{"id":"#1","rows":[]}]}"##.utf8))
+        guard case .panel(let panel) = message else {
+            Issue.record("panel çözülmedi")
+            return
+        }
+        let sections = panel.sections.listed
+        #expect(sections.count == 3 && Set(sections.map(\.id)).count == 3)
+        let rows = try #require(sections.first).item.rows.listed
+        #expect(Set(rows.map(\.id)).count == 2)
+        #expect(rows.map(\.item.id) == ["a", "a"] && rows.map(\.item.title) == ["A", "B"])
+    }
+
+    /// Girdisi kapanınca `kaydedildi` yazıp çıkan eklenti; açılırken ve çıkarken `olaylar`a satır ekler.
+    private func savingExtension(in folder: URL, delay: String = "0", ignoresTerm: Bool = false) throws {
+        try write("""
+            #!/bin/sh
+            cd "$KOKPIT_EXTENSION_DIR"
+            \(ignoresTerm ? "trap '' TERM" : ":")
+            echo basladi >> olaylar
+            echo $$ > pid
+            echo '{"type":"status","text":"hazır"}'
+            while read line; do :; done
+            \(ignoresTerm ? "while :; do sleep 0.1; done" : "sleep \(delay)")
+            echo bitti >> olaylar
+            """, to: folder.appending(path: "kaydeden.sh"), executable: true)
+        try write(#"{"run":["./kaydeden.sh"]}"#, to: folder.appending(path: "extension.json"))
+    }
+
+    private func events(_ folder: URL) -> [String] {
+        ((try? String(contentsOf: folder.appending(path: "olaylar"), encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+    }
+
+    /// Kapatılıp hemen açılan eklentinin eski programı çıkmadan yenisi başlamaz.
+    @Test func kapatilipAcilanEklentiTekKopyaCalisir() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appending(path: "extensions/kaydeden")
+        try savingExtension(in: folder, delay: "0.6")
+        let extensions = Extensions(directory: root.appending(path: "extensions"), configURL: root.appending(path: "kokpit.json"))
+        extensions.activate()
+        defer { extensions.stopAll() }
+        extensions.setEnabled(true, for: "kaydeden")
+        #expect(await eventually { extensions.runners["kaydeden"]?.status?.text == "hazır" })
+        extensions.setEnabled(false, for: "kaydeden")
+        #expect(extensions.runners.isEmpty)
+        extensions.setEnabled(true, for: "kaydeden")
+        #expect(extensions.runners["kaydeden"] != nil)
+        #expect(await eventually { events(folder).count == 3 })
+        #expect(events(folder) == ["basladi", "bitti", "basladi"])
+        #expect(await eventually { extensions.runners["kaydeden"]?.status?.text == "hazır" })
+    }
+
+    /// Kokpit'ten çıkarken eklenti girdisinin kapandığını görür ve kaydeder; hemen çıkıyorsa beklenmez.
+    @Test func cikistaEklentiyeSureTaninir() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appending(path: "extensions/kaydeden")
+        try savingExtension(in: folder, delay: "0.3")
+        try write(#"{"extensions":{"enabled":["kaydeden"]}}"#, to: root.appending(path: "kokpit.json"))
+        let extensions = Extensions(directory: root.appending(path: "extensions"), configURL: root.appending(path: "kokpit.json"))
+        extensions.activate()
+        #expect(await eventually { extensions.runners["kaydeden"]?.status?.text == "hazır" })
+        let start = ContinuousClock.now
+        extensions.stopAll()
+        #expect(events(folder) == ["basladi", "bitti"])
+        #expect(ContinuousClock.now - start < .seconds(1.8))
+
+        // SIGTERM'i yok sayan program Kokpit'ten sonra çalışmayı sürdürmez.
+        let stubborn = root.appending(path: "inatci")
+        try savingExtension(in: stubborn, ignoresTerm: true)
+        let runner = ExtensionRunner(manifest: ExtensionManifest(id: "inatci", name: "İnatçı", run: ["./kaydeden.sh"], directory: stubborn))
+        runner.start()
+        #expect(await eventually { runner.status?.text == "hazır" })
+        let text = try String(contentsOf: stubborn.appending(path: "pid"), encoding: .utf8)
+        let pid = try #require(pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)))
+        ExtensionRunner.stopAndWait([runner], grace: .milliseconds(150), termination: .milliseconds(150))
+        #expect(await eventually { kill(pid, 0) != 0 })
+    }
+
+    /// Terminal sekmesi gibi sonradan başlatılan bir program eklentinin girdisini açık tutmaz: kapatılan eklenti bunu görür.
+    @Test func baskaProgramEklentininGirdisiniTutmaz() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appending(path: "kaydeden")
+        try savingExtension(in: folder)
+        let runner = ExtensionRunner(manifest: ExtensionManifest(id: "kaydeden", name: "Kaydeden", run: ["./kaydeden.sh"], directory: folder))
+        runner.start()
+        #expect(await eventually { runner.status?.text == "hazır" })
+        // `Process`'in tersine, açık uçları `forkpty` gibi devralır.
+        var other: pid_t = 0
+        var arguments: [UnsafeMutablePointer<CChar>?] = [strdup("sleep"), strdup("20"), nil]
+        defer { arguments.forEach { free($0) } }
+        #expect(posix_spawn(&other, "/bin/sleep", nil, nil, &arguments, environ) == 0)
+        defer {
+            kill(other, SIGKILL)
+            waitpid(other, nil, 0)
+        }
+        runner.stop()
+        #expect(await eventually(1.5) { events(folder) == ["basladi", "bitti"] })
+    }
 }

@@ -1,13 +1,17 @@
 import AppKit
-import Carbon.HIToolbox
 import SwiftUI
 
 /// Ayarlar › Kısayollar: her komutun kısayolu. Değişiklikler kısayol dosyasına yazılır; dosya elle de düzenlenebilir.
 struct ShortcutsSettingsView: View {
     let shortcuts: Shortcuts
     let hotkey: GlobalHotkey
-    @State private var recording: ShortcutAction?
-    @State private var monitor: Any?
+    @State private var recorder: ShortcutRecorder
+
+    init(shortcuts: Shortcuts, hotkey: GlobalHotkey) {
+        self.shortcuts = shortcuts
+        self.hotkey = hotkey
+        _recorder = State(initialValue: ShortcutRecorder(shortcuts: shortcuts))
+    }
 
     private var displayPath: String {
         let path = shortcuts.fileURL.path
@@ -47,18 +51,19 @@ struct ShortcutsSettingsView: View {
         }
         .formStyle(.grouped)
         .onAppear { shortcuts.reload() }
-        .onDisappear { stopRecording() }
+        .onDisappear { recorder.stop() }
     }
 
     private func row(_ action: ShortcutAction) -> some View {
-        LabeledContent {
+        let isRecording = recorder.action == action
+        return LabeledContent {
             HStack(spacing: 6) {
-                Button { recording == action ? stopRecording() : startRecording(action) } label: {
-                    Text(recording == action ? String(localized: "Tuşlara bas…") : shortcuts.label(for: action) ?? String(localized: "Yok"))
-                        .monospaced(recording != action)
+                Button { isRecording ? recorder.stop() : recorder.start(action, in: NSApp.keyWindow) } label: {
+                    Text(isRecording ? String(localized: "Tuşlara bas…") : shortcuts.label(for: action) ?? String(localized: "Yok"))
+                        .monospaced(!isRecording)
                         .frame(minWidth: 90)
                 }
-                .help(recording == action ? String(localized: "Kaydetmek için kısayola bas; Esc vazgeçer, ⌫ kısayolu kaldırır.") : String(localized: "Değiştirmek için tıkla"))
+                .help(isRecording ? String(localized: "Kaydetmek için kısayola bas; Esc vazgeçer, ⌫ kısayolu kaldırır.") : String(localized: "Değiştirmek için tıkla"))
                 Menu {
                     Button("Varsayılana dön") { shortcuts.reset(action) }
                         .disabled(!shortcuts.isCustomized(action))
@@ -86,45 +91,5 @@ struct ShortcutsSettingsView: View {
                     .foregroundStyle(Surface.waiting)
             }
         }
-    }
-
-    private func startRecording(_ action: ShortcutAction) {
-        stopRecording()
-        recording = action
-        shortcuts.isRecording = true
-        // Olay başka yere gitmez: kaydedilen kısayol o an bir komutu çalıştırmamalı.
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            record(event, for: action)
-            return nil
-        }
-    }
-
-    private func stopRecording() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
-        recording = nil
-        shortcuts.isRecording = false
-    }
-
-    /// Basılan tuşu kısayol yapar.
-    private func record(_ event: NSEvent, for action: ShortcutAction) {
-        let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        if flags.isEmpty, event.keyCode == UInt16(kVK_Escape) {
-            stopRecording()
-            return
-        }
-        if flags.isEmpty, event.keyCode == UInt16(kVK_Delete) || event.keyCode == UInt16(kVK_ForwardDelete) {
-            shortcuts.set(nil, for: action)
-            stopRecording()
-            return
-        }
-        guard let combo = KeyCombo(event: event),
-              action.takesModifiersOnly ? !combo.modifiers.isDisjoint(with: [.command, .control, .option]) : combo.isUsable else {
-            // ⌘, ⌃ ya da ⌥ olmadan terminalde yazılan tuşlar kısayol yapılmaz.
-            NSSound.beep()
-            return
-        }
-        shortcuts.set(combo, for: action)
-        stopRecording()
     }
 }
