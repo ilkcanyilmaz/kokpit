@@ -77,7 +77,9 @@ extension GitCenter {
         let outcome: PullOutcome
         do throws(GitFailure) {
             outcome = isHead ? try await GitService.integrate(source, into: branch, strategy: strategy, in: directory) : try await GitService.advance(branch, to: source, in: directory)
-        } catch where strategy == .rebase && !error.isGitOutput && !error.isConflict {
+        } catch {
+            // Koşul `catch where` ile yazılırsa Xcode 26.6'nın derleyicisi çöküyor.
+            guard strategy == .rebase, !error.isGitOutput, !error.isConflict else { throw error }
             return rebaseRefused(error.message, merging: source.name, into: branch) { [weak self] in Task { await self?.pull(from: source.asRef, into: branch, strategy: .merge, in: directory) } }
         }
         switch outcome {

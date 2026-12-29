@@ -221,7 +221,8 @@ final class MultiRepoModel {
 
     /// Dalı taşıyan her depoda o dala geçer. Zorlama yok: git'in reddettiği depoda hiçbir şey değişmez ve nedeni bildirilir.
     func switchEverywhere(to ref: MergedRef) async {
-        let involved = ref.repos.filter { repos.indices.contains($0) }, repos = repos, refsByRepo = refsByRepo
+        let repos = repos, refsByRepo = refsByRepo
+        let involved = ref.repos.filter { repos.indices.contains($0) }
         guard ref.kind != .tag, let first = involved.first else { return }
         let branch = ref.kind == .remote ? GitService.localName(ofRemote: ref.name) : ref.name
         await center.run("Checkout", String(localized: "Checkout yapılıyor…"), detail: branch, in: repos[first].path, alsoIn: involved.dropFirst().map { repos[$0].path }, touchesFiles: true) { _ in
