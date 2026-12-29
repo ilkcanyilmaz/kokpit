@@ -24,13 +24,17 @@ struct BrowserOtherAppTests {
         return (tab, server, opened)
     }
 
+    private func userEvent(_ type: NSEvent.EventType, _ tab: BrowserController, y: Double) throws {
+        MouseButtons.reported = type == .leftMouseDown ? 1 : 0
+        let event = try #require(NSEvent.mouseEvent(with: type, location: tab.webView.convert(NSPoint(x: 300, y: y), to: nil), modifierFlags: [],
+                                                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: tab.webView.window?.windowNumber ?? 0,
+                                                    context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0))
+        if type == .leftMouseDown { tab.webView.mouseDown(with: event) } else { tab.webView.mouseUp(with: event) }
+    }
+
     private func userClicks(_ tab: BrowserController, y: Double) async throws {
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            MouseButtons.reported = type == .leftMouseDown ? 1 : 0
-            let event = try #require(NSEvent.mouseEvent(with: type, location: tab.webView.convert(NSPoint(x: 300, y: y), to: nil), modifierFlags: [],
-                                                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: tab.webView.window?.windowNumber ?? 0,
-                                                        context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0))
-            if type == .leftMouseDown { tab.webView.mouseDown(with: event) } else { tab.webView.mouseUp(with: event) }
+            try userEvent(type, tab, y: y)
             try await Task.sleep(for: .milliseconds(60))
         }
         MouseButtons.reported = nil
@@ -86,6 +90,24 @@ struct BrowserOtherAppTests {
         #expect(await eventually { tab.pageTitle == "öteki" })
         try await Task.sleep(for: .milliseconds(300))
         #expect(opened.urls == [])
+    }
+
+    /// Düğme basılıyken sayfa değişirse basma eski sayfanındır; yeni sayfa ne o sırada ne de düğme bırakılınca uygulama açabilir.
+    @Test func basiliDugmeSonrakiSayfayaIzinVermez() async throws {
+        let (tab, server, opened) = try await open("<title>sayfa</title><style>a{display:block;height:600px}</style><a onmousedown=\"location.href='/oteki'\">git</a>")
+        defer { MouseButtons.reported = nil; tab.teardown(); server.stop() }
+        try userEvent(.leftMouseDown, tab, y: 300)
+        #expect(await eventually { tab.pageTitle == "öteki" })
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(tab.webView.isHeldByUser && opened.urls == [], "\(opened.urls)")
+        try userEvent(.leftMouseUp, tab, y: 300)
+        _ = try await tab.webView.evaluateJavaScript("location.href='mailto:f@example.com'; 1")
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(opened.urls == [])
+        // Yeni sayfaya yapılan tıklama yine geçerlidir.
+        _ = try await tab.webView.evaluateJavaScript("document.documentElement.innerHTML = '<body><a href=\"mailto:g@example.com\" style=\"display:block;height:600px\">Posta</a>'; 1")
+        try await userClicks(tab, y: 300)
+        #expect(await eventually { opened.urls == ["mailto:g@example.com"] }, "\(opened.urls)")
     }
 
     @Test func claudeunTiklamasiUygulamaAcmaz() async throws {

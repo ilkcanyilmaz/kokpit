@@ -81,17 +81,23 @@ extension BrowserController {
 
 /// Sayfanın görünümü. Araçların tıklamasını kullanıcınınkinden ayırır.
 final class PageView: WKWebView {
-    /// Kullanıcı fareyi bu sayfada basılı tutuyor (ör. metin seçiyor).
+    /// Kullanıcı fareyi bu görünümde basılı tutuyor (ör. metin seçiyor).
     private(set) var isHeldByUser = false
+    /// Süren basma bu sayfada başladı. Düğme basılıyken sayfa değişirse basma da bırakma da eski sayfanındır.
+    private var isPressOnThisPage = false
     private var lastUserInput: ContinuousClock.Instant?
 
     /// Kullanıcı bu sayfaya az önce tıkladı ya da yazdı; sayfanın o anki isteği onun isteği sayılır. Araçların girdisi sayılmaz.
-    var wasJustUsedByUser: Bool { isHeldByUser || lastUserInput.map { ContinuousClock.now - $0 < .seconds(5) } ?? false }
+    var wasJustUsedByUser: Bool { (isPressOnThisPage && isHeldByUser) || lastUserInput.map { ContinuousClock.now - $0 < .seconds(5) } ?? false }
 
-    func forgetUserInput() { lastUserInput = nil }
+    func forgetUserInput() {
+        lastUserInput = nil
+        isPressOnThisPage = false
+    }
 
     override func mouseUp(with event: NSEvent) {
-        lastUserInput = .now
+        if isPressOnThisPage { lastUserInput = .now }
+        isPressOnThisPage = false
         super.mouseUp(with: event)
     }
 
@@ -102,6 +108,7 @@ final class PageView: WKWebView {
 
     override func mouseDown(with event: NSEvent) {
         isHeldByUser = true
+        isPressOnThisPage = true
         lastUserInput = .now
         super.mouseDown(with: event)
         // Sürükle bırakta `mouseUp` buraya gelmez; düğmenin kalkması izlenir.
