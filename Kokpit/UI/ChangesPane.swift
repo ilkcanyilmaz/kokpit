@@ -644,7 +644,7 @@ struct ChangesPane: View {
                     let body = pullRequestBody
                     let branch = model.changeSet.branch ?? ""
                     let directory = directory
-                    run(String(localized: "Pull request açıldı.")) { () async throws(GitFailure) in
+                    run("Pull request", String(localized: "Pull request açılıyor…"), String(localized: "Pull request açıldı.")) { () async throws(GitFailure) in
                         try await GitService.requireBranch(branch, in: directory)
                         let url = try await GitHubService.createPullRequest(title: title, body: body, branch: branch, in: directory)
                         notice = String(localized: "Pull request açıldı: \(url)")
@@ -662,7 +662,7 @@ struct ChangesPane: View {
     /// Geri alınan durumu yeniden kurar.
     private func redo(_ tree: String) {
         let directory = directory
-        run(String(localized: "Geri alma iptal edildi; dosyalar önceki haline döndü.")) { () async throws(GitFailure) in
+        run("Redo", String(localized: "Geri getiriliyor…"), String(localized: "Geri alma iptal edildi; dosyalar önceki haline döndü.")) { () async throws(GitFailure) in
             guard let current = await GitService.snapshot(in: directory) else {
                 throw GitFailure(message: String(localized: "Şu anki durum okunamadı; hiçbir şey değiştirilmedi."))
             }
@@ -706,7 +706,7 @@ struct ChangesPane: View {
                     let all = chosen.count == files.count
                     let branch = model.changeSet.branch
                     expireUndo()
-                    run(String(localized: "Commit edildi.")) { () async throws(GitFailure) in
+                    run("Commit", String(localized: "Commit ediliyor…"), String(localized: "Commit edildi.")) { () async throws(GitFailure) in
                         try await GitService.requireBranch(branch, in: directory)
                         if all {
                             try await GitService.commitAll(message: text, in: directory)
@@ -727,7 +727,7 @@ struct ChangesPane: View {
         if kind == .undoTurn {
             guard let session, case .turn(let turnID, let from, _) = model.scope, turns.range(of: turnID, in: session.id)?.from == from else { return }
             let directory = directory
-            run(String(localized: "Geri alındı.")) { () async throws(GitFailure) in
+            run("Undo", String(localized: "Geri alınıyor…"), String(localized: "Geri alındı.")) { () async throws(GitFailure) in
                 // Önce şu anki durum kaydedilir: hem neyin değiştiğini bilmek hem de vazgeçebilmek için.
                 guard let current = await GitService.snapshot(in: directory) else {
                     throw GitFailure(message: String(localized: "Şu anki durum kaydedilemedi; hiçbir şey değiştirilmedi."))
@@ -744,7 +744,7 @@ struct ChangesPane: View {
         switch kind {
         case .undoTurn: break
         case .merge:
-            run(String(localized: "\(worktree.branch) merge edildi.")) { () async throws(GitFailure) in try await GitService.merge(branch: worktree.branch, into: project.path) }
+            run("Merge", String(localized: "Merge ediliyor…"), String(localized: "\(worktree.branch) merge edildi.")) { () async throws(GitFailure) in try await GitService.merge(branch: worktree.branch, into: project.path) }
         case .removeWorktree:
             // Sekmenin süreci klasörün içinde çalışır; önce sekme kapanır.
             store.closeSession(session.id)
@@ -758,18 +758,22 @@ struct ChangesPane: View {
         }
     }
 
-    private func run(_ success: String, _ operation: @escaping () async throws(GitFailure) -> Void) {
+    /// Git sekmesindeki işlemlerle aynı kilitten geçer: pull ya da rebase sürerken altında commit atılmaz. Sonuç bu panelde yazar.
+    private func run(_ name: String, _ title: String, _ success: String, _ operation: @escaping () async throws(GitFailure) -> Void) {
         isBusy = true
         notice = nil
         model.errorMessage = nil
         Task {
-            do throws(GitFailure) {
-                try await operation()
-                // İşlem kendi iletisini yazdıysa o kalır.
-                if notice == nil { notice = success }
-            } catch {
-                notice = nil
-                model.errorMessage = error.message
+            await GitCenter.shared.run(name, title, in: directory) { _ in
+                do throws(GitFailure) {
+                    try await operation()
+                    // İşlem kendi iletisini yazdıysa o kalır.
+                    if notice == nil { notice = success }
+                } catch {
+                    notice = nil
+                    model.errorMessage = error.message
+                }
+                return nil
             }
             isBusy = false
             await reload()

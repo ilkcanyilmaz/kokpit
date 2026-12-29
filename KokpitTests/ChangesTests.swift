@@ -194,7 +194,7 @@ struct BranchScopeTests {
         await model.refresh(directory: path)
         #expect(model.changeSet.files.map(\.path) == ["a.txt", "b.txt"])
 
-        #expect(await history.commit(["a.txt", "b.txt"], message: "dalda", andPush: false))
+        #expect(await history.commit(["a.txt", "b.txt"], message: "dalda"))
         #expect(await model.isStale())
         await model.refresh(directory: path)
         #expect(model.changeSet.files.isEmpty && model.branchCount == 2 && model.stamp?.head != head)
@@ -222,7 +222,7 @@ struct BranchScopeTests {
         await model.refresh(directory: path, scope: .branch)
         await history.load(directory: path)
         #expect(model.changeSet.files.map(\.path) == ["a.txt"])
-        await history.perform(.push)
+        await history.center.push(try await GitService.pushPlan(for: "main", in: path), tags: nil, in: path)
         #expect(await model.isStale())
         await model.refresh(directory: path, scope: .branch)
         #expect(model.changeSet.files.isEmpty)

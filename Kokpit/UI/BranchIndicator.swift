@@ -3,9 +3,7 @@ import SwiftUI
 extension GitService {
     /// Çalışma kopyasının üzerinde olduğu yer: dal adı, dal yoksa (detached HEAD) kısa commit kimliği. Git deposu değilse `nil`.
     static func headLabel(in directory: String) async -> HeadLabel? {
-        let branch = await run(["symbolic-ref", "--short", "-q", "HEAD"], in: directory)
-        let name = branch.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-        if branch.ok, !name.isEmpty { return HeadLabel(name: name, isDetached: false) }
+        if let name = await currentBranch(in: directory) { return HeadLabel(name: name, isDetached: false) }
         let commit = await run(["rev-parse", "--short", "HEAD"], in: directory)
         let id = commit.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
         return commit.ok && !id.isEmpty ? HeadLabel(name: id, isDetached: true) : nil
@@ -23,14 +21,15 @@ struct HeadLabel: Equatable, Sendable {
 final class BranchWatcher {
     private(set) var head: HeadLabel?
     private(set) var branches: [GitRef] = []
-    private(set) var isSwitching = false
     /// Commit edilmemiş dosya sayısı.
     private(set) var dirty = 0
     /// Dal, uzak dala göre durum ya da dosya sayısı değişince artar; Git alanı buna bakarak yenilenir.
     private(set) var revision = 0
-    /// Süren çekme ya da gönderme.
-    private(set) var activity: String?
-    var failure: (title: String, message: String)?
+
+    let center: GitCenter
+    @ObservationIgnored private var watched = ""
+
+    init(center: GitCenter = GitCenter()) { self.center = center }
 
     /// Uzak dala göre gönderilmemiş ve alınmamış commit sayıları.
     var ahead: Int { Self.count("↑", in: track) }
@@ -44,13 +43,19 @@ final class BranchWatcher {
 
     /// Klasör değişene (görev iptal edilene) kadar iki saniyede bir yeniden okur.
     func watch(_ directory: String) async {
-        head = nil
-        branches = []
-        dirty = 0
+        // Bir git işlemi bitince aynı klasör baştan okunur; o sırada alt çubuk boşalmasın.
+        if directory != watched {
+            watched = directory
+            head = nil
+            branches = []
+            dirty = 0
+        }
         var turn = 0
         while !Task.isCancelled {
             // Dosya durumu büyük depolarda pahalıdır; dal bilgisinden seyrek okunur.
             await reload(directory, countsFiles: turn % 3 == 0)
+            // Conflict terminalde ya da Claude tarafından da çözülebilir; bildirimi o zaman da kalkar.
+            if center.hasConflictToast(in: directory), await GitService.conflictState(in: directory) == nil, !Task.isCancelled { center.conflictEnded(in: directory) }
             turn += 1
             try? await Task.sleep(for: .seconds(2))
         }
@@ -66,56 +71,6 @@ final class BranchWatcher {
         if branches != refs { branches = refs }
         if let files, dirty != files { dirty = files }
         if isNew { revision += 1 }
-    }
-
-    /// Alt çubuktaki çekme ve gönderme. Çakışma çıkarsa `true` döner; Git alanı açılıp oradan çözülür.
-    func sync(_ action: HistoryModel.RemoteAction, in directory: String) async -> Bool {
-        guard activity == nil else { return false }
-        defer { activity = nil }
-        var hasConflict = false
-        do {
-            switch action {
-            case .fetch:
-                activity = String(localized: "Fetch ediliyor…")
-                try await GitService.fetch(in: directory)
-            case .pull(let strategy):
-                activity = String(localized: "Pull ediliyor…")
-                try await GitService.pull(strategy, in: directory)
-            case .push:
-                activity = String(localized: "Push ediliyor…")
-                try await GitService.push(in: directory)
-            }
-        } catch {
-            hasConflict = await GitService.conflictState(in: directory) != nil
-            if !hasConflict {
-                let title = switch action {
-                case .fetch: String(localized: "Fetch yapılamadı")
-                case .pull: String(localized: "Pull yapılamadı")
-                case .push: String(localized: "Push yapılamadı")
-                }
-                failure = (title, error.message)
-            }
-        }
-        await reload(directory)
-        revision += 1
-        return hasConflict
-    }
-
-    func switchTo(_ ref: GitRef, in directory: String) async {
-        guard !isSwitching else { return }
-        isSwitching = true
-        defer { isSwitching = false }
-        let trees = await GitService.worktrees(in: directory)
-        if let tree = trees.first(where: { !$0.isCurrent && $0.branch == ref.name }) {
-            failure = (String(localized: "Checkout yapılamadı"), String(localized: "\(ref.name) branch'i \(tree.name) worktree'sinde açık; aynı branch iki yerde açılamaz."))
-            return
-        }
-        do throws(GitFailure) {
-            try await GitService.switchBranch(to: ref, existing: branches, in: directory)
-        } catch {
-            failure = (String(localized: "Checkout yapılamadı"), error.message)
-        }
-        await reload(directory)
     }
 }
 
@@ -133,9 +88,9 @@ struct BranchIndicator: View {
             Section(isWorking ? "Claude çalışırken checkout yapılmaz" : "Local branches") {
                 ForEach(watcher.branches) { ref in
                     Toggle(ref.name, isOn: Binding { ref.isHead } set: { _ in
-                        if !ref.isHead { Task { await watcher.switchTo(ref, in: directory) } }
+                        if !ref.isHead { Task { await watcher.center.checkout(.branch(ref), in: directory) } }
                     })
-                    .disabled(isWorking || watcher.isSwitching)
+                    .disabled(isWorking || watcher.center.isBusy(in: directory))
                 }
             }
             Divider()

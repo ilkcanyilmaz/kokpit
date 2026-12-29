@@ -113,13 +113,16 @@ struct LocalizationTests {
     /// Git komutları iki dilde de git'in kendi adıyla yazılır; Türkçe cümleler de "dal", "uzak depo" yerine branch, remote der.
     @Test func gitTerimleriCevrilmez() throws {
         let catalog = try Catalog.load()
-        for command in ["Checkout", "Commit", "Commit and push", "Fetch", "Pull", "Pull (merge)", "Pull (rebase)", "Push", "Push…", "Merge %@ into %@",
-                        "Rebase %@ onto %@…", "Rebase", "Cherry-pick onto %@", "Revert commit", "Drop commit…", "Stash changes…", "Pop stash", "Apply stash",
-                        "Create tag…", "Push tag…", "Delete branch…", "Remove worktree…", "Continue", "Abort…"] {
+        for command in ["Checkout", "Commit", "Commit and push…", "Fetch", "Pull", "Pull '%@'", "Pull Using Merge", "Pull Using Rebase", "Pull into '%@' Using Merge",
+                        "Pull into '%@' Using Rebase", "Push", "Push…", "Push '%@'…", "Push tags", "Merge '%@' into '%@'", "Rebase '%@' onto '%@'…",
+                        "Checkout and Rebase onto '%@'", "Compare with '%@'", "Show Diff with Working Tree", "New Branch from '%@'…", "Rename '%@'…", "Delete '%@'…",
+                        "New Worktree from '%@'", "Cherry-Pick onto '%@'", "Revert Commit", "Drop Commit…", "Stash changes…", "Pop stash", "Apply stash",
+                        "New Tag on '%@'…", "New Tag on HEAD…", "Continue", "Abort…"] {
             let texts = try #require(catalog.strings[command]?.localizations, "Katalogda yok: \(command)")
             #expect(texts["en"]?.stringUnit?.value == texts["tr"]?.stringUnit?.value, "\(command)")
         }
-        let views: Set = ["HistoryPane", "CommitForm", "MultiRepoPane", "BranchIndicator", "BottomBar", "MergeEditor", "ChangesPane"]
+        let views: Set = ["HistoryPane", "CommitForm", "MultiRepoPane", "BranchIndicator", "BottomBar", "MergeEditor", "ChangesPane",
+                          "PushSheet", "GitDialogs", "GitToasts", "ChangedFileTree"]
         let translated = #/\b[Dd]al(ı|a|da|dan|ın|lar\p{L}*|daki)?\b|\b[Dd]epo|[Uu]zak dal|[Ee]tiket|[Bb]irleştir|[Çç]akışma|[Çç]alışma kopya|\bÇek\b|^Gönder/#
         var checked = 0
         for (path, items) in try Self.extracted() where path.contains("/Kokpit/Git/") || views.contains(URL(filePath: path).deletingPathExtension().lastPathComponent) {

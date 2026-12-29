@@ -87,7 +87,6 @@ struct SidePanelTests {
         #expect(BranchWatcher.count("↑", in: "↑2 ↓14") == 2)
         #expect(BranchWatcher.count("↓", in: "↑2 ↓14") == 14)
         #expect(BranchWatcher.count("↑", in: "") == 0)
-        #expect(BottomBar.pushMessage(ahead: 3).hasPrefix("3 commit push edilecek."))
     }
 
     @Test func gitAlanindanSeciliDosyalarCommitEdilir() async throws {
@@ -102,11 +101,11 @@ struct SidePanelTests {
         let model = HistoryModel()
         await model.load(directory: path)
         #expect(model.uncommitted.map(\.path) == ["a.txt", "b.txt"] && model.showsWorkingCopy)
-        #expect(await model.commit(["a.txt"], message: "ilk", andPush: false))
+        #expect(await model.commit(["a.txt"], message: "ilk"))
         #expect(model.commits.map(\.subject) == ["ilk"] && model.uncommitted.map(\.path) == ["b.txt"])
         // Liste gösterildikten sonra eklenen dosya sorulmadan commit'e girmez.
         try "iki\n".write(to: root.appending(path: "c.txt"), atomically: true, encoding: .utf8)
-        #expect(await !model.commit(["b.txt"], message: "ikinci", andPush: false))
+        #expect(await !model.commit(["b.txt"], message: "ikinci"))
         #expect(model.commits.count == 1 && model.uncommitted.count == 2)
         // Uzak depo yokken commit'ler "gönderilmemiş" diye işaretlenmez.
         #expect(model.unpushed.isEmpty)

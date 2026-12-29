@@ -25,6 +25,8 @@ final class AppServices {
     init() {
         let store = WorkspaceStore(fileURL: WorkspaceStore.defaultFileURL)
         self.store = store
+        GitCenter.shared.isClaudeWorking = { [weak store] in store?.isClaudeWorking(in: $0) ?? false }
+        GitCenter.shared.openWorktree = { [weak store] in store?.openWorktree($0) }
         sleep.start()
         performance = PerformanceMonitor(store: store, workspace: WorkspaceStore.defaultFileURL)
         performance.start()

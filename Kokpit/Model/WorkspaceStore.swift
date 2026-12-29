@@ -312,6 +312,8 @@ final class WorkspaceStore {
         var file: ChangedFile
         var detail: CommitDetail
         var directory: String
+        /// Dosya tek bir commit'in değilse (gelen commit'ler, karşılaştırma) alt başlık.
+        var caption: String?
     }
 
     private(set) var commitFiles: [Project.ID: CommitFile] = [:]
@@ -845,6 +847,57 @@ final class WorkspaceStore {
     }
 
     func status(of sessionID: Session.ID) -> SessionStatus { statuses[sessionID] ?? .idle }
+
+    /// Çalışma kopyasını açar: orada açık bir sekme varsa ona gider, yoksa seçili projede yeni bir sekme açar.
+    func openWorktree(_ tree: GitWorktree, kind: Session.Kind? = nil) {
+        if kind == nil, let open = gitPlace(for: tree.path), let session = open.session {
+            selectProject(open.project.id)
+            selectSession(session.id, in: open.project.id)
+            return
+        }
+        let isProject = selectedProject?.path == tree.path
+        addSession(kind ?? .shell, worktreePath: isProject ? nil : tree.path, branch: isProject ? nil : tree.branch)
+    }
+
+    /// Bildirimin gösterdiği çalışma kopyasını Git alanında açar; gerekirse projesine ve sekmesine geçer.
+    func showGit(in directory: String) {
+        if let place = gitPlace(for: directory) {
+            selectProject(place.project.id)
+            if let session = place.session { selectSession(session.id, in: place.project.id) }
+        } else {
+            addSession(.shell, worktreePath: directory)
+        }
+        if selectedProject?.showsHistory != true { toggleHistory() }
+    }
+
+    /// Verilen çalışma kopyasını gösterebilecek proje ve sekme. Seçili proje önce gelir. Klasörü repo olmayan proje, altındaki
+    /// repoların hepsini gösterir.
+    func gitPlace(for directory: String) -> (project: Project, session: Session?)? {
+        let target = GitService.workTreeRoot(of: directory) ?? directory
+        let ordered = projects.filter { $0.id == selectedProjectID } + projects.filter { $0.id != selectedProjectID }
+        for project in ordered {
+            if let session = mainSessions(of: project).first(where: { GitService.workTreeRoot(of: self.directory(of: $0, in: project)) == target }) { return (project, session) }
+        }
+        let project = ordered.first { project in
+            if let root = GitService.workTreeRoot(of: project.path) { return root == target }
+            let parent = URL(filePath: project.path, directoryHint: .isDirectory).resolvingSymlinksInPath().path(percentEncoded: false)
+            return target.hasPrefix(parent.hasSuffix("/") ? parent : parent + "/")
+        }
+        return project.map { ($0, nil) }
+    }
+
+    /// Bu klasörün çalışma kopyasında, hangi proje ve sekmede olursa olsun, bir Claude çalışıyor mu. Aynı repo'nun başka bir
+    /// worktree'sinde çalışan Claude sayılmaz. Repo olmayan bir üst klasörde çalışan Claude altındaki repolara dokunabilir.
+    func isClaudeWorking(in directory: String) -> Bool {
+        let working = Set(liveSessions.filter { status(of: $0.session.id) == .working }.map { self.directory(of: $0.session, in: $0.project) })
+        guard !working.isEmpty else { return false }
+        let target = GitService.workTreeRoot(of: directory) ?? directory
+        return working.contains { place in
+            if let root = GitService.workTreeRoot(of: place) { return root == target }
+            let parent = URL(filePath: place, directoryHint: .isDirectory).resolvingSymlinksInPath().path(percentEncoded: false)
+            return target == place || target.hasPrefix(parent.hasSuffix("/") ? parent : parent + "/")
+        }
+    }
 
     /// Boşta olmayan bütün Claude oturumları, proje sırasıyla.
     var statusEntries: [StatusEntry] {

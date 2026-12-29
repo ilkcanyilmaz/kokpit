@@ -267,7 +267,9 @@ private struct ProjectView: View {
     @AppStorage("historyHeight") private var historyHeight = 300.0
     /// Kapatılan geçiş önerileri (sekme ve neden başına); uygulama yeniden açılınca öneri yine görünür.
     @State private var dismissedAdvice: Set<String> = []
-    @State private var branch = BranchWatcher()
+    @State private var branch = BranchWatcher(center: .shared)
+    /// Bildirimlerin örtmeyeceği alt alan (commit iletisi ve düğmeleri).
+    @State private var toastInset: CGFloat = 0
     /// Onay bekleyen hesap değişikliği ve uyarıdaki "bir daha sorma" kutusu.
     @State private var accountChange: Account.ID?
     @State private var skipsRestartWarning = false
@@ -352,13 +354,20 @@ private struct ProjectView: View {
             }
             if project.showsHistory == true {
                 HeightHandle(height: $historyHeight)
-                GitTab(store: store, project: project, directory: activeDirectory,
-                       isWorking: store.activeSession.map { store.status(of: $0.id) == .working } ?? false, revision: branch.revision)
+                GitTab(store: store, project: project, directory: activeDirectory, revision: branch.revision)
                     .id(project.id)
                     .frame(height: min(max(historyHeight, 160), max(160, availableHeight * 0.62)))
             }
             BottomBar(store: store, usage: usage, performance: performance, watcher: branch, project: project, directory: activeDirectory)
         }
+        .onPreferenceChange(ToastInsetKey.self) { toastInset = $0 }
+        .overlay(alignment: .bottomTrailing) {
+            GitToastStack(center: center, directory: activeDirectory)
+                .padding(.trailing, 14)
+                .padding(.bottom, BottomBar.height + 12 + toastInset)
+        }
+        .modifier(GitWindows(center: center))
+        .onChange(of: center.route, initial: true) { showRoute() }
         // Terminal zemini başlık çubuğunun altına kadar uzanır; başlık satırları onun yerinde çizilir.
         .background { Surface.terminal.ignoresSafeArea() }
         .modifier(ExtendsUnderToolbar())
@@ -375,7 +384,7 @@ private struct ProjectView: View {
             if let id { store.ensureStarted(id) }
         }
         .toolbar(removing: store.showsOverview ? nil : .title)
-        .task(id: activeDirectory) { await branch.watch(activeDirectory) }
+        .task(id: "\(activeDirectory)|\(center.revision(in: activeDirectory))") { await branch.watch(activeDirectory) }
         // Claude limit hatasıyla durduysa ölçümü beklemeden görülür: etkin sekmenin kaydının sonuna birkaç saniyede bir bakılır.
         .task(id: "\(store.activeSession?.id.uuidString ?? "")|\(store.preferences.suggestSwitch)") {
             guard store.preferences.suggestSwitch else { return }
@@ -419,11 +428,15 @@ private struct ProjectView: View {
                 }
                 .dialogSuppressionToggle("Bir daha sorma; hep böyle yap", isSuppressed: $skipsRestartWarning)
         }
-        .alert(branch.failure?.title ?? "", isPresented: Binding { branch.failure != nil } set: { if !$0 { branch.failure = nil } }) {
-            Button("Tamam", role: .cancel) {}
-        } message: {
-            Text(branch.failure?.message ?? "")
-        }
+    }
+
+    private var center: GitCenter { branch.center }
+
+    /// Bildirimdeki düğme Git alanını açar; işlem başka bir projede ya da worktree'deyse oraya geçer.
+    private func showRoute() {
+        guard let route = center.route else { return }
+        let isHere = if case .commits = route.destination { center.isSameRepository(activeDirectory, route.directory) } else { center.isSameWorkTree(activeDirectory, route.directory) }
+        if !isHere { store.showGit(in: route.directory) } else if project.showsHistory != true { store.toggleHistory() }
     }
 
     /// Kenar çubuğu kapalıyken pencere düğmeleri ve kenar çubuğu düğmesi başlığın soluna gelir.

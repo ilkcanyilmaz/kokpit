@@ -46,9 +46,20 @@ struct RepoStamp: Equatable, Sendable {
 
 struct GitFailure: Error, Equatable, Sendable {
     var message: String
+    /// İleti git'in kendi çıktısıdır; kullanıcıya olduğu gibi değil, kısa bir açıklamayla birlikte gösterilir.
+    var isGitOutput = false
+    /// İşlem conflict yüzünden yarıda bırakıldı; dosyalar çözülmeyi bekliyor.
+    var isConflict = false
+
+    static var conflict: GitFailure { GitFailure(message: GitService.conflictKept, isConflict: true) }
+
+    /// Başarısız komutun bütün çıktısı: conflict bilgisi stdout'a, hata ve indirme özeti stderr'e yazılır.
+    static func git(_ output: GitService.Output) -> GitFailure {
+        GitFailure(message: [output.stdout, output.stderr].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: "\n"), isGitOutput: true)
+    }
 }
 
-/// Git'i ayrı süreç olarak çalıştırır. Hiçbir işlem zorlama (`--force`) kullanmaz.
+/// Git'i ayrı süreç olarak çalıştırır. Hiçbir işlem uzaktaki commit'leri ezmek için zorlama (`--force`) kullanmaz.
 enum GitService {
     struct Output: Sendable {
         var status: Int32
@@ -61,6 +72,21 @@ enum GitService {
     private final class Collected: @unchecked Sendable {
         var out = Data()
         var err = Data()
+    }
+
+    /// Sürecin sonucunu bir kez verir: ya çıktının tamamıyla ya da durdurulmuşsa çıktıyı beklemeden.
+    private final class Reply: @unchecked Sendable {
+        private let lock = NSLock()
+        private var continuation: CheckedContinuation<Output, Never>?
+
+        init(_ continuation: CheckedContinuation<Output, Never>) { self.continuation = continuation }
+
+        func send(_ output: Output) {
+            lock.withLock {
+                continuation?.resume(returning: output)
+                continuation = nil
+            }
+        }
     }
 
     static func run(_ arguments: [String], in directory: String, environment extra: [String: String] = [:]) async -> Output {
@@ -83,6 +109,7 @@ enum GitService {
         let lock = NSLock()
         var process: Process?
         var isCancelled = false
+        var wasCancelled: Bool { lock.withLock { isCancelled } }
 
         func attach(_ process: Process) {
             lock.withLock {
@@ -112,6 +139,7 @@ enum GitService {
 
     private static func launch(tool: String, _ arguments: [String], in directory: String, environment extra: [String: String], handle: Handle) async -> Output {
         await withCheckedContinuation { continuation in
+            let reply = Reply(continuation)
             // Süreç yalnızca bu kapanışta kurulur; sonlanma bildirimi dışında başka yerden dokunulmaz.
             let process = Process()
             process.executableURL = URL(filePath: "/usr/bin/env")
@@ -134,11 +162,17 @@ enum GitService {
             let group = DispatchGroup()
             // `waitUntilExit` arka plan iş parçacığında sonlanmayı kaçırabildiği için bildirim beklenir.
             group.enter()
-            process.terminationHandler = { _ in group.leave() }
+            process.terminationHandler = { ended in
+                group.leave()
+                // Git'in başlattığı bir hook git'ten uzun yaşayıp boruları açık tutabilir; durdurulan işlem onu beklemez.
+                guard handle.wasCancelled else { return }
+                let status = ended.terminationStatus
+                DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 1) { reply.send(Output(status: status, stdout: "", stderr: "")) }
+            }
             do {
                 try process.run()
             } catch {
-                continuation.resume(returning: Output(status: -1, stdout: "", stderr: error.localizedDescription))
+                reply.send(Output(status: -1, stdout: "", stderr: error.localizedDescription))
                 return
             }
             handle.attach(process)
@@ -155,9 +189,7 @@ enum GitService {
                 group.leave()
             }
             group.notify(queue: .global(qos: .userInitiated)) {
-                continuation.resume(returning: Output(status: process.terminationStatus,
-                                                      stdout: String(decoding: collected.out, as: UTF8.self),
-                                                      stderr: String(decoding: collected.err, as: UTF8.self)))
+                reply.send(Output(status: process.terminationStatus, stdout: String(decoding: collected.out, as: UTF8.self), stderr: String(decoding: collected.err, as: UTF8.self)))
             }
         }
     }
@@ -463,7 +495,7 @@ enum GitService {
 
     static func check(_ output: Output) throws(GitFailure) {
         guard output.ok else {
-            throw GitFailure(message: (output.stderr.isEmpty ? output.stdout : output.stderr).trimmingCharacters(in: .whitespacesAndNewlines))
+            throw GitFailure(message: (output.stderr.isEmpty ? output.stdout : output.stderr).trimmingCharacters(in: .whitespacesAndNewlines), isGitOutput: true)
         }
     }
 }

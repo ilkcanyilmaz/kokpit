@@ -1,19 +1,19 @@
 import SwiftUI
 
-/// Git geçmişi: solda dallar ve etiketler, ortada commit grafiği, sağda seçili commit'in ayrıntısı. Salt okunur.
+/// Git geçmişi: solda dallar ve etiketler, ortada commit grafiği, sağda seçili commit'in ayrıntısı. İşlemler sağ tık menülerindedir;
+/// sonuçları `GitCenter` bildirir.
 struct HistoryPane: View {
     let store: WorkspaceStore
     let project: Project
     let directory: String
-    let isWorking: Bool
     /// Alt çubuğun gördüğü dal ve dosya değişiklikleri; artınca liste yenilenir.
     let revision: Int
-    @State private var model = HistoryModel()
+    @State private var model = HistoryModel(center: .shared)
     @State private var commitMessage = ""
     @State private var excluded: Set<String> = []
     @FocusState private var listFocused: Bool
-    @State private var confirmsPush = false
     @State private var confirmsAbort = false
+    @State private var dialog: Dialog?
     @State private var mergeFile: MergeFile?
     @State private var asksStash = false
     @State private var stashMessage = ""
@@ -28,10 +28,28 @@ struct HistoryPane: View {
         var id: String { commit?.id ?? "HEAD" }
     }
 
+    private var center: GitCenter { model.center }
+    /// Bu çalışma kopyasında, hangi sekmede olursa olsun, bir Claude çalışıyor.
+    private var isWorking: Bool { store.isClaudeWorking(in: directory) }
+    /// Dosyaları değiştiren işlemler: Claude çalışırken, başka bir git işlemi sürerken ve conflict varken kapalıdır.
+    private var isBlocked: Bool { isWorking || model.isBusy || model.conflict != nil }
+
+    private enum Dialog: Identifiable {
+        case newBranch(GitStart), rename(GitRef), diff(GitRef)
+
+        var id: String {
+            switch self {
+            case .newBranch(let start): "yeni-\(start.revision)"
+            case .rename(let ref): "ad-\(ref.full)"
+            case .diff(let ref): "fark-\(ref.full)"
+            }
+        }
+    }
+
     /// Onay isteyen stash, etiket ve çalışma kopyası işlemleri.
     private enum Confirmation: Identifiable {
         case dropStash(GitStash), deleteTag(GitRef), pushTag(GitRef), removeWorktree(GitWorktree)
-        case rebase(onto: GitRef, head: String)
+        case rebase(onto: GitRef, head: String, count: Int)
 
         var id: String {
             switch self {
@@ -39,17 +57,17 @@ struct HistoryPane: View {
             case .deleteTag(let ref): "sil-\(ref.full)"
             case .pushTag(let ref): "gonder-\(ref.full)"
             case .removeWorktree(let tree): "kopya-\(tree.path)"
-            case .rebase(let ref, _): "rebase-\(ref.full)"
+            case .rebase(let ref, _, _): "rebase-\(ref.full)"
             }
         }
 
         var title: String {
             switch self {
             case .dropStash: String(localized: "Stash silinsin mi?")
-            case .deleteTag: String(localized: "Tag silinsin mi?")
-            case .pushTag: String(localized: "Tag remote'a push edilsin mi?")
+            case .deleteTag(let ref): String(localized: "'\(ref.name)' silinsin mi?")
+            case .pushTag(let ref): String(localized: "'\(ref.name)' remote'a push edilsin mi?")
             case .removeWorktree: String(localized: "Worktree kaldırılsın mı?")
-            case .rebase(let ref, let head): String(localized: "\(head), \(ref.name) üzerine rebase edilsin mi?")
+            case .rebase(let ref, let head, _): String(localized: "'\(head)', '\(ref.name)' üzerine rebase edilsin mi?")
             }
         }
 
@@ -71,7 +89,7 @@ struct HistoryPane: View {
             case .removeWorktree(let tree):
                 tree.branch.map { String(localized: "\(tree.path) klasörü kaldırılır. \($0) branch'i silinmez. Klasörde commit edilmemiş değişiklik varsa git kaldırmayı reddeder.") }
                     ?? String(localized: "\(tree.path) klasörü kaldırılır. Commit'leri silinmez. Klasörde commit edilmemiş değişiklik varsa git kaldırmayı reddeder.")
-            case .rebase(let ref, let head): String(localized: "\(head) branch'inin \(ref.name) branch'inde olmayan commit'leri \(ref.name) branch'inin ucuna yeniden yazılır; hash'leri değişir. Bu commit'ler henüz push edilmemiş. Conflict çıkarsa conflict bölümünde çözersin ya da abort edersin.")
+            case .rebase(let ref, _, let count): String(localized: "\(count) commit \(ref.name) branch'inin ucuna yeniden yazılır, hash'leri değişir. Hiçbiri push edilmemiş. Conflict çıkarsa conflict bölümünde çözersin ya da abort edersin.")
             }
         }
 
@@ -128,6 +146,21 @@ struct HistoryPane: View {
             } message: { item in
                 Text(item.message)
             }
+            .sheet(item: $dialog) { sheet(for: $0) }
+    }
+
+    @ViewBuilder
+    private func sheet(for dialog: Dialog) -> some View {
+        switch dialog {
+        case .newBranch(let start):
+            NewBranchSheet(start: start, existing: model.refs, canCheckout: !isBlocked) { name, checksOut in
+                Task { await model.createBranch(name, from: start, checksOut: checksOut) }
+            }
+        case .rename(let ref):
+            RenameBranchSheet(ref: ref, existing: model.refs) { name in Task { await model.rename(ref, to: name) } }
+        case .diff(let ref):
+            WorkingTreeDiffSheet(ref: ref, directory: directory, canSend: store.activeSession != nil) { store.requestInput($0) }
+        }
     }
 
     private var showsConfirmation: Binding<Bool> {
@@ -140,7 +173,7 @@ struct HistoryPane: View {
         case .deleteTag(let ref): await model.deleteTag(ref)
         case .pushTag(let ref): await model.pushTag(ref)
         case .removeWorktree(let tree): await model.removeWorktree(tree)
-        case .rebase(let ref, _): await model.rebase(onto: ref)
+        case .rebase(let ref, _, _): await model.rebase(onto: ref)
         }
     }
 
@@ -175,14 +208,36 @@ struct HistoryPane: View {
         }
         .background(Surface.panel)
         // Claude bir turu bitirince yeni commit'ler görünsün diye çalışma durumu da anahtarın parçası.
-        .task(id: "\(directory)|\(isWorking)|\(revision)") {
+        .task(id: "\(directory)|\(isWorking)|\(revision)|\(center.revision(in: directory))") {
             await model.load(directory: directory)
+            openRoute()
             // Geliştirme argümanı `-firstcommit`: ilk commit'i seçer (ekran görüntüsü almak için).
             if CommandLine.arguments.contains("-firstcommit"), model.selectedID == nil { await model.select(model.commits.first?.id) }
             // Geliştirme argümanı `-mergeeditor`: çakışan ilk dosyayı birleştirme editöründe açar.
             if CommandLine.arguments.contains("-mergeeditor"), mergeFile == nil, let path = model.conflict?.files.last { mergeFile = MergeFile(path: path) }
         }
         .onChange(of: model.scope) { Task { await model.reload() } }
+        // Checkout nereden yapılırsa yapılsın, eski branch'in geçmişi yerine geçilen branch gösterilir.
+        .onChange(of: model.headBranch?.full) { old, new in
+            if old != nil, new != nil, case .ref = model.scope { model.scope = .head }
+        }
+        .onChange(of: center.route) { if model.directory == directory { openRoute() } }
+    }
+
+    /// Bildirimdeki düğmenin istediği yeri açar: commit'ler, conflict'ler ya da abort onayı.
+    private func openRoute() {
+        guard let destination = center.takeRoute(for: directory) else { return }
+        compactPane = .commits
+        Task {
+            switch destination {
+            case .commits(let range):
+                await model.show(range)
+            case .conflicts, .abort:
+                model.scope = .head
+                await model.reload()
+                if destination == .abort, model.conflict != nil { confirmsAbort = true }
+            }
+        }
     }
 
     private var historyWithDeletionDialogs: some View {
@@ -194,11 +249,11 @@ struct HistoryPane: View {
             } message: { commit in
                 Text("\(commit.shortID) · \(commit.subject)\n\nCommit ve getirdiği değişiklikler \(model.headBranch?.name ?? String(localized: "bu")) branch'inin geçmişinden çıkarılır; sonraki commit'ler yeniden yazılır. Sonraki commit'ler buna dayanıyorsa işlem yapılmaz.")
             }
-            .confirmationDialog(model.pendingBranchDeletion?.ref.kind == .remote ? "Branch remote'tan silinsin mi?" : "Branch silinsin mi?",
+            .confirmationDialog(model.pendingBranchDeletion.map(Self.deletionTitle) ?? "",
                                 isPresented: Binding { model.pendingBranchDeletion != nil } set: { if !$0 { model.pendingBranchDeletion = nil } },
                                 presenting: model.pendingBranchDeletion) { deletion in
                 let isRemote = deletion.ref.kind == .remote
-                Button(deletion.unique > 0 ? "Delete anyway" : (isRemote ? "Delete remote branch" : "Delete branch"), role: .destructive) { Task { await model.deleteBranch(deletion.ref) } }
+                Button(isRemote ? "Remote'tan sil" : (deletion.unique > 0 ? "Yine de sil" : "Delete branch"), role: .destructive) { Task { await model.deleteBranch(deletion.ref) } }
                 Button("Vazgeç", role: .cancel) {}
             } message: { deletion in
                 Text(Self.deletionMessage(deletion))
@@ -274,8 +329,11 @@ struct HistoryPane: View {
             .padding(.vertical, 6)
             .overlay(alignment: .trailing) {
                 Menu {
-                    Button("Stash changes…", systemImage: "tray.and.arrow.down") { stashMessage = ""; asksStash = true }
-                    Button("Create tag on HEAD…", systemImage: "tag") { tagName = ""; tagMessage = ""; tagTarget = TagTarget(commit: nil) }
+                    if let head = model.headBranch {
+                        Button("New Branch from '\(head.name)'…", systemImage: "arrow.triangle.branch") { dialog = .newBranch(GitStart(head)) }
+                    }
+                    Button("Stash changes…", systemImage: "tray.and.arrow.down") { stashMessage = ""; asksStash = true }.disabled(isBlocked)
+                    Button("New Tag on HEAD…", systemImage: "tag") { tagName = ""; tagMessage = ""; tagTarget = TagTarget(commit: nil) }
                 } label: {
                     Image(systemName: "plus")
                 }
@@ -283,9 +341,9 @@ struct HistoryPane: View {
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .padding(.trailing, 10)
-                .disabled(isWorking || model.isSwitching)
-                .help("Stash ya da tag oluştur")
-                .accessibilityLabel("Stash ya da tag oluştur")
+                .disabled(model.isBusy)
+                .help("Branch, stash ya da tag oluştur")
+                .accessibilityLabel("Branch, stash ya da tag oluştur")
             }
             if model.worktrees.count > 1, let tree = model.currentWorktree { worktreeBanner(tree) }
             List(selection: Binding<HistoryModel.Scope?>(get: { model.scope }, set: { if let scope = $0 { model.scope = scope } })) {
@@ -396,15 +454,12 @@ struct HistoryPane: View {
             Button("Yolu kopyala") { copy(tree.path) }
             Divider()
             Button("Remove worktree…", role: .destructive) { confirmation = .removeWorktree(tree) }
-                .disabled(tree.isMain || tree.isCurrent || isWorking || model.isSwitching)
+                .disabled(tree.isMain || tree.isCurrent || model.isBusy || store.isClaudeWorking(in: tree.path))
         }
     }
 
     /// Çalışma kopyasını yeni bir sekmede açar; proje klasörünün kendisiyse sıradan bir sekme olur.
-    private func open(_ tree: GitWorktree, kind: Session.Kind) {
-        let isProject = store.selectedProject?.path == tree.path
-        store.addSession(kind, worktreePath: isProject ? nil : tree.path, branch: isProject ? nil : tree.branch)
-    }
+    private func open(_ tree: GitWorktree, kind: Session.Kind) { store.openWorktree(tree, kind: kind) }
 
     private func openWorktree(for ref: GitRef) {
         Task {
@@ -428,8 +483,7 @@ struct HistoryPane: View {
     }
 
     private func stashRow(_ stash: GitStash) -> some View {
-        let busy = isWorking || model.isSwitching
-        return HStack(spacing: 6) {
+        HStack(spacing: 6) {
             Image(systemName: "tray.full").foregroundStyle(.secondary).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(stash.title).lineLimit(1).truncationMode(.tail)
@@ -441,10 +495,10 @@ struct HistoryPane: View {
         .help(stash.message)
         .accessibilityElement(children: .combine)
         .contextMenu {
-            Button("Pop stash") { Task { await model.applyStash(stash, pop: true) } }.disabled(busy)
-            Button("Apply stash") { Task { await model.applyStash(stash, pop: false) } }.disabled(busy)
+            Button("Pop stash") { Task { await model.applyStash(stash, pop: true) } }.disabled(isBlocked)
+            Button("Apply stash") { Task { await model.applyStash(stash, pop: false) } }.disabled(isBlocked)
             Divider()
-            Button("Drop stash…", role: .destructive) { confirmation = .dropStash(stash) }.disabled(busy)
+            Button("Drop stash…", role: .destructive) { confirmation = .dropStash(stash) }.disabled(model.isBusy)
         }
     }
 
@@ -498,11 +552,9 @@ struct HistoryPane: View {
             Image(systemName: ref.isHead ? "star.fill" : symbol)
                 .foregroundStyle(ref.isHead ? AnyShapeStyle(.yellow) : AnyShapeStyle(.secondary))
                 .accessibilityHidden(true)
-            Text(title).lineLimit(1).truncationMode(.middle)
+            Text(title).fontWeight(ref.isHead ? .semibold : .regular).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 0)
-            if !ref.track.isEmpty {
-                Text(ref.track).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-            }
+            trackBadges(ref)
             if ref.kind == .local, let tree = model.otherWorktree(holding: ref.name) {
                 Image(systemName: "square.on.square.fill")
                     .font(.caption2)
@@ -512,47 +564,201 @@ struct HistoryPane: View {
             }
         }
         .tag(HistoryModel.Scope.ref(ref.full))
-        .accessibilityLabel(ref.isHead ? String(localized: "\(ref.name), geçerli branch") : ref.name)
-        .help(ref.name)
-        .contextMenu {
-            if ref.kind != .tag {
-                Button(ref.kind == .remote ? "Checkout as local branch" : "Checkout") { Task { await model.switchBranch(to: ref) } }
-                    .disabled(ref.isHead || isWorking || model.isSwitching)
+        .accessibilityLabel(Self.refLabel(ref))
+        .help(Self.refHelp(ref))
+        .contextMenu { refMenu(ref) }
+    }
+
+    /// Uzak dala göre durum: ↙ alınacak, ↗ gönderilecek commit sayısı (son fetch'e göre).
+    @ViewBuilder
+    private func trackBadges(_ ref: GitRef) -> some View {
+        if ref.isGone {
+            Image(systemName: "xmark.icloud").font(.caption).foregroundStyle(.secondary)
+        } else if ref.behind > 0 || ref.ahead > 0 {
+            HStack(spacing: 5) {
+                if ref.behind > 0 { trackBadge("arrow.down.left", ref.behind, .blue) }
+                if ref.ahead > 0 { trackBadge("arrow.up.right", ref.ahead, Surface.done) }
             }
-            if !ref.isHead {
-                let head = model.headBranch?.name ?? "HEAD"
-                let blocked = isWorking || model.isSwitching || model.conflict != nil
-                Divider()
-                Button("Merge \(ref.name) into \(head)") { Task { await model.merge(ref) } }
-                    .disabled(blocked)
-                if ref.kind != .tag {
-                    Button("Rebase \(head) onto \(ref.name)…") {
-                        Task { if await model.canRebase(onto: ref) { confirmation = .rebase(onto: ref, head: head) } }
-                    }
-                    .disabled(blocked || model.headBranch == nil)
-                }
-                Divider()
-            }
-            if ref.kind == .local, let tree = model.otherWorktree(holding: ref.name) {
-                Button("\(tree.name) worktree'sini terminalde aç") { open(tree, kind: .shell) }
-            } else if ref.kind != .tag, !ref.isHead {
-                Button("Checkout in new worktree") { openWorktree(for: ref) }
-                    .disabled(isWorking || model.isSwitching)
-            }
-            Button("Adı kopyala") { copy(ref.name) }
-            if ref.kind == .tag {
-                Divider()
-                Button("Push tag…") { confirmation = .pushTag(ref) }
-                    .disabled(isWorking || model.isSwitching)
-                Button("Delete tag…", role: .destructive) { confirmation = .deleteTag(ref) }
-                    .disabled(isWorking || model.isSwitching)
-            }
-            if ref.kind != .tag {
-                Divider()
-                Button(ref.kind == .remote ? "Delete remote branch…" : "Delete branch…", role: .destructive) { Task { await model.requestDeletion(of: ref) } }
-                    .disabled(ref.isHead || isWorking || model.isSwitching)
+            .fixedSize()
+        }
+    }
+
+    private func trackBadge(_ symbol: String, _ count: Int, _ color: Color) -> some View {
+        HStack(spacing: 1) {
+            Image(systemName: symbol).font(.system(size: 9, weight: .bold))
+            Text(verbatim: "\(count)").font(.caption.monospacedDigit())
+        }
+        .foregroundStyle(color)
+    }
+
+    private static func refLabel(_ ref: GitRef) -> String {
+        [ref.name, ref.isHead ? String(localized: "geçerli branch") : nil,
+         ref.behind > 0 ? String(localized: "\(ref.behind) commit pull edilecek") : nil,
+         ref.ahead > 0 ? String(localized: "\(ref.ahead) commit push edilecek") : nil,
+         ref.isGone ? String(localized: "remote'ta silinmiş") : nil].compactMap(\.self).joined(separator: ", ")
+    }
+
+    private static func refHelp(_ ref: GitRef) -> String {
+        guard let upstream = ref.upstream else { return ref.name }
+        return ref.isGone ? String(localized: "\(ref.name)\n\(upstream) remote'ta silinmiş") : "\(ref.name) → \(upstream)"
+    }
+
+    // MARK: Sağ tık menüleri
+
+    /// Menünün başında, işlemlerin neden kapalı olduğunu yazar.
+    @ViewBuilder
+    private var menuNotice: some View {
+        if let activity = center.activity(in: directory) {
+            Text(activity.title)
+            Divider()
+        } else if isWorking {
+            Text("Claude çalışıyor: dosyaları değiştiren işlemler tur bitince açılır.")
+            Divider()
+        } else if model.conflict != nil {
+            Text("Önce yarım kalan işlemi tamamla ya da abort et.")
+            Divider()
+        }
+    }
+
+    @ViewBuilder
+    private func refMenu(_ ref: GitRef) -> some View {
+        menuNotice
+        switch ref.kind {
+        case .local: if ref.isHead { currentMenu(ref) } else { localMenu(ref) }
+        case .remote: remoteMenu(ref)
+        case .tag: tagMenu(ref)
+        }
+    }
+
+    private var headName: String { model.headBranch?.name ?? "HEAD" }
+
+    @ViewBuilder
+    private func localMenu(_ ref: GitRef) -> some View {
+        let head = headName
+        Button("Checkout") { Task { await model.switchBranch(to: ref) } }.disabled(isBlocked)
+        newBranchButton(ref)
+        Button("Checkout and Rebase onto '\(head)'") { Task { await model.checkoutAndRebase(ref) } }.disabled(isBlocked || model.headBranch == nil)
+        Divider()
+        compareButtons(ref)
+        Divider()
+        rebaseButton(ref)
+        mergeButton(ref)
+        Divider()
+        worktreeButton(ref)
+        Divider()
+        Button("Pull '\(ref.name)'") { Task { await center.pull(ref.name, in: directory) } }
+            .badge(ref.behind)
+            .disabled(model.isBusy || ref.upstream == nil || ref.isGone)
+        pushButton(ref)
+        Divider()
+        Button("Rename '\(ref.name)'…") { dialog = .rename(ref) }.disabled(model.isBusy)
+        Button("Adı kopyala") { copy(ref.name) }
+        deleteButton(ref)
+    }
+
+    @ViewBuilder
+    private func currentMenu(_ ref: GitRef) -> some View {
+        pullButtons(ref)
+        pushButton(ref)
+        Divider()
+        newBranchButton(ref)
+        if let upstream = model.refs.first(where: { $0.kind == .remote && $0.name == ref.upstream }) {
+            Button("Show Diff with '\(upstream.name)'") { dialog = .diff(upstream) }
+        }
+        Divider()
+        Button("Rename '\(ref.name)'…") { dialog = .rename(ref) }.disabled(model.isBusy)
+        Button("Adı kopyala") { copy(ref.name) }
+        deleteButton(ref)
+    }
+
+    @ViewBuilder
+    private func remoteMenu(_ ref: GitRef) -> some View {
+        let head = headName
+        Button("Checkout") { Task { await model.switchBranch(to: ref) } }.disabled(isBlocked)
+        newBranchButton(ref)
+        Divider()
+        compareButtons(ref)
+        Divider()
+        rebaseButton(ref)
+        mergeButton(ref)
+        Divider()
+        worktreeButton(ref)
+        Divider()
+        Button("Pull into '\(head)' Using Rebase") { Task { await center.pull(from: ref, strategy: .rebase, in: directory) } }.disabled(isBlocked || model.headBranch == nil)
+        Button("Pull into '\(head)' Using Merge") { Task { await center.pull(from: ref, strategy: .merge, in: directory) } }.disabled(isBlocked || model.headBranch == nil)
+        Divider()
+        Button("Adı kopyala") { copy(ref.name) }
+        deleteButton(ref)
+    }
+
+    @ViewBuilder
+    private func tagMenu(_ ref: GitRef) -> some View {
+        newBranchButton(ref)
+        Divider()
+        compareButtons(ref)
+        Divider()
+        mergeButton(ref)
+        Divider()
+        Button("Push '\(ref.name)'…") { confirmation = .pushTag(ref) }.disabled(model.isBusy)
+        Button("Adı kopyala") { copy(ref.name) }
+        Button("Delete '\(ref.name)'…", role: .destructive) { confirmation = .deleteTag(ref) }.disabled(model.isBusy)
+    }
+
+    private func newBranchButton(_ ref: GitRef) -> some View {
+        Button("New Branch from '\(ref.name)'…") { dialog = .newBranch(GitStart(ref)) }.disabled(model.isBusy)
+    }
+
+    @ViewBuilder
+    private func compareButtons(_ ref: GitRef) -> some View {
+        Button("Compare with '\(headName)'") { compactPane = .commits; Task { await model.compare(ref) } }.disabled(model.headBranch == nil)
+        Button("Show Diff with Working Tree") { dialog = .diff(ref) }
+    }
+
+    private func rebaseButton(_ ref: GitRef) -> some View {
+        Button("Rebase '\(headName)' onto '\(ref.name)'…") {
+            let head = headName
+            Task {
+                guard await model.canRebase(onto: ref) else { return }
+                let count = await GitService.text(["rev-list", "--count", "\(ref.full)..HEAD", "--"], in: directory)
+                confirmation = .rebase(onto: ref, head: head, count: Int(count) ?? 0)
             }
         }
+        .disabled(isBlocked || model.headBranch == nil)
+    }
+
+    private func mergeButton(_ ref: GitRef) -> some View {
+        Button("Merge '\(ref.name)' into '\(headName)'") { Task { await model.merge(ref) } }.disabled(isBlocked)
+    }
+
+    @ViewBuilder
+    private func worktreeButton(_ ref: GitRef) -> some View {
+        if ref.kind == .local, let tree = model.otherWorktree(holding: ref.name) {
+            Button("\(tree.name) worktree'sini terminalde aç") { open(tree, kind: .shell) }
+        } else {
+            Button("New Worktree from '\(ref.name)'") { openWorktree(for: ref) }.disabled(model.isBusy)
+        }
+    }
+
+    @ViewBuilder
+    private func pullButtons(_ head: GitRef) -> some View {
+        Group {
+            Button("Pull") { Task { await center.pull(head.name, in: directory) } }.badge(head.behind)
+            Button("Pull Using Rebase") { Task { await center.pull(head.name, strategy: .rebase, in: directory) } }
+            Button("Pull Using Merge") { Task { await center.pull(head.name, strategy: .merge, in: directory) } }
+        }
+        .disabled(isBlocked)
+    }
+
+    /// Gidecek bir şeyi olmayan dal dışında push penceresini açar.
+    private func pushButton(_ ref: GitRef) -> some View {
+        let isEven = ref.ahead == 0 && !ref.isGone && ref.upstream.map { GitService.localName(ofRemote: $0) == ref.name } == true
+        return Button(ref.isHead ? "Push…" : "Push '\(ref.name)'…") { center.requestPush(ref.name, in: directory) }
+            .badge(ref.ahead)
+            .disabled(model.isBusy || (isEven && !ref.isHead))
+    }
+
+    private func deleteButton(_ ref: GitRef) -> some View {
+        Button("Delete '\(ref.name)'…", role: .destructive) { Task { await model.requestDeletion(of: ref) } }.disabled(ref.isHead || model.isBusy)
     }
 
     // MARK: Commit listesi
@@ -561,6 +767,7 @@ struct HistoryPane: View {
         switch model.scope {
         case .head: "HEAD"
         case .all: String(localized: "All branches")
+        case .range(let range): range.other
         case .ref(let full): model.refs.first { $0.full == full }?.name ?? model.stashes.first { $0.id == full }.map { String(localized: "stash · \($0.title)") } ?? String(full.prefix(8))
         }
     }
@@ -577,33 +784,22 @@ struct HistoryPane: View {
                 .frame(minWidth: 90, maxWidth: .infinity)
                 .frame(height: 28)
                 .background(Surface.raised, in: .rect(cornerRadius: 6))
-                if model.scope != .head { Text(scopeLabel).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                if model.scope != .head, model.scope.range == nil { Text(scopeLabel).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 if let target = model.switchTarget {
                     Button("Checkout") { Task { await model.switchBranch(to: target) } }
                         .controlSize(.small)
-                        .disabled(isWorking || model.isSwitching)
+                        .disabled(isBlocked)
                         .help(isWorking ? "Claude çalışırken checkout yapılmaz" : "\(target.name) branch'ine geçer; commit edilmemiş değişiklikler ezilecekse git reddeder")
                 }
-                if model.isLoading || model.isSwitching { ProgressView().controlSize(.small) }
-                remoteMenu
+                if model.isLoading || model.isBusy { ProgressView().controlSize(.small) }
+                repositoryMenu
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            if let notice = model.notice {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(notice).font(.caption).textSelection(.enabled).lineLimit(4)
-                    Spacer(minLength: 0)
-                    Button { model.notice = nil } label: { Glyph("close", 13) }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("İletiyi kapat")
-                }
-                .padding(.horizontal, 10)
-                .padding(.bottom, 6)
-                .onAppear { AccessibilityNotification.Announcement(notice).post() }
-            }
+            if let range = model.scope.range { rangeStrip(range) }
             if let conflict = model.conflict { conflictSection(conflict) }
             Divider()
-            let visible = model.visible
+            let visible = model.visible, arrivals = center.arrivals(in: directory)
             if visible.isEmpty, !model.showsWorkingCopy {
                 ContentUnavailableView(model.commits.isEmpty ? "Commit yok" : "Eşleşen commit yok", systemImage: "clock")
                     .frame(maxHeight: .infinity)
@@ -612,8 +808,9 @@ struct HistoryPane: View {
                     ScrollView {
                         LazyVStack(spacing: 0) {
                             if model.showsWorkingCopy { workingCopyRow }
+                            if let range = model.scope.range, model.showsGraph { rangeRow(range) }
                             ForEach(visible, id: \.commit.id) { entry in
-                                commitRow(entry.commit, entry.row)
+                                commitRow(entry.commit, entry.row, isNew: model.scope.range == nil && arrivals.contains(entry.commit.id))
                             }
                             if model.hasMore, model.showsGraph {
                                 Button("Daha eski commit'leri yükle") { Task { await model.loadMore() } }
@@ -632,19 +829,69 @@ struct HistoryPane: View {
         }
     }
 
-    /// Uzak depo işlemleri ve yenileme. Claude çalışırken ve başka bir işlem sürerken uzak depo işlemleri kapalıdır.
-    private var remoteMenu: some View {
-        let head = model.headBranch
-        let isBlocked = isWorking || model.isSwitching || model.conflict != nil
-        return Menu {
-            Button("Fetch") { Task { await model.perform(.fetch) } }.disabled(isBlocked)
-            Section(head?.name ?? "HEAD") {
-                Button("Pull") { Task { await model.perform(.pull(.configured)) } }
-                Button("Pull (merge)") { Task { await model.perform(.pull(.merge)) } }
-                Button("Pull (rebase)") { Task { await model.perform(.pull(.rebase)) } }
-                Button("Push…") { confirmsPush = true }
+    /// Listenin üstünde, neden bütün geçmiş yerine bir aralık gösterildiğini yazan şerit.
+    private func rangeStrip(_ range: CommitRange) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: range.kind == .compare ? "arrow.left.arrow.right" : range.kind == .outgoing ? "arrow.up.right" : "arrow.down.left")
+                .foregroundStyle(range.kind == .outgoing ? Surface.done : .blue)
+                .accessibilityHidden(true)
+            switch range.kind {
+            case .incoming: Text("Pull ile gelenler · \(range.other) → \(range.branch) · \(range.count) commit")
+            case .outgoing: Text("Push ile gidenler · \(range.branch) → \(range.other) · \(range.count) commit")
+            case .compare:
+                Text("Yalnızca \(range.other) branch'inde olan \(range.count) commit")
+                    .help("\(range.other) branch'inde olup \(range.branch) branch'inde olmayan commit'ler")
             }
-            .disabled(isBlocked || head == nil)
+            Spacer(minLength: 4)
+            if range.kind == .compare {
+                Button("Ters yönü göster") { Task { await model.swapComparison() } }
+                    .help("\(range.branch) branch'inde olup \(range.other) branch'inde olmayan commit'ler")
+            }
+            Button("Bütün geçmişe dön") { model.scope = .head }
+        }
+        .font(.callout)
+        .lineLimit(1)
+        .buttonStyle(.link)
+        .padding(.horizontal, 12)
+        .frame(height: 30)
+        .background(Color.blue.opacity(0.13))
+    }
+
+    /// Aralığın ilk satırı: hiçbir commit seçili değilken sağda bütün dosyalar görünür.
+    private func rangeRow(_ range: CommitRange) -> some View {
+        let isSelected = model.selectedID == nil
+        return HStack(spacing: 8) {
+            Image(systemName: "square.stack.3d.up").foregroundStyle(.secondary).frame(width: CGFloat(model.laneCount) * Self.laneWidth + 8).accessibilityHidden(true)
+            Text("\(range.count) commit'in bütün dosyaları").fontWeight(.semibold)
+            Spacer(minLength: 4)
+            Text("\(range.fileCount) dosya").font(.caption).foregroundStyle(.secondary)
+        }
+        .font(.callout)
+        .padding(.trailing, 10)
+        .frame(height: Self.rowHeight)
+        .background(isSelected ? AnyShapeStyle(.tint.opacity(listFocused ? 0.35 : 0.2)) : AnyShapeStyle(.clear))
+        .contentShape(.rect)
+        .onTapGesture {
+            listFocused = true
+            compactPane = .detail
+            Task { await model.select(nil) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    /// Repo işlemleri ve yenileme.
+    private var repositoryMenu: some View {
+        let head = model.headBranch
+        return Menu {
+            menuNotice
+            Button("Fetch") { Task { await center.fetch(in: directory) } }.disabled(model.isBusy)
+            if let head {
+                Section(head.name) {
+                    pullButtons(head)
+                    pushButton(head)
+                }
+            }
             Divider()
             Button("Listeyi yenile") { Task { await model.reload() } }
         } label: {
@@ -656,19 +903,13 @@ struct HistoryPane: View {
         .fixedSize()
         .help("Fetch, pull, push ve yenileme")
         .accessibilityLabel("Remote işlemleri")
-        .confirmationDialog("\(head?.name ?? "") branch'i remote'a push edilsin mi?", isPresented: $confirmsPush) {
-            Button(String(localized: "Push")) { Task { await model.perform(.push) } }
-            Button("Vazgeç", role: .cancel) {}
-        } message: {
-            Text(pushMessage(head))
-        }
     }
 
     // MARK: Çakışma
 
     /// Yarım kalan işlem: önce Claude ile çözme önerilir; her dosya elle de çözülebilir.
     private func conflictSection(_ conflict: ConflictState) -> some View {
-        let busy = isWorking || model.isSwitching
+        let busy = isWorking || model.isBusy
         let isRebase = conflict.operation == .rebase
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
@@ -734,7 +975,7 @@ struct HistoryPane: View {
         .padding(.horizontal, 10)
         .padding(.bottom, 6)
         .sheet(item: $mergeFile) { file in
-            MergeEditor(path: file.path, directory: directory, isRebase: isRebase) { text in
+            MergeEditor(path: file.path, directory: directory, isRebase: isRebase, isBlocked: busy) { text in
                 Task { await model.saveMerge(file.path, text: text) }
             }
         }
@@ -751,21 +992,11 @@ struct HistoryPane: View {
         let prompt = GitService.conflictPrompt(conflict, directory: directory)
         if let session = store.activeSession, session.kind == .claude {
             store.requestInput(prompt)
-            model.notice = String(localized: "İstem Claude sekmesine yazıldı; göndermek için Return'e bas.")
+            center.present(GitReport(.success, String(localized: "İstem Claude sekmesine yazıldı"), String(localized: "Return'e basınca Claude'a gönderilir.")), in: directory)
         } else {
             store.addSession(.claude, initialPrompt: prompt)
-            model.notice = String(localized: "Conflict'leri çözmesi için yeni bir Claude sekmesi açıldı.")
+            center.present(GitReport(.success, String(localized: "Yeni bir Claude sekmesi açıldı"), String(localized: "Conflict'leri çözmesi istendi.")), in: directory)
         }
-    }
-
-    private func pushMessage(_ head: GitRef?) -> String {
-        guard let head else { return "" }
-        let ahead = head.track.split(separator: " ").first { $0.hasPrefix("↑") }.map { String($0.dropFirst()) }
-        if let ahead { return BottomBar.pushMessage(ahead: Int(ahead) ?? 0) }
-        if head.track.isEmpty, !model.refs.contains(where: { $0.kind == .remote && GitService.localName(ofRemote: $0.name) == head.name }) {
-            return String(localized: "Bu branch remote'ta yok; oluşturulacak.") + " " + BottomBar.pushMessage(ahead: 0)
-        }
-        return BottomBar.pushMessage(ahead: 0)
     }
 
     /// Listenin ilk satırı: commit edilmemiş dosyalar. Hiçbir commit seçili değilken bu satır seçilidir.
@@ -795,8 +1026,8 @@ struct HistoryPane: View {
     }
 
     private func move(_ offset: Int, _ proxy: ScrollViewProxy) -> KeyPress.Result {
-        // İlk commit'in üstünde commit edilmemiş dosyalar satırı vardır.
-        if offset < 0, model.showsWorkingCopy, model.selectedID == nil || model.selectedID == model.visible.first?.commit.id {
+        // İlk commit'in üstünde commit edilmemiş dosyalar ya da aralığın bütün dosyaları satırı vardır.
+        if offset < 0, model.showsWorkingCopy || model.scope.range != nil, model.selectedID == nil || model.selectedID == model.visible.first?.commit.id {
             Task { await model.select(nil) }
             return .handled
         }
@@ -806,7 +1037,7 @@ struct HistoryPane: View {
         return .handled
     }
 
-    private func commitRow(_ commit: GitCommit, _ row: GraphRow?) -> some View {
+    private func commitRow(_ commit: GitCommit, _ row: GraphRow?, isNew: Bool) -> some View {
         let isSelected = commit.id == model.selectedID
         return HStack(spacing: 8) {
             if let row {
@@ -817,6 +1048,10 @@ struct HistoryPane: View {
             Text(commit.subject)
                 .lineLimit(1)
                 .foregroundStyle(commit.isMerge ? .secondary : .primary)
+            if isNew {
+                Text("yeni").font(.caption2.weight(.semibold)).foregroundStyle(.blue).padding(.horizontal, 6).padding(.vertical, 1)
+                    .background(.blue.opacity(0.2), in: .capsule).fixedSize().help("Son pull ile geldi")
+            }
             Spacer(minLength: 4)
             ForEach(commit.refs.prefix(3), id: \.self) { ref in
                 Text(ref)
@@ -843,39 +1078,42 @@ struct HistoryPane: View {
             compactPane = .detail
             Task { await model.select(commit.id) }
         }
-        .contextMenu {
-            Button("Hash'i kopyala") { copy(commit.id) }
-            Button("Claude'a gönder") { store.requestInput(String(localized: "\(commit.shortID) commit'i (\(commit.subject)) hakkında: ")) }
-                .disabled(store.activeSession == nil)
-            Divider()
-            Button("Create tag…") { tagName = ""; tagMessage = ""; tagTarget = TagTarget(commit: commit) }
-                .disabled(isWorking || model.isSwitching)
-            Button("Cherry-pick onto \(model.headBranch?.name ?? "HEAD")") { Task { await model.cherryPick(commit) } }
-                .disabled(isWorking || model.isSwitching || commit.isMerge)
-            Button("Revert commit") { Task { await model.revert(commit) } }
-                .disabled(isWorking || model.isSwitching || commit.isMerge)
-            Button("Drop commit…", role: .destructive) { Task { await model.requestDrop(commit) } }
-                .disabled(isWorking || model.isSwitching)
-        }
+        .contextMenu { commitMenu(commit) }
         .help(model.unpushed.contains(commit.id) ? "Bu commit henüz remote'a push edilmedi" : "")
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .id(commit.id)
     }
 
+    @ViewBuilder
+    private func commitMenu(_ commit: GitCommit) -> some View {
+        menuNotice
+        Button("New Branch from '\(commit.shortID)'…") { dialog = .newBranch(GitStart(commit)) }.disabled(model.isBusy)
+        Button("New Tag on '\(commit.shortID)'…") { tagName = ""; tagMessage = ""; tagTarget = TagTarget(commit: commit) }.disabled(model.isBusy)
+        Divider()
+        Button("Cherry-Pick onto '\(headName)'") { Task { await model.cherryPick(commit) } }.disabled(isBlocked || commit.isMerge || model.isOnHead(commit))
+        Button("Revert Commit") { Task { await model.revert(commit) } }.disabled(isBlocked || commit.isMerge)
+        Button("Drop Commit…", role: .destructive) { Task { await model.requestDrop(commit) } }.disabled(isBlocked)
+        Divider()
+        Button("Hash'i kopyala") { copy(commit.id) }
+        Button("Claude'a gönder") { store.requestInput(String(localized: "\(commit.shortID) commit'i (\(commit.subject)) hakkında: ")) }
+            .disabled(store.activeSession == nil)
+    }
+
     private static let locale = AppLanguage.locale
 
+    static func deletionTitle(_ deletion: HistoryModel.BranchDeletion) -> String {
+        deletion.ref.kind == .remote ? String(localized: "'\(deletion.ref.name)' remote'tan silinsin mi?") : String(localized: "'\(deletion.ref.name)' silinsin mi?")
+    }
+
     static func deletionMessage(_ deletion: HistoryModel.BranchDeletion) -> String {
-        let name = deletion.ref.name
         if deletion.ref.kind == .remote {
-            let shared = String(localized: "\(name) remote'tan silinir; bu, repoyu kullanan herkesi etkiler. Local branch'in varsa silinmez.")
-            return shared + "\n\n" + (deletion.unique > 0
-                ? String(localized: "Son fetch'e göre bu branch'te bu Mac'teki başka hiçbir branch'te olmayan \(deletion.unique) commit var; silinirse onlara yalnızca hash'leriyle ulaşılır.")
-                : String(localized: "Son fetch'e göre bütün commit'leri bu Mac'te başka bir branch'te de duruyor."))
+            let shared = String(localized: "Bu, repoyu kullanan herkesi etkiler. Local \(GitService.localName(ofRemote: deletion.ref.name)) branch'in silinmez.")
+            return deletion.unique > 0 ? shared + " " + String(localized: "Bu Mac'te başka hiçbir branch'te olmayan \(deletion.unique) commit'i var; onlara yalnızca hash'leriyle ulaşılır.") : shared
         }
         return deletion.unique > 0
-            ? String(localized: "\(name) branch'inde başka hiçbir branch'te ya da remote'ta olmayan \(deletion.unique) commit var. Branch silinirse bu commit'lere yalnızca hash'leriyle ulaşılır ve git bir süre sonra onları temizler.")
-            : String(localized: "\(name) local branch'i silinir. Bütün commit'leri başka bir branch'te ya da remote'ta duruyor; hiçbir commit kaybolmaz. Remote'taki branch silinmez.")
+            ? String(localized: "Bu branch'te başka hiçbir yerde olmayan \(deletion.unique) commit var. Silersen bir süre yalnızca hash'iyle ulaşabilirsin.")
+            : String(localized: "Bütün commit'leri başka bir branch'te ya da remote'ta duruyor; hiçbir commit kaybolmaz. Remote'taki branch silinmez.")
     }
 
     static func dateLabel(_ date: Date, now: Date = Date()) -> String {
@@ -885,10 +1123,7 @@ struct HistoryPane: View {
         return date.formatted(Date.FormatStyle(date: .numeric, time: .shortened, locale: locale))
     }
 
-    private func copy(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-    }
+    private func copy(_ text: String) { GitCenter.copy(text) }
 
     // MARK: Ayrıntı
 
@@ -937,11 +1172,37 @@ struct HistoryPane: View {
                 }
                 .padding(14)
             }
+        } else if let range = model.scope.range {
+            rangeDetail(range)
         } else if !model.uncommitted.isEmpty {
             CommitForm(store: store, model: model, project: project, message: $commitMessage, excluded: $excluded, isWorking: isWorking)
         } else {
             ContentUnavailableView("Commit seç", systemImage: "point.topleft.down.to.point.bottomright.curvepath",
                                    description: Text("Commit edilmemiş dosya yok. Bir commit'in dosyalarını görmek için listeden seç."))
+        }
+    }
+
+    /// Aralıktaki bütün commit'lerin birlikte değiştirdiği dosyalar, klasör ağacında.
+    private func rangeDetail(_ range: CommitRange) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text("\(range.count) commit'te \(model.rangeFiles.count) dosya").fontWeight(.semibold)
+                Spacer(minLength: 4)
+                LineCounts(model.rangeFiles)
+            }
+            .font(.callout)
+            .padding(.horizontal, 14)
+            .frame(height: 38)
+            Divider()
+            ScrollView {
+                ChangedFileTree(files: model.rangeFiles, selected: store.commitFiles[project.id].flatMap { $0.detail.commit.id == range.to ? $0.file.path : nil }) { file in
+                    let caption = "\(range.branch) … \(range.other)"
+                    let detail = CommitDetail(commit: GitCommit(id: range.to, subject: caption), message: "", files: model.rangeFiles, base: range.base)
+                    store.showCommitFile(.init(file: file, detail: detail, directory: directory, caption: caption), for: project.id)
+                }
+                .padding(.vertical, 6)
+                Text("Dosyaya tıklayınca farkı yan panelde açılır.").font(.caption).foregroundStyle(.secondary).padding(14)
+            }
         }
     }
 }

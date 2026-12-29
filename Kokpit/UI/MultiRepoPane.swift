@@ -39,13 +39,14 @@ struct GitTab: View {
     let store: WorkspaceStore
     let project: Project
     let directory: String
-    let isWorking: Bool
     /// Alt çubuğun gördüğü dal ve dosya değişiklikleri; artınca geçmiş yenilenir.
     let revision: Int
     @State private var scan = RepoScan()
     /// Tek başına açılan alt depo; `nil`: bütün depolar birlikte.
     @State private var focused: GitRepo.ID?
-    @State private var model = MultiRepoModel()
+    @State private var model = MultiRepoModel(center: .shared)
+
+    private var center: GitCenter { model.center }
 
     var body: some View {
         Group {
@@ -54,19 +55,29 @@ struct GitTab: View {
                     bar
                     Divider()
                     if let repo = scan.repos.first(where: { $0.id == focused }) {
-                        HistoryPane(store: store, project: project, directory: repo.path, isWorking: isWorking, revision: revision).id(repo.id)
+                        HistoryPane(store: store, project: project, directory: repo.path, revision: revision).id(repo.id)
                     } else {
-                        MultiRepoPane(store: store, model: model, repos: scan.repos, isWorking: isWorking) { focused = $0.id }
+                        MultiRepoPane(store: store, model: model, repos: scan.repos, isWorking: scan.repos.contains { store.isClaudeWorking(in: $0.path) }) { focused = $0.id }
                     }
                 }
                 .background(Surface.panel)
             } else if scan.directory == directory, scan.isRepository == nil {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(Surface.panel)
             } else {
-                HistoryPane(store: store, project: project, directory: scan.directory == directory ? scan.root : directory, isWorking: isWorking, revision: revision)
+                HistoryPane(store: store, project: project, directory: scan.directory == directory ? scan.root : directory, revision: revision)
             }
         }
-        .task(id: directory) { await scan.scan(directory) }
+        .task(id: directory) {
+            await scan.scan(directory)
+            focusRoute()
+        }
+        .onChange(of: center.route) { focusRoute() }
+    }
+
+    /// Bildirim alt repolardan birini gösterecekse önce o repo açılır.
+    private func focusRoute() {
+        guard let route = center.route, let repo = scan.repos.first(where: { center.isSameWorkTree($0.path, route.directory) }) else { return }
+        focused = repo.id
     }
 
     private var bar: some View {
@@ -79,12 +90,6 @@ struct GitTab: View {
             .fixedSize()
             .help("Bu klasör bir Git reposu değil; altındaki repolar birlikte ya da tek tek gösterilir")
             if focused == nil {
-                if let notice = model.notice {
-                    Text(notice).font(.caption).foregroundStyle(.secondary).lineLimit(2).textSelection(.enabled)
-                    Button { model.notice = nil } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Bildirimi kapat")
-                }
                 Spacer()
                 if model.isLoading || model.isBusy { ProgressView().controlSize(.small) }
                 Button("Fetch all", systemImage: "arrow.down.circle") { Task { await model.fetchAll() } }

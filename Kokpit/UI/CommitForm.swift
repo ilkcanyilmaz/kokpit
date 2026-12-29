@@ -40,11 +40,10 @@ struct CommitForm: View {
     @Binding var message: String
     @Binding var excluded: Set<String>
     let isWorking: Bool
-    @State private var confirmsPush = false
 
     private var chosen: [ChangedFile] { model.uncommitted.filter { !excluded.contains($0.path) } }
     private var text: String { message.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canCommit: Bool { !chosen.isEmpty && !text.isEmpty && !model.isSwitching && model.conflict == nil }
+    private var canCommit: Bool { !chosen.isEmpty && !text.isEmpty && !model.isBusy && model.conflict == nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -84,8 +83,9 @@ struct CommitForm: View {
                         Text(chosen.count == model.uncommitted.count ? "Commit" : "Commit (\(chosen.count) dosya)").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    Button { confirmsPush = true } label: { Text("Commit and push").frame(maxWidth: .infinity) }
+                    Button { commit(andPush: true) } label: { Text("Commit and push…").frame(maxWidth: .infinity) }
                         .disabled(model.headBranch == nil)
+                        .help("Commit eder ve push penceresini açar; gidecek commit'leri görüp onaylarsın")
                 }
                 .controlSize(.large)
                 .lineLimit(1)
@@ -93,12 +93,8 @@ struct CommitForm: View {
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 12)
-        }
-        .confirmationDialog("Commit edilip \(model.headBranch?.name ?? "") branch'i remote'a push edilsin mi?", isPresented: $confirmsPush) {
-            Button("Commit and push") { commit(andPush: true) }
-            Button("Vazgeç", role: .cancel) {}
-        } message: {
-            Text("Branch'teki push edilmemiş bütün commit'ler gider ve remote'ta herkese görünür.")
+            // Bildirimler ileti alanını ve düğmeleri örtmesin.
+            .background { GeometryReader { Color.clear.preference(key: ToastInsetKey.self, value: $0.size.height) } }
         }
         // Form açıkken dosya listesi güncel kalır.
         .task {
@@ -112,9 +108,10 @@ struct CommitForm: View {
     private func commit(andPush: Bool) {
         let paths = chosen.map(\.path), text = text
         Task {
-            guard await model.commit(paths, message: text, andPush: andPush) else { return }
+            guard await model.commit(paths, message: text) else { return }
             message = ""
             excluded = []
+            if andPush, let head = model.headBranch { model.center.requestPush(head.name, in: model.directory) }
         }
     }
 }
@@ -144,7 +141,7 @@ struct CommitFilePane: View {
             DiffPageView(file: shown.file, page: page, isSplit: false, canSend: store.activeSession != nil) {
                 await GitService.content(of: shown.file.path, tree: shown.detail.commit.id, in: shown.directory)
             } send: { text in
-                store.requestInput(String(localized: "\(shown.detail.commit.shortID) commit'inde `\(shown.file.path)` dosyasındaki şu satır hakkında:\n\(text)\n"))
+                store.requestInput(String(localized: "\(shown.caption ?? shown.detail.commit.shortID) commit'inde `\(shown.file.path)` dosyasındaki şu satır hakkında:\n\(text)\n"))
             }
         }
         .background(Surface.panel)
@@ -156,6 +153,6 @@ struct CommitFilePane: View {
     }
 
     private var subtitle: String {
-        String(localized: "commit \(shown.detail.commit.shortID) · \(shown.detail.commit.subject)")
+        shown.caption ?? String(localized: "commit \(shown.detail.commit.shortID) · \(shown.detail.commit.subject)")
     }
 }

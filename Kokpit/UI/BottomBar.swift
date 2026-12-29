@@ -8,11 +8,12 @@ struct BottomBar: View {
     let watcher: BranchWatcher
     let project: Project
     let directory: String
+    static let height: CGFloat = 38
     @State private var width: CGFloat = 1000
-    @State private var confirmsPush = false
 
     private var session: Session? { store.activeSession }
-    private var isWorking: Bool { session.map { store.status(of: $0.id) == .working } ?? false }
+    private var center: GitCenter { watcher.center }
+    private var isWorking: Bool { store.isClaudeWorking(in: directory) }
     private var isGitOpen: Bool { project.showsHistory == true }
 
     var body: some View {
@@ -46,16 +47,10 @@ struct BottomBar: View {
         .foregroundStyle(.secondary)
         .lineLimit(1)
         .padding(.horizontal, 10)
-        .frame(height: 38)
+        .frame(height: Self.height)
         .background(Surface.panel)
         .overlay(alignment: .top) { Divider() }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .confirmationDialog("\(watcher.head?.name ?? "") branch'i remote'a push edilsin mi?", isPresented: $confirmsPush) {
-            Button(String(localized: "Push")) { sync(.push) }
-            Button("Vazgeç", role: .cancel) {}
-        } message: {
-            Text(Self.pushMessage(ahead: watcher.ahead))
-        }
     }
 
     private var rule: some View { Divider().frame(height: 14).accessibilityHidden(true) }
@@ -78,17 +73,17 @@ struct BottomBar: View {
     }
 
     @ViewBuilder private func syncButtons(_ head: HeadLabel) -> some View {
-        if let activity = watcher.activity {
+        if let activity = center.activity(in: directory) {
             ProgressView().controlSize(.small)
-            Text(activity)
+            Text(activity.title)
         } else {
             HStack(spacing: 4) {
-                syncButton("arrow.down", String(localized: "Pull"), watcher.behind) { sync(.pull(.configured)) }
+                syncButton("arrow.down", String(localized: "Pull"), watcher.behind) { Task { await center.pull(head.name, in: directory) } }
                     .help("\(head.name) branch'ini remote'taki haliyle günceller")
-                syncButton("arrow.up", String(localized: "Push"), watcher.ahead) { confirmsPush = true }
-                    .help("\(head.name) branch'ini remote'a push eder; önce sorar")
+                    .disabled(isWorking)
+                syncButton("arrow.up", String(localized: "Push"), watcher.ahead) { center.requestPush(head.name, in: directory) }
+                    .help("\(head.name) branch'inde gidecek commit'leri gösterir ve push eder")
             }
-            .disabled(isWorking || watcher.isSwitching)
         }
     }
 
@@ -107,18 +102,6 @@ struct BottomBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(count > 0 ? String(localized: "\(title), \(count) commit") : title)
-    }
-
-    private func sync(_ action: HistoryModel.RemoteAction) {
-        Task {
-            // Çakışma Git alanında çözülür.
-            if await watcher.sync(action, in: directory), project.showsHistory != true { store.toggleHistory() }
-        }
-    }
-
-    static func pushMessage(ahead: Int) -> String {
-        let warning = String(localized: "Push edilen commit'ler remote'ta herkese görünür.")
-        return ahead > 0 ? String(localized: "\(ahead) commit push edilecek.") + " " + warning : warning
     }
 
     // MARK: Oturum

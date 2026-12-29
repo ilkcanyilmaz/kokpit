@@ -139,12 +139,17 @@ final class MultiRepoModel {
     private(set) var commits: [RepoCommit] = []
     private(set) var rows: [GraphRow] = []
     private(set) var isLoading = false
-    private(set) var isBusy = false
     private(set) var detail: CommitDetail?
     private(set) var selectedID: RepoCommit.ID?
     var scope: HistoryModel.Scope = .head
     var filter = ""
-    var notice: String?
+
+    let center: GitCenter
+
+    init(center: GitCenter = GitCenter()) { self.center = center }
+
+    /// Repolardan birinde bir git işlemi sürüyor.
+    var isBusy: Bool { repos.contains { center.isBusy(in: $0.path) } }
 
     private var trimmedFilter: String { filter.trimmingCharacters(in: .whitespaces) }
     var showsGraph: Bool { trimmedFilter.isEmpty }
@@ -216,52 +221,55 @@ final class MultiRepoModel {
 
     /// Dalı taşıyan her depoda o dala geçer. Zorlama yok: git'in reddettiği depoda hiçbir şey değişmez ve nedeni bildirilir.
     func switchEverywhere(to ref: MergedRef) async {
-        guard ref.kind != .tag, !isBusy else { return }
-        isBusy = true
-        defer { isBusy = false }
-        var done: [String] = [], already: [String] = [], failed: [(repo: String, message: String)] = []
-        for index in ref.repos where repos.indices.contains(index) {
-            let repo = repos[index], existing = refsByRepo[index]
-            guard let target = existing.first(where: { $0.full == ref.full }) else { continue }
-            let local = target.kind == .remote ? GitService.localName(ofRemote: target.name) : target.name
-            if existing.contains(where: { $0.kind == .local && $0.name == local && $0.isHead }) {
-                already.append(repo.name)
-                continue
-            }
-            do {
-                try await GitService.switchBranch(to: target, existing: existing, in: repo.path)
-                done.append(repo.name)
-            } catch {
-                failed.append((repo.name, error.message.split(separator: "\n").first.map(String.init) ?? error.message))
-            }
-        }
+        let involved = ref.repos.filter { repos.indices.contains($0) }, repos = repos, refsByRepo = refsByRepo
+        guard ref.kind != .tag, let first = involved.first else { return }
         let branch = ref.kind == .remote ? GitService.localName(ofRemote: ref.name) : ref.name
-        notice = MultiRepo.switchSummary(branch: branch, done: done, already: already, failed: failed)
+        await center.run("Checkout", String(localized: "Checkout yapılıyor…"), detail: branch, in: repos[first].path, alsoIn: involved.dropFirst().map { repos[$0].path }, touchesFiles: true) { _ in
+            var done: [String] = [], already: [String] = [], failed: [(repo: String, message: String)] = []
+            for index in involved {
+                let repo = repos[index], existing = refsByRepo[index]
+                guard let target = existing.first(where: { $0.full == ref.full }) else { continue }
+                if existing.contains(where: { $0.kind == .local && $0.name == branch && $0.isHead }) {
+                    already.append(repo.name)
+                    continue
+                }
+                do throws(GitFailure) {
+                    try await GitService.switchBranch(to: target, existing: existing, in: repo.path)
+                    done.append(repo.name)
+                } catch {
+                    failed.append((repo.name, error.message.split(separator: "\n").first.map(String.init) ?? error.message))
+                }
+            }
+            return GitReport(failed.isEmpty ? .success : .info, failed.isEmpty ? String(localized: "Checkout tamamlandı") : String(localized: "Checkout bazı repolarda yapılamadı"),
+                             MultiRepo.switchSummary(branch: branch, done: done, already: already, failed: failed))
+        }
         await reload()
     }
 
     /// Bütün depolarda `git fetch`. Çalışma kopyalarına dokunmaz.
     func fetchAll() async {
-        guard !isBusy else { return }
-        isBusy = true
-        defer { isBusy = false }
         let repos = repos
-        let failed = await withTaskGroup(of: String?.self) { group in
-            for repo in repos {
-                group.addTask {
-                    do {
-                        try await GitService.fetch(in: repo.path)
-                        return nil
-                    } catch {
-                        return repo.name
+        guard let first = repos.first else { return }
+        await center.run("Fetch", String(localized: "Fetch ediliyor…"), detail: String(localized: "\(repos.count) repo"), in: first.path, alsoIn: repos.dropFirst().map(\.path), network: true,
+                         retry: { [weak self] in Task { await self?.fetchAll() } }) { _ in
+            let failed = await withTaskGroup(of: String?.self) { group in
+                for repo in repos {
+                    group.addTask {
+                        do {
+                            try await GitService.fetch(in: repo.path)
+                            return nil
+                        } catch {
+                            return repo.name
+                        }
                     }
                 }
+                var names: [String] = []
+                for await name in group { if let name { names.append(name) } }
+                return names.sorted()
             }
-            var names: [String] = []
-            for await name in group { if let name { names.append(name) } }
-            return names.sorted()
+            return failed.isEmpty ? GitReport(.success, String(localized: "Fetch tamamlandı"), String(localized: "\(repos.count) repo güncellendi (fetch)."))
+                : GitReport(.failure, String(localized: "Fetch bazı repolarda yapılamadı"), String(localized: "\(repos.count - failed.count) repo güncellendi; fetch edilemeyenler: \(failed.joined(separator: ", "))."))
         }
-        notice = failed.isEmpty ? String(localized: "\(repos.count) repo güncellendi (fetch).") : String(localized: "\(repos.count - failed.count) repo güncellendi; fetch edilemeyenler: \(failed.joined(separator: ", ")).")
         await reload()
     }
 }

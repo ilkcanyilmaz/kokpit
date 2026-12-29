@@ -464,6 +464,44 @@ struct SessionStatusStoreTests {
         #expect(store.activeSession?.id == background)
     }
 
+    /// Kural sekmeye değil klasöre bağlıdır: aynı çalışma kopyasındaki başka bir proje ya da sekme de sayılır, worktree sayılmaz.
+    @Test func claudeKuraliCalismaKopyasinaBaglidir() throws {
+        let files = FileManager.default, root = files.temporaryDirectory.appending(path: "kokpit-claude-\(UUID().uuidString)")
+        defer { try? files.removeItem(at: root) }
+        let repo = root.appending(path: "ust/repo"), tree = root.appending(path: "repo-worktrees/is"), other = root.appending(path: "baska")
+        for folder in [repo.appending(path: ".git"), repo.appending(path: "alt"), other.appending(path: ".git"), tree] {
+            try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try Data("gitdir: \(repo.path(percentEncoded: false))/.git/worktrees/is\n".utf8).write(to: tree.appending(path: ".git"))
+        func path(_ url: URL) -> String { url.path(percentEncoded: false) }
+        let store = WorkspaceStore(fileURL: root.appending(path: "workspace.json"))
+        func work(_ id: Session.ID, _ name: HookEvent.Name) { store.apply(HookEvent(sessionID: id, name: name)) }
+
+        let project = store.addProject(at: repo), claude = try #require(store.addSession(.claude))
+        let inTree = try #require(store.addSession(.claude, worktreePath: path(tree), branch: "is"))
+        let below = store.addProject(at: repo.appending(path: "alt"))
+        #expect(!store.isClaudeWorking(in: path(repo)))
+        work(claude, .userPromptSubmit)
+        #expect(store.selectedProjectID == below && store.isClaudeWorking(in: path(repo)) && store.isClaudeWorking(in: path(repo.appending(path: "alt"))))
+        #expect(!store.isClaudeWorking(in: path(tree)) && !store.isClaudeWorking(in: path(other)))
+        work(claude, .stop); work(inTree, .userPromptSubmit)
+        #expect(!store.isClaudeWorking(in: path(repo)) && store.isClaudeWorking(in: path(tree)))
+        work(inTree, .stop)
+
+        // Bildirim, çalışma kopyasını gösteren sekmeye götürür; tanınmayan klasör hiçbir projeye gitmez.
+        #expect(store.gitPlace(for: path(tree))?.session?.id == inTree)
+        store.showGit(in: path(tree))
+        #expect(store.selectedProjectID == project && store.activeSession?.id == inTree && store.selectedProject?.showsHistory == true)
+        #expect(store.gitPlace(for: path(other)) == nil)
+
+        // Repo olmayan üst klasörde çalışan Claude altındaki repolara dokunabilir.
+        let parent = store.addProject(at: root.appending(path: "ust")), above = try #require(store.addSession(.claude))
+        work(above, .userPromptSubmit)
+        #expect(store.isClaudeWorking(in: path(repo)) && !store.isClaudeWorking(in: path(tree)))
+        store.removeProject(project); store.removeProject(below)
+        #expect(store.gitPlace(for: path(repo))?.project.id == parent)
+    }
+
     @Test func genelBakisAcikkenHicbirSekmeOndeSayilmaz() throws {
         let (store, _, front) = try makeStore()
         store.showsOverview = true
@@ -2689,6 +2727,19 @@ struct RemoteGitTests {
         return (root, origin, mine, theirs)
     }
 
+    @discardableResult
+    private func pull(_ strategy: GitService.PullStrategy, in path: String) async throws(GitFailure) -> PullOutcome {
+        guard let source = await GitService.upstream(of: "main", in: path) else { throw GitFailure(message: "upstream yok") }
+        try await GitService.fetch(source, in: path)
+        return try await GitService.integrate(source, into: "main", strategy: strategy, in: path)
+    }
+
+    @discardableResult
+    private func push(in path: String) async throws(GitFailure) -> PushResult {
+        let branch = await GitService.text(["symbolic-ref", "--short", "HEAD"], in: path)
+        return try await GitService.push(try await GitService.pushPlan(for: branch, in: path), tags: nil, in: path)
+    }
+
     @Test func fetchYenilikleriIndirirAmaDalaDokunmaz() async throws {
         let repo = try await makeRemote()
         defer { try? FileManager.default.removeItem(atPath: repo.root) }
@@ -2705,9 +2756,9 @@ struct RemoteGitTests {
         defer { try? FileManager.default.removeItem(atPath: repo.root) }
         try await commit(repo.theirs, file: "b.txt", text: "iki\n", message: "onlarin isi")
         try await step(repo.theirs, "push", "-q")
-        try await GitService.pull(.configured, in: repo.mine)
+        try await pull(.configured, in: repo.mine)
         #expect(await subjects(repo.mine) == ["onlarin isi", "ilk"])
-        #expect(try await GitService.pull(.merge, in: repo.mine).contains("Already up to date"))
+        guard case .upToDate = try await pull(.merge, in: repo.mine) else { Issue.record("Güncel branch yeniden güncellendi"); return }
     }
 
     @Test func rebaseIlePullYerelCommitiUsteTasir() async throws {
@@ -2716,7 +2767,7 @@ struct RemoteGitTests {
         try await commit(repo.theirs, file: "b.txt", text: "iki\n", message: "onlarin isi")
         try await step(repo.theirs, "push", "-q")
         try await commit(repo.mine, file: "c.txt", text: "uc\n", message: "benim isim")
-        try await GitService.pull(.rebase, in: repo.mine)
+        try await pull(.rebase, in: repo.mine)
         #expect(await subjects(repo.mine) == ["benim isim", "onlarin isi", "ilk"])
     }
 
@@ -2727,10 +2778,10 @@ struct RemoteGitTests {
         try await step(repo.theirs, "push", "-q")
         try await commit(repo.mine, file: "a.txt", text: "benim\n", message: "benim isim")
         do {
-            try await GitService.pull(.merge, in: repo.mine)
+            try await pull(.merge, in: repo.mine)
             Issue.record("Çakışan pull başarılı sayıldı")
         } catch {
-            #expect(error.message.localizedCaseInsensitiveContains("conflict"))
+            #expect(error.message == GitService.conflictKept)
         }
     }
 
@@ -2738,16 +2789,16 @@ struct RemoteGitTests {
         let repo = try await makeRemote()
         defer { try? FileManager.default.removeItem(atPath: repo.root) }
         try await commit(repo.mine, file: "c.txt", text: "uc\n", message: "benim isim")
-        try await GitService.push(in: repo.mine)
+        try await push(in: repo.mine)
         #expect(await subjects(repo.origin, "refs/heads/main") == ["benim isim", "ilk"])
-        #expect(try await GitService.push(in: repo.mine).contains("Everything up-to-date"))
+        #expect(try await push(in: repo.mine).branch == .upToDate)
 
         // Uzak dal ilerideyse push reddedilir ve uzak depo değişmez.
         try await step(repo.theirs, "pull", "-q")
         try await commit(repo.theirs, file: "b.txt", text: "iki\n", message: "onlarin isi")
         try await step(repo.theirs, "push", "-q")
         try await commit(repo.mine, file: "d.txt", text: "dort\n", message: "gecikmis")
-        await #expect(throws: GitFailure.self) { try await GitService.push(in: repo.mine) }
+        #expect(try await push(in: repo.mine).branch == .rejected)
         #expect(await subjects(repo.origin, "refs/heads/main") == ["onlarin isi", "benim isim", "ilk"])
     }
 
@@ -2756,7 +2807,7 @@ struct RemoteGitTests {
         defer { try? FileManager.default.removeItem(atPath: repo.root) }
         try await step(repo.mine, "checkout", "-q", "-b", "ozellik")
         try await commit(repo.mine, file: "o.txt", text: "o\n", message: "ozellik")
-        try await GitService.push(in: repo.mine)
+        try await push(in: repo.mine)
         #expect(await subjects(repo.origin, "refs/heads/ozellik") == ["ozellik", "ilk"])
         #expect(await GitService.run(["rev-parse", "--abbrev-ref", "@{u}"], in: repo.mine).stdout.trimmingCharacters(in: .whitespacesAndNewlines) == "origin/ozellik")
     }
@@ -2769,7 +2820,7 @@ struct RemoteGitTests {
         try await configure(path)
         try await commit(path, file: "a.txt", text: "bir\n", message: "ilk")
         do {
-            try await GitService.push(in: path)
+            try await push(in: path)
             Issue.record("Uzak deposu olmayan depoda push başarılı sayıldı")
         } catch {
             #expect(error.message == "Bu reponun remote'u yok.")
@@ -3607,7 +3658,8 @@ struct StashTagWorktreeTests {
         #expect(model.otherWorktree(holding: "yan")?.path.hasSuffix("/depo-worktrees/yan") == true)
         #expect(model.otherWorktree(holding: "main") == nil)
         await model.switchBranch(to: yan)
-        #expect(model.notice?.contains("worktree'sinde açık") == true)
+        #expect(model.center.toasts.last?.report.message.contains("worktree'sinde açık") == true)
+        #expect(model.center.toasts.last?.report.action(.openWorktree) != nil)
         #expect(model.refs.first { $0.isHead }?.name == "main")
         // İçinde olunan ve ana kopya kaldırılmaz.
         await model.removeWorktree(try #require(model.currentWorktree))
@@ -3797,11 +3849,11 @@ struct MergeRebaseTests {
         let model = HistoryModel()
         await model.load(directory: path)
         await model.merge(try #require(model.refs.first { $0.name == "yan" }))
-        #expect(model.notice?.contains("yan, main branch'ine merge edildi") == true)
-        #expect(model.notice?.contains("git reset --hard \(before.prefix(8))") == true)
+        #expect(model.center.toasts.last?.report.title == "yan, main branch'ine merge edildi")
+        #expect(model.center.toasts.last?.report.message.contains("git reset --keep \(before.prefix(8))") == true)
         #expect(model.commits.first?.isMerge == true)
         await model.merge(try #require(model.refs.first { $0.name == "yan" }))
-        #expect(model.notice?.contains("merge edilecek bir şey yok") == true)
+        #expect(model.center.toasts.last?.report.title == "Merge edilecek bir şey yok")
     }
 }
 
@@ -4066,7 +4118,8 @@ struct MultiRepoTests {
         #expect(await GitService.headLabel(in: root + "/grup/ios")?.name == "main")
         #expect(try String(contentsOfFile: root + "/grup/ios/a.txt", encoding: .utf8) == "kaydedilmedi\n")
         #expect(await GitService.headLabel(in: root + "/tek")?.name == "main")
-        let notice = try #require(model.notice)
+        #expect(model.center.toasts.last?.repositoryName == nil, "sonuç tek bir repoya ait değil")
+        let notice = try #require(model.center.toasts.last?.report.message)
         #expect(notice.hasPrefix("1 repoda test branch'ine geçildi. 1 repoda checkout yapılamadı, hiçbir şey değişmedi: ios ("))
         #expect(model.refs.first { $0.full == "refs/heads/test" }?.heads == [0])
 

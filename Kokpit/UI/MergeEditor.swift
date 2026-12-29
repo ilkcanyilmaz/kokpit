@@ -6,6 +6,8 @@ struct MergeEditor: View {
     let directory: String
     /// Rebase'de taraflar terstir: "bu taraf" üzerine taşınan dal, "gelen" kendi commit'indir.
     let isRebase: Bool
+    /// Claude bu klasörde çalışıyor ya da başka bir git işlemi sürüyor; seçimler durur, kaydetmek için beklenir.
+    let isBlocked: Bool
     let onSave: (String) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -73,7 +75,8 @@ struct MergeEditor: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
-                .disabled(document == nil || decidedCount != choices.count)
+                .disabled(document == nil || decidedCount != choices.count || isBlocked)
+                .help(isBlocked ? "Claude'un turu ya da süren git işlemi bitince kaydedebilirsin" : "")
             }
             .padding(12)
         }
