@@ -752,6 +752,10 @@ final class WorkspaceStore {
         save()
     }
 
+    func toggleRemoteChanges(_ id: RemoteProjectLink.ID) {
+        if remoteChangesShown.remove(id) == nil { remoteChangesShown.insert(id) }
+    }
+
     /// Mac'ten gelen yeni ad ve yol kaydedilir; proje orada yeniden adlandırılmış olabilir.
     func refreshRemoteProjects(host: String, projects: [RemoteProject]) {
         var changed = false
@@ -768,8 +772,16 @@ final class WorkspaceStore {
         if changed { save() }
     }
 
+    /// O Mac'te açık olan Claude konuşmalarından kaydı bu Mac'te de bulunanlar. Kaydı eşitlenmemiş konuşma burada
+    /// sürdürülemez; Claude haber vermeden boş bir konuşma açardı.
+    func resumableConversations(of link: RemoteProjectLink) -> [String] {
+        let configDir = account(forPath: link.path).configDir
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        return (link.conversations ?? []).filter { HistoryReader.exists(id: $0, projectPath: link.path, configDir: configDir, home: home) }
+    }
+
     /// Bağlantı yokken uzak projeye bu Mac'teki kopyadan devam eder: aynı klasör yerel proje olarak açılır ve o Mac'te
-    /// açık olan Claude konuşmaları burada sürdürülür. Klasör bu Mac'te yoksa `nil`.
+    /// açık olan, kaydı bu Mac'te bulunan Claude konuşmaları burada sürdürülür. Klasör bu Mac'te yoksa `nil`.
     @discardableResult
     func continueLocally(_ linkID: RemoteProjectLink.ID) -> Project.ID? {
         guard let index = state.remoteProjects.firstIndex(where: { $0.id == linkID }) else { return nil }
@@ -778,38 +790,63 @@ final class WorkspaceStore {
         guard FileManager.default.fileExists(atPath: link.path, isDirectory: &isDirectory), isDirectory.boolValue else { return nil }
         let projectID = addProject(at: URL(filePath: link.path))
         state.remoteProjects[index].localProjectID = projectID
-        let conversations = link.conversations ?? []
-        if conversations.isEmpty {
-            addSession(.claude, to: projectID)
-        } else {
-            for conversation in conversations { addSession(.claude, to: projectID, conversationID: conversation) }
-        }
+        let conversations = resumableConversations(of: link)
+        state.remoteProjects[index].localSessionIDs = conversations.isEmpty
+            ? [addSession(.claude, to: projectID)].compactMap(\.self)
+            : conversations.compactMap { addSession(.claude, to: projectID, conversationID: $0) }
         selectProject(projectID)
         save()
         return projectID
     }
 
-    /// Bu Mac'te sürdürülen yerel sekmeler kapanır; konuşmalar o Mac'te sürer. Kapatılan Claude sekmelerinin konuşmaları döner.
+    /// Uzak proje için bu Mac'te açılmış ve hâlâ duran sekmeler. Kullanıcının o projede kendi açtığı sekmeler girmez.
+    private func continuedSessions(_ link: RemoteProjectLink) -> [Session] {
+        guard let localID = link.localProjectID, let project = state.projects.first(where: { $0.id == localID }) else { return [] }
+        let own = Set(link.localSessionIDs ?? [])
+        return project.sessions.filter { own.contains($0.id) }
+    }
+
+    /// Bu Mac'te sürdürülen konuşmalar.
+    func continuedConversations(_ linkID: RemoteProjectLink.ID) -> [String] {
+        guard let link = state.remoteProjects.first(where: { $0.id == linkID }) else { return [] }
+        return continuedSessions(link).filter { $0.kind == .claude }.map { conversationID(of: $0) }
+    }
+
+    /// Bu Mac'te sürdürülen yerel sekmeler kapanır; konuşmalar o Mac'te sürer. `keeping` konuşmalarının sekmeleri açık
+    /// kalır (oradaki Claude yeniden başlatılamadı). Kapatılan Claude sekmelerinin konuşmaları döner.
     @discardableResult
-    func returnToRemote(_ linkID: RemoteProjectLink.ID) -> [String] {
+    func returnToRemote(_ linkID: RemoteProjectLink.ID, keeping: Set<String> = []) -> [String] {
         guard let index = state.remoteProjects.firstIndex(where: { $0.id == linkID }) else { return [] }
         var conversations: [String] = []
-        if let localID = state.remoteProjects[index].localProjectID, let project = state.projects.first(where: { $0.id == localID }) {
-            for session in project.sessions {
-                if session.kind == .claude { conversations.append(conversationID(of: session)) }
-                closeSession(session.id)
+        var remaining: [Session.ID] = []
+        for session in continuedSessions(state.remoteProjects[index]) {
+            let conversation = conversationID(of: session)
+            if keeping.contains(conversation) {
+                remaining.append(session.id)
+                continue
             }
+            if session.kind == .claude { conversations.append(conversation) }
+            closeSession(session.id)
         }
-        state.remoteProjects[index].localProjectID = nil
+        state.remoteProjects[index].localSessionIDs = remaining.isEmpty ? nil : remaining
+        if remaining.isEmpty { state.remoteProjects[index].localProjectID = nil }
         selectedRemoteID = linkID
         save()
         return conversations
     }
 
-    /// Bu Mac'te devam edilen yerel projede hâlâ çalışan sekme var mı.
+    /// Eve dönmeden önce kullanıcıya söylenmesi gereken şey: burada sürdürülen Claude hâlâ çalışıyor. Yoksa `nil`.
+    func returnWarning(_ linkID: RemoteProjectLink.ID) -> String? {
+        guard let link = state.remoteProjects.first(where: { $0.id == linkID }) else { return nil }
+        let statuses = continuedSessions(link).map { status(of: $0.id) }
+        if statuses.contains(.working) { return String(localized: "Claude bu Mac'te hâlâ çalışıyor; dönünce süreç sonlanır ve yaptığı iş yarıda kalır.") }
+        let isWaiting = statuses.contains { if case .waiting = $0 { true } else { false } }
+        return isWaiting ? String(localized: "Claude bu Mac'te yanıtını bekliyor; dönünce süreç sonlanır.") : nil
+    }
+
+    /// Bu Mac'te uzak proje için açılan sekmelerden çalışan var mı.
     func hasLocalContinuation(_ link: RemoteProjectLink) -> Bool {
-        guard let localID = link.localProjectID, let project = state.projects.first(where: { $0.id == localID }) else { return false }
-        return project.sessions.contains { isRunning($0.id) }
+        continuedSessions(link).contains { isRunning($0.id) }
     }
 
     /// Eşleştirmesi kaldırılan Mac'in projeleri kenar çubuğundan çıkar.

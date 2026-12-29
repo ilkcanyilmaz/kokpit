@@ -498,7 +498,11 @@ struct RemoteProjectLink: Identifiable, Codable, Hashable, Sendable {
     var conversations: [String]? = nil
     /// Bağlantı kopunca bu Mac'te devam edilen yerel proje; eve dönülünce temizlenir.
     var localProjectID: UUID? = nil
-    var id: String { "\(host)/\(projectID.uuidString)" }
+    /// Yerel projede bunun için açılan sekmeler. Eve dönünce yalnızca bunlar kapanır; projenin öteki sekmelerine dokunulmaz.
+    var localSessionIDs: [UUID]? = nil
+    var id: String { Self.id(host: host, projectID: projectID) }
+
+    static func id(host: String, projectID: UUID) -> String { "\(host)/\(projectID.uuidString)" }
 }
 
 struct SavedPrompt: Identifiable, Codable, Hashable, Sendable {

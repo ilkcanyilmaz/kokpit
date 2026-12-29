@@ -36,7 +36,8 @@ struct ContentView: View {
                         .background { Surface.panel.ignoresSafeArea() }
                 }
                 if let link = store.selectedRemote {
-                    RemoteProjectView(store: store, macs: macs, link: link)
+                    // Kimlik projeye bağlı: başka uzak projeye geçince seçili sekme ve açık panel öncekinden kalmaz.
+                    RemoteProjectView(store: store, macs: macs, link: link).id(link.id)
                 }
             }
             .navigationTitle(store.showsOverview ? String(localized: "Genel bakış") : store.selectedRemote?.name ?? store.selectedProject?.name ?? String(localized: "Kokpit"))
@@ -54,7 +55,7 @@ struct ContentView: View {
         // Eklenti eylemlerinin onayı ve formu: alt çubuktaki panelden ve komut paletinden gelenler.
         .extensionPrompts(Extensions.shared, origin: .main)
         .overlay {
-            if store.isPaletteOpen { PaletteView(store: store) }
+            if store.isPaletteOpen { PaletteView(store: store, macs: macs) }
             if store.quickOpenQuery != nil, let project = store.selectedProject { QuickOpenView(store: store, files: files, project: project).id(project.id) }
         }
         // Limitte duran sekmeler sıfırlanınca kendiliğinden sürer; hangi proje açık olursa olsun pencere boyunca çalışır.

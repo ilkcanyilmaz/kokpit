@@ -3,6 +3,7 @@ import SwiftUI
 
 struct PaletteView: View {
     let store: WorkspaceStore
+    let macs: RemoteMacs
     @Environment(\.openSettings) private var openSettings
     /// Geliştirme yardımı: `-query "metin"` paleti o sorguyla açar.
     @State private var query: String = {
@@ -259,7 +260,12 @@ struct PaletteView: View {
 
     private var commandItems: [PaletteItem] {
         var items: [PaletteItem] = []
-        if let project = store.selectedProject {
+        if let link = store.selectedRemote {
+            // Ekranda uzak proje var: arkadaki yerel projenin komutları yerine o Mac'te sekme açanlar listelenir.
+            let place = "\(link.name) · \(macs.name(of: link.host))"
+            items.append(PaletteItem(id: "c-claude", group: .commands, title: String(localized: "Yeni Claude sekmesi"), subtitle: place, hint: Shortcuts.shared.hint(for: .newClaudeTab), action: .newSession(.claude)))
+            items.append(PaletteItem(id: "c-shell", group: .commands, title: String(localized: "Yeni terminal sekmesi"), subtitle: place, hint: Shortcuts.shared.hint(for: .newTerminalTab), action: .newSession(.shell)))
+        } else if let project = store.selectedProject {
             items.append(PaletteItem(id: "c-claude", group: .commands, title: String(localized: "Yeni Claude sekmesi"), subtitle: project.name, hint: Shortcuts.shared.hint(for: .newClaudeTab), action: .newSession(.claude)))
             items.append(PaletteItem(id: "c-shell", group: .commands, title: String(localized: "Yeni terminal sekmesi"), subtitle: project.name, hint: Shortcuts.shared.hint(for: .newTerminalTab), action: .newSession(.shell)))
             items.append(PaletteItem(id: "c-worktree", group: .commands, title: String(localized: "Yeni görev"), subtitle: String(localized: "ayrı worktree ve dal açar, istemi Claude'a gönderir"), hint: Shortcuts.shared.hint(for: .newTask), action: .newWorktree))
@@ -285,8 +291,9 @@ struct PaletteView: View {
         items.append(PaletteItem(id: "c-relaunch", group: .commands, title: String(localized: "Kokpit'i yeniden başlat"),
                                  subtitle: String(localized: "Sekmeler yeniden açılır, Claude konuşmaları kaldığı yerden sürer"), hint: Shortcuts.shared.hint(for: .relaunch), action: .relaunch))
         for runner in Extensions.shared.active {
-            for command in runner.commands {
-                items.append(PaletteItem(id: "x-\(runner.id)-\(command.id)", group: .commands, title: "\(runner.manifest.name): \(command.title)",
+            for listed in runner.commands.listed {
+                let command = listed.item
+                items.append(PaletteItem(id: "x-\(runner.id)-\(listed.id)", group: .commands, title: "\(runner.manifest.name): \(command.title)",
                                          subtitle: String(localized: "eklenti"), action: .extensionCommand(extension: runner.id, command: command.id)))
             }
         }
@@ -342,7 +349,7 @@ struct PaletteView: View {
         case .reveal(let id): store.reveal(id)
         case .resume(let conversationID, let account): store.addSession(.claude, account: account, conversationID: conversationID)
         case .resumeAt(let path, let conversationID, let account): store.resumeConversation(conversationID, at: path, account: account)
-        case .newSession(let kind): store.addSession(kind)
+        case .newSession(let kind): macs.openSession(kind)
         case .overview: store.showsOverview = true
         case .addProject: store.isPickingProject = true
         case .setAccount(let id): if let project = store.selectedProject { store.setAccount(id, for: project.id) }

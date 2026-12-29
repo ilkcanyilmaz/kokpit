@@ -291,7 +291,7 @@ final class RemoteServer {
             updateCount()
             readPrompts()
             let snapshot = snapshot(in: client.language)
-            send(.welcome(version: RemoteProtocol.version, macName: snapshot.macName), to: client)
+            send(.welcome(version: RemoteProtocol.version, macName: snapshot.macName, features: RemoteProtocol.macFeatures), to: client)
             send(.snapshot(snapshot), to: client)
             return
         }
@@ -398,20 +398,23 @@ final class RemoteServer {
                 self.send(.changes(project: projectID, session: sessionID, result: Self.remote(result)), to: client)
             }
         case .fileDiff(let projectID, let sessionID, let path):
-            guard let directory = directory(of: projectID, session: sessionID) else { return }
+            let directory = directory(of: projectID, session: sessionID)
             Task { [weak self, weak client] in
-                // Yalnızca o an değişmiş görünen dosya: istek başka bir dosyanın içeriğini okutamaz.
-                let changes = await GitService.changes(in: directory)
-                guard let file = changes.files.first(where: { $0.path == path }) else { return }
-                let lines = await GitService.diff(of: file, in: directory)
+                // Yalnızca o an değişmiş görünen dosya: istek başka bir dosyanın içeriğini okutamaz. Yanıt her durumda gider;
+                // gitmeseydi izleyen Mac önceki dosyanın diff'iyle beklerdi.
+                var lines: [DiffLine]?
+                if let directory, let file = await GitService.changes(in: directory).files.first(where: { $0.path == path }) {
+                    lines = await GitService.diff(of: file, in: directory)
+                }
                 guard let self, let client, !self.isStopped, self.clients[ObjectIdentifier(client)] === client else { return }
-                let (kept, truncated) = Self.limit(lines)
-                self.send(.fileDiff(project: projectID, path: path, lines: kept, truncated: truncated), to: client)
+                let (kept, truncated) = Self.limit(lines ?? [])
+                self.send(.fileDiff(project: projectID, session: sessionID, path: path, lines: kept, truncated: truncated, available: lines != nil), to: client)
             }
         case .restartSession(let sessionID):
-            guard let project = store.project(containing: sessionID), let session = project.sessions.first(where: { $0.id == sessionID }),
-                  session.kind == .claude, store.isRunning(sessionID), store.status(of: sessionID) != .working else { return }
-            store.restart(sessionID)
+            let session = store.project(containing: sessionID)?.sessions.first { $0.id == sessionID }
+            let accepted = session?.kind == .claude && store.isRunning(sessionID) && store.status(of: sessionID) != .working
+            if accepted { store.restart(sessionID) }
+            send(.restarted(session: sessionID, accepted: accepted), to: client)
         case .listMacs:
             Task { [weak self, weak client, peers] in
                 let macs = await peers()
@@ -432,10 +435,21 @@ final class RemoteServer {
         return project.path
     }
 
+    /// Listenin sınırı: `node_modules` gibi izlenmeyen bir klasör on binlerce dosya getirebilir; soketin sınırını aşan ileti
+    /// bağlantıyı düşürürdü.
+    static let changeCountLimit = 2000
+    static let changeByteLimit = 2 * 1024 * 1024
+
     static func remote(_ set: ChangeSet) -> RemoteChanges {
-        RemoteChanges(isRepository: set.isRepository, branch: set.branch, files: set.files.map {
-            RemoteChange(path: $0.path, status: $0.status, oldPath: $0.oldPath, added: $0.added, removed: $0.removed)
-        })
+        var files: [RemoteChange] = []
+        var bytes = 0
+        for file in set.files.prefix(changeCountLimit) {
+            bytes += file.path.utf8.count + (file.oldPath?.utf8.count ?? 0) + 80
+            guard bytes <= changeByteLimit else { break }
+            files.append(RemoteChange(path: file.path, status: file.status, oldPath: file.oldPath, added: file.added, removed: file.removed))
+        }
+        return RemoteChanges(isRepository: set.isRepository, branch: set.branch, files: files,
+                             total: files.count < set.files.count ? set.files.count : nil)
     }
 
     /// Diff iletisi soketin sınırına sığsın diye kısaltılır: satır ve toplam boyut sınırı.

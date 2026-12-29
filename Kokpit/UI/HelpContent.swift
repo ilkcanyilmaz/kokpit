@@ -276,16 +276,16 @@ enum HelpContent {
                 ]),
                 .init(title: "Projeler ve sekmeler", items: [
                     "Kenar çubuğundaki **+** menüsünde eşleşmiş Mac'ler listelenir; o Mac'in projelerinden istediklerini işaretle. Yalnızca seçtiğin projeler listede durur ve Mac'in adıyla görünür.",
-                    "Uzak projenin sekme çubuğundaki **+** o Mac'te yeni Claude ya da terminal sekmesi açar, **×** sekmeyi orada kapatır. Bir sekmeyi izlerken o Mac'teki terminal bu pencerenin boyutuna uyar.",
+                    "Uzak projenin sekme çubuğundaki **+** ve yeni sekme kısayolları o Mac'te Claude ya da terminal sekmesi açar, **×** sekmeyi orada kapatır; Claude çalışıyorsa önce sorar. Bir sekmeyi izlerken o Mac'teki terminal bu pencerenin boyutuna uyar.",
                     "Uzak sekmeye bırakılan ya da yapıştırılan (⌘V, Claude'da ⌃V) dosyalar ve görüntüler o Mac'e gönderilir; orada kaydedilip yolları istem satırına yazılır. Dosya başına sınır 5 MB, klasörler gönderilmez.",
                     "Değişiklikler düğmesi o Mac'teki çalışma kopyasının değişikliklerini ve diff'ini gösterir; salt okunurdur, commit o Mac'te yapılır.",
                     "Listeden kaldırmak yalnızca bu Mac'teki kısayolu siler; o Mac'teki proje ve sekmeleri çalışmayı sürdürür.",
                 ]),
                 .init(title: "Bağlantı kopunca", items: [
-                    "Proje klasörü bu Mac'te de varsa (örneğin Syncthing ile eşitleniyorsa) **Bu Mac'te devam et** çıkar: klasör yerel proje olarak açılır ve o Mac'te açık olan Claude konuşmaları buradaki hesapla sürdürülür. Konuşmaların sürmesi için Claude konuşma kayıtlarının da eşitlenmesi gerekir.",
-                    "Mac geri gelince uzak projede **Eve dön** çıkar: buradaki sekmeler kapanır, o Mac'teki Claude sekmeleri buradaki konuşma kaydıyla yeniden başlar.",
+                    "Proje klasörü bu Mac'te de varsa (örneğin Syncthing ile eşitleniyorsa) **Bu Mac'te devam et** çıkar: klasör yerel proje olarak açılır ve o Mac'te açık olan Claude konuşmaları buradaki hesapla sürdürülür. Bunun için Claude konuşma kayıtlarının da eşitlenmesi gerekir; kaydı bu Mac'te olmayan konuşma açılmaz ve düğmenin altında kaç tane olduğu yazar.",
+                    "Mac geri gelince uzak projede **Eve dön** çıkar: o Mac'teki Claude sekmeleri buradaki konuşma kaydıyla yeniden başlar ve bunun için burada açılan sekmeler kapanır; projedeki öteki sekmelerine dokunulmaz. Oradaki Claude hâlâ çalışıyorsa düğme o bitince açılır.",
                     "İki tarafta aynı anda çalışma: iki kopya ayrı ayrı değişir ve eşitleme çakışabilir. Geçişte bir tarafı bırak.",
-                    "**Syncthing eşitleme durumunu göster** açıksa bu ekranlarda eşitlemenin bitip bitmediği yazar; Eve dön eşitleme bitince açılır.",
+                    "**Syncthing eşitleme durumunu göster** açıksa bu ekranlarda eşitlemenin bitip bitmediği yazar. Eşitleme sürerken Eve dön kapalıdır; bittiği doğrulanamıyorsa (bir cihaz bağlı değil ya da durum okunamıyor) dönmeden önce sorar.",
                 ]),
             ]),
         HelpTopic(

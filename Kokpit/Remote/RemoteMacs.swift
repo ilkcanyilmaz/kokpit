@@ -44,9 +44,41 @@ final class RemoteMacConnection {
     @ObservationIgnored private var handlers: [UUID: (owner: ObjectIdentifier, handle: OutputHandler)] = [:]
     /// Sekmelerin istediği boyut; yeniden bağlanınca Mac'e baştan bildirilir.
     @ObservationIgnored private var fits: [UUID: (cols: Int, rows: Int)] = [:]
-    @ObservationIgnored private var changeWaiters: [String: [CheckedContinuation<RemoteChanges?, Never>]] = [:]
-    @ObservationIgnored private var diffWaiters: [String: [CheckedContinuation<(lines: [RemoteDiffLine], truncated: Bool)?, Never>]] = [:]
+    /// Yanıt bekleyen istek ve onu bekleyenler. Süresi dolan zamanlayıcı yalnızca kendi isteğini bitirsin diye kimliği var.
+    private struct Request<Answer: Sendable> {
+        let id = UUID()
+        var waiters: [CheckedContinuation<Answer?, Never>] = []
+    }
+
+    /// Diff isteğinin yanıtı. `available` yanlışsa dosya o Mac'te artık değişmiş görünmüyor.
+    struct Diff: Sendable {
+        var lines: [RemoteDiffLine]
+        var truncated: Bool
+        var available: Bool
+    }
+
+    /// Bu Mac'ten istenen yeni sekme; açılınca ona geçilir. `known`: istek sırasında zaten var olan sekmeler.
+    private struct Opening {
+        let project: UUID
+        let kind: String
+        var known: Set<UUID>
+        let deadline: ContinuousClock.Instant
+    }
+
+    /// Karşı Mac'in bildirdiği sonradan eklenmiş istekler; eski Kokpit hiçbirini bildirmez.
+    private(set) var features: Set<String> = []
+    /// O Mac değişiklikleri gösterebiliyor mu. Eski Kokpit isteği tanımaz ve bağlantıyı kapatırdı.
+    var supportsChanges: Bool { features.contains(RemoteProtocol.changesFeature) }
+    var supportsRestart: Bool { features.contains(RemoteProtocol.restartFeature) }
+    /// Bu Mac'ten açılması istenen sekme o Mac'te açıldı.
+    @ObservationIgnored var onOpened: ((_ project: UUID, _ session: UUID) -> Void)?
+    @ObservationIgnored private var openings: [Opening] = []
+    @ObservationIgnored private var changeRequests: [String: Request<RemoteChanges>] = [:]
+    @ObservationIgnored private var diffRequests: [String: Request<Diff>] = [:]
+    @ObservationIgnored private var restartRequests: [UUID: Request<Bool>] = [:]
     @ObservationIgnored private var attachWaiters: [UUID: CheckedContinuation<String?, Never>] = [:]
+    /// Mac'in değişiklik, diff ve yeniden başlatma isteklerini yanıtlaması için tanınan süre.
+    @ObservationIgnored var answerTimeout = Duration.seconds(15)
     /// Kapanan sekme görünümlerinin son ekranı. Sekme yeniden açılınca Mac'ten çıktı gelene kadar bu gösterilir; yalnızca
     /// bellekte durur, Mac'te kapanan sekmeninki atılır.
     @ObservationIgnored private var screens: [UUID: Data] = [:]
@@ -146,8 +178,9 @@ final class RemoteMacConnection {
     }
 
     private func failWaiters() {
-        for key in Array(changeWaiters.keys) { finishChanges(key, nil) }
-        for key in Array(diffWaiters.keys) { finishDiff(key, nil) }
+        for key in Array(changeRequests.keys) { finish(\.changeRequests, key, nil) }
+        for key in Array(diffRequests.keys) { finish(\.diffRequests, key, nil) }
+        for key in Array(restartRequests.keys) { finish(\.restartRequests, key, nil) }
         for id in Array(attachWaiters.keys) { finishAttach(id, String(localized: "Bağlantı koptu; dosya gönderilemedi.")) }
     }
 
@@ -187,7 +220,9 @@ final class RemoteMacConnection {
 
     private func handle(_ message: ServerMessage) {
         switch message {
-        case .welcome:
+        case .welcome(_, _, let features):
+            self.features = Set(features ?? [])
+            openings = []
             phase = .connected
             failures = 0
             lostAt = nil
@@ -208,13 +243,16 @@ final class RemoteMacConnection {
             let open = Set(snapshot.projects.flatMap { $0.sessions.map(\.id) })
             screens = screens.filter { open.contains($0.key) }
             onSnapshot?(snapshot)
+            resolveOpenings()
         case .output(let session, let data, let reset, let cols, let rows):
             loading.remove(session)
             handlers[session]?.handle(data, reset, cols, rows)
         case .changes(let project, let session, let result):
-            finishChanges(Self.key(project, session), result)
-        case .fileDiff(let project, let path, let lines, let truncated):
-            finishDiff("\(project.uuidString)|\(path)", (lines, truncated))
+            finish(\.changeRequests, Self.key(project, session), result)
+        case .fileDiff(let project, let session, let path, let lines, let truncated, let available):
+            finish(\.diffRequests, Self.key(project, session, path), Diff(lines: lines, truncated: truncated, available: available))
+        case .restarted(let session, let accepted):
+            finish(\.restartRequests, session, accepted)
         case .attached(let id, let error):
             finishAttach(id, error)
         case .notice, .transcript, .chat, .sleeping, .macs:
@@ -262,45 +300,50 @@ final class RemoteMacConnection {
 
     // MARK: Değişiklikler
 
-    private static func key(_ project: UUID, _ session: UUID?) -> String { "\(project.uuidString)|\(session?.uuidString ?? "")" }
+    /// Sekme de anahtara girer: ayrı çalışma kopyalarındaki aynı yol birbirinin yanıtını almasın.
+    private static func key(_ project: UUID, _ session: UUID?, _ path: String = "") -> String {
+        "\(project.uuidString)|\(session?.uuidString ?? "")|\(path)"
+    }
 
     /// Mac'teki projenin (ya da sekmenin klasörünün) değişen dosyaları; Mac yanıt vermezse `nil`.
     func changes(in project: UUID, session: UUID?) async -> RemoteChanges? {
+        guard supportsChanges else { return nil }
+        return await ask(\.changeRequests, Self.key(project, session), .changes(project: project, session: session))
+    }
+
+    /// Dosyanın diff'i; Mac yanıt vermezse `nil`.
+    func diff(of path: String, in project: UUID, session: UUID?) async -> Diff? {
+        guard supportsChanges else { return nil }
+        return await ask(\.diffRequests, Self.key(project, session, path), .fileDiff(project: project, session: session, path: path))
+    }
+
+    /// İsteği gönderip yanıtını bekler; aynı istek zaten yoldaysa onun yanıtı paylaşılır.
+    private func ask<Key: Hashable & Sendable, Answer: Sendable>(_ requests: ReferenceWritableKeyPath<RemoteMacConnection, [Key: Request<Answer>]>,
+                                                                 _ key: Key, _ message: ClientMessage) async -> Answer? {
         guard phase == .connected else { return nil }
-        let key = Self.key(project, session)
         return await withCheckedContinuation { continuation in
-            let first = changeWaiters[key] == nil
-            changeWaiters[key, default: []].append(continuation)
-            guard first else { return }
-            guard send(.changes(project: project, session: session)) else { finishChanges(key, nil); return }
+            guard self[keyPath: requests][key] == nil else {
+                self[keyPath: requests][key]?.waiters.append(continuation)
+                return
+            }
+            let request = Request(waiters: [continuation])
+            self[keyPath: requests][key] = request
+            guard send(message) else {
+                finish(requests, key, nil)
+                return
+            }
+            let id = request.id, timeout = answerTimeout
             Task { [weak self] in
-                try? await Task.sleep(for: .seconds(15))
-                self?.finishChanges(key, nil)
+                try? await Task.sleep(for: timeout)
+                guard let self, self[keyPath: requests][key]?.id == id else { return }
+                self.finish(requests, key, nil)
             }
         }
     }
 
-    func diff(of path: String, in project: UUID, session: UUID?) async -> (lines: [RemoteDiffLine], truncated: Bool)? {
-        guard phase == .connected else { return nil }
-        let key = "\(project.uuidString)|\(path)"
-        return await withCheckedContinuation { continuation in
-            let first = diffWaiters[key] == nil
-            diffWaiters[key, default: []].append(continuation)
-            guard first else { return }
-            guard send(.fileDiff(project: project, session: session, path: path)) else { finishDiff(key, nil); return }
-            Task { [weak self] in
-                try? await Task.sleep(for: .seconds(15))
-                self?.finishDiff(key, nil)
-            }
-        }
-    }
-
-    private func finishChanges(_ key: String, _ result: RemoteChanges?) {
-        changeWaiters.removeValue(forKey: key)?.forEach { $0.resume(returning: result) }
-    }
-
-    private func finishDiff(_ key: String, _ result: (lines: [RemoteDiffLine], truncated: Bool)?) {
-        diffWaiters.removeValue(forKey: key)?.forEach { $0.resume(returning: result) }
+    private func finish<Key: Hashable, Answer: Sendable>(_ requests: ReferenceWritableKeyPath<RemoteMacConnection, [Key: Request<Answer>]>,
+                                                         _ key: Key, _ answer: Answer?) {
+        self[keyPath: requests].removeValue(forKey: key)?.waiters.forEach { $0.resume(returning: answer) }
     }
 
     // MARK: Dosyalar
@@ -331,15 +374,39 @@ final class RemoteMacConnection {
         attachWaiters.removeValue(forKey: id)?.resume(returning: error)
     }
 
+    /// O Mac'te yeni sekme açar; sekme açılınca `onOpened` çağrılır.
     @discardableResult
     func newSession(in project: UUID, kind: String) -> Bool {
-        send(.newSession(project: project, kind: kind))
+        guard send(.newSession(project: project, kind: kind)) else { return false }
+        let known = snapshot.projects.first { $0.id == project }?.sessions.map(\.id) ?? []
+        openings.append(Opening(project: project, kind: kind, known: Set(known), deadline: .now + .seconds(20)))
+        return true
     }
 
-    /// Claude sekmesini o Mac'te yeniden başlatır; Claude konuşmayı (burada ilerlemiş haliyle) kayıttan sürdürür.
-    @discardableResult
-    func restartSession(_ session: UUID) -> Bool {
-        send(.restartSession(session: session))
+    /// Bu Mac'ten istenen sekmeyi yeni durumda bulur. Başka bir cihazdan açılan sekmeye geçilmez: kullanıcı yazarken ekran
+    /// ve klavye odağı değişirdi.
+    private func resolveOpenings() {
+        guard !openings.isEmpty else { return }
+        var claimed: Set<UUID> = []
+        openings.removeAll { opening in
+            guard opening.deadline > .now else { return true }
+            let sessions = snapshot.projects.first { $0.id == opening.project }?.sessions ?? []
+            guard let opened = sessions.first(where: {
+                $0.isRunning && $0.kind == opening.kind && !opening.known.contains($0.id) && !claimed.contains($0.id)
+            }) else { return false }
+            claimed.insert(opened.id)
+            onOpened?(opening.project, opened.id)
+            return true
+        }
+        // Art arda istenen sekmelerden kalan, bulunmuş olanı bir daha almasın.
+        for index in openings.indices { openings[index].known.formUnion(claimed) }
+    }
+
+    /// Claude sekmesini o Mac'te yeniden başlatır; Claude konuşmayı (burada ilerlemiş haliyle) kayıttan sürdürür. Claude o
+    /// sırada çalışıyorsa `false`; Mac yanıt vermezse ya da bu isteği tanımıyorsa `nil`.
+    func restartSession(_ session: UUID) async -> Bool? {
+        guard supportsRestart else { return nil }
+        return await ask(\.restartRequests, session, .restartSession(session: session))
     }
 
     @discardableResult
@@ -430,9 +497,7 @@ final class RemoteMacs {
         guard write(all) else { return .declined(String(localized: "Eşleştirme kaydedilemedi. Dosya izinlerini kontrol et.")) }
         connection(for: saved.host)?.stop()
         connections.removeAll { $0.host == saved.host }
-        let connection = makeConnection(saved)
-        connections.append(connection)
-        connection.connect()
+        adopt(saved)
         nearby.removeAll { $0.host == saved.host }
         return outcome
     }
@@ -457,11 +522,60 @@ final class RemoteMacs {
         }
     }
 
+    /// Mac'i listeye ekler ve bağlanır.
+    @discardableResult
+    func adopt(_ saved: Saved) -> RemoteMacConnection {
+        let connection = makeConnection(saved)
+        connections.append(connection)
+        connection.connect()
+        return connection
+    }
+
     private func makeConnection(_ saved: Saved) -> RemoteMacConnection {
         let connection = RemoteMacConnection(pairing: saved)
         connection.onSnapshot = { [weak store] snapshot in
             store?.refreshRemoteProjects(host: saved.host, projects: snapshot.projects)
         }
+        connection.onOpened = { [weak store] project, session in
+            store?.remoteSessionSelection[RemoteProjectLink.id(host: saved.host, projectID: project)] = session
+        }
         return connection
+    }
+
+    /// ⌘T ve ⌥⌘T: ekranda uzak proje varsa sekme o Mac'te, yoksa seçili yerel projede açılır.
+    func openSession(_ kind: Session.Kind) {
+        guard let link = store.selectedRemote else {
+            store.addSession(kind)
+            return
+        }
+        if connection(for: link.host)?.newSession(in: link.projectID, kind: kind.rawValue) != true { NSSound.beep() }
+    }
+
+    // MARK: Eve dönüş
+
+    /// "Eve dön"ünce yeniden başlayacak sekmelerden hâlâ çalışanı var mı; Mac çalışan Claude'u yeniden başlatmaz.
+    func isBusyAtHome(_ link: RemoteProjectLink) -> Bool {
+        sessionsToRestart(link).contains { $0.status == .working }
+    }
+
+    private func sessionsToRestart(_ link: RemoteProjectLink) -> [RemoteSession] {
+        let continued = Set(store.continuedConversations(link.id))
+        let sessions = connection(for: link.host)?.snapshot.projects.first { $0.id == link.projectID }?.sessions ?? []
+        return sessions.filter { $0.isClaude && $0.isRunning && $0.conversationID.map(continued.contains) == true }
+    }
+
+    /// Bu Mac'te sürdürülen konuşmaları o Mac'e geri verir: önce oradaki Claude sekmeleri yeniden başlar, sonra buradakiler
+    /// kapanır. Oradaki sekme yeniden başlatılamadıysa buradaki açık kalır ve nedeni söylenir.
+    func returnHome(_ linkID: RemoteProjectLink.ID) async {
+        guard let link = store.remoteProjects.first(where: { $0.id == linkID }), let connection = connection(for: link.host), connection.isConnected else { return }
+        var kept: Set<String> = []
+        for session in sessionsToRestart(link) {
+            if await connection.restartSession(session.id) != true, let conversation = session.conversationID { kept.insert(conversation) }
+        }
+        store.returnToRemote(linkID, keeping: kept)
+        guard !kept.isEmpty else { return }
+        store.errorMessage = connection.supportsRestart
+            ? String(localized: "\(connection.name) üzerindeki Claude yeniden başlatılamadı; hâlâ çalışıyor olabilir. Buradaki sekmesi açık bırakıldı: oradaki Claude bitince yeniden “Eve dön”.")
+            : String(localized: "\(connection.name) üzerindeki Kokpit, Claude'u uzaktan yeniden başlatamıyor. Buradaki sekmeler açık bırakıldı: o Mac'te Kokpit'i güncelleyip yeniden “Eve dön”.")
     }
 }

@@ -7,6 +7,13 @@ enum RemoteProtocol {
     /// Mac'in kabul ettiği telefon sürümleri. 2, 1'e yalnızca yeni iletiler ekler (`attach`, `listMacs`); 1 konuşan telefon
     /// bunları göndermez ve olduğu gibi çalışır. Var olan bir iletiyi bozan değişiklikte alt sınır yükseltilir.
     static let acceptedVersions = 1...version
+    /// Bu Mac'in sonradan eklenen istekleri; `welcome` ile bildirilir. Eski Kokpit tanımadığı iletide bağlantıyı kapatır,
+    /// bu yüzden bunlar yalnızca karşı Mac bildirdiyse gönderilir. Sürüm yükseltilmez: eski Mac yeni sürümü reddederdi.
+    static let macFeatures = [changesFeature, restartFeature]
+    /// `changes` ve `fileDiff`.
+    static let changesFeature = "changes"
+    /// `restartSession`.
+    static let restartFeature = "restart"
     static let defaultPort: UInt16 = 47615
     /// Sekme başına saklanan son çıktı; sonradan bağlanan telefon ekranı bununla kurar.
     static let replayLimit = 384 * 1024
@@ -140,6 +147,8 @@ struct RemoteChanges: Codable, Equatable, Sendable {
     var isRepository = false
     var branch: String?
     var files: [RemoteChange] = []
+    /// Liste sığmadıysa değişen dosyaların gerçek sayısı; `files` baştakileri taşır.
+    var total: Int? = nil
 }
 
 struct RemoteDiffLine: Codable, Equatable, Sendable {
@@ -200,12 +209,13 @@ enum ClientMessage: Codable, Equatable, Sendable {
     /// Değişen bir dosyanın diff'i; yalnızca o an değişmiş görünen dosyalar için yanıtlanır. Yanıt `ServerMessage.fileDiff`.
     case fileDiff(project: UUID, session: UUID?, path: String)
     /// Claude sekmesini yeniden başlatır; Claude konuşmayı kayıttan sürdürür (konuşma başka Mac'te ilerlediyse).
-    /// Claude çalışırken yok sayılır.
+    /// Claude çalışırken yapılmaz. Yanıt `ServerMessage.restarted`.
     case restartSession(session: UUID)
 }
 
 enum ServerMessage: Codable, Equatable, Sendable {
-    case welcome(version: Int, macName: String)
+    /// `features`: Mac'in tanıdığı sonradan eklenmiş istekler (`RemoteProtocol.macFeatures`); eski Mac göndermez.
+    case welcome(version: Int, macName: String, features: [String]? = nil)
     case denied(reason: String)
     case snapshot(RemoteSnapshot)
     /// Terminal çıktısı. `reset` doğruysa telefon ekranı önce temizler (saklanan çıktının başı).
@@ -223,8 +233,10 @@ enum ServerMessage: Codable, Equatable, Sendable {
     /// `listMacs` yanıtı: bu Mac'in Tailscale'ine göre ağdaki diğer çevrimiçi Mac'ler.
     case macs([RemotePeer])
     case changes(project: UUID, session: UUID?, result: RemoteChanges)
-    /// `truncated`: diff çok uzundu, başı gönderildi.
-    case fileDiff(project: UUID, path: String, lines: [RemoteDiffLine], truncated: Bool)
+    /// `truncated`: diff çok uzundu, başı gönderildi. `available` yanlışsa dosya artık değişmiş görünmüyor.
+    case fileDiff(project: UUID, session: UUID?, path: String, lines: [RemoteDiffLine], truncated: Bool, available: Bool)
+    /// `restartSession` sonucu: `accepted` yanlışsa Claude çalışıyordu ya da sekme açık değildi, yeniden başlatılmadı.
+    case restarted(session: UUID, accepted: Bool)
 }
 
 enum RemoteCoding {

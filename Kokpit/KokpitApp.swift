@@ -21,6 +21,9 @@ struct KokpitApp: App {
         }
     }
 
+    /// Seçili yerel proje yok ya da uzak bir projenin arkasında kalmış: komutlar görünmeyen projeyi değiştirmesin.
+    private var hidesLocalProject: Bool { store.selectedProject == nil || store.selectedRemote != nil }
+
     /// Etkin terminalin kendi arama çubuğunu açar; eylem ilk yanıtlayıcıya gider.
     private func find(_ action: NSFindPanelAction) {
         // Odak Dosyalar panelindeyse (arama alanı dahil) açık dosyada aranır.
@@ -80,10 +83,10 @@ struct KokpitApp: App {
                     model.beginSearch()
                 }
                 .keyboardShortcut(shortcuts.keyboardShortcut(for: .searchProject))
-                .disabled(store.selectedProject == nil)
+                .disabled(hidesLocalProject)
                 Button("Satıra Git…") { store.quickOpenQuery = ":" }
                     .keyboardShortcut(shortcuts.keyboardShortcut(for: .goToLine))
-                    .disabled(services.files.isEmpty)
+                    .disabled(services.files.isEmpty || store.selectedRemote != nil)
                 Button("Yorum Satırı Yap ya da Kaldır") { services.files.focused?.active?.editor?.toggleComment() }
                     .keyboardShortcut(shortcuts.keyboardShortcut(for: .toggleComment))
                     .disabled(services.files.isEmpty)
@@ -94,11 +97,16 @@ struct KokpitApp: App {
                     .disabled(services.files.isEmpty)
             }
             CommandGroup(after: .toolbar) {
+                Button("Tarayıcı") { store.toggleSideTab(.browser) }
+                    .keyboardShortcut(shortcuts.keyboardShortcut(for: .toggleBrowser))
+                    .disabled(hidesLocalProject)
+                Button("Değişiklikler") {
+                    // Uzak projenin kendi Değişiklikler paneli var.
+                    if let link = store.selectedRemote { store.toggleRemoteChanges(link.id) } else { store.toggleSideTab(.changes) }
+                }
+                .keyboardShortcut(shortcuts.keyboardShortcut(for: .toggleChanges))
+                .disabled(store.selectedRemote.map { services.macs.connection(for: $0.host)?.supportsChanges != true } ?? (store.selectedProject == nil))
                 Group {
-                    Button("Tarayıcı") { store.toggleSideTab(.browser) }
-                        .keyboardShortcut(shortcuts.keyboardShortcut(for: .toggleBrowser))
-                    Button("Değişiklikler") { store.toggleSideTab(.changes) }
-                        .keyboardShortcut(shortcuts.keyboardShortcut(for: .toggleChanges))
                     Button("Dosyalar") { store.toggleSideTab(.files) }
                         .keyboardShortcut(shortcuts.keyboardShortcut(for: .toggleFiles))
                     Button("iOS Simülatörü") { store.toggleSideTab(.device(.ios)) }
@@ -124,7 +132,7 @@ struct KokpitApp: App {
                     Button("Git Alanı") { store.toggleHistory() }
                         .keyboardShortcut(shortcuts.keyboardShortcut(for: .toggleGit))
                 }
-                .disabled(store.selectedProject == nil)
+                .disabled(hidesLocalProject)
                 Divider()
                 Button("Yazıyı Büyüt") { store.preferences.fontSize += 1 }
                     .keyboardShortcut(shortcuts.keyboardShortcut(for: .increaseFontSize))
@@ -137,7 +145,7 @@ struct KokpitApp: App {
                         if let project = store.selectedProject { store.setAccount(account.id, for: project.id) }
                     }
                     .keyboardShortcut(shortcuts.keyboardShortcut(for: .switchAccountByNumber, key: "\(index + 1)"))
-                    .disabled(store.selectedProject == nil)
+                    .disabled(hidesLocalProject)
                 }
             }
             CommandGroup(before: .appTermination) {
@@ -147,15 +155,15 @@ struct KokpitApp: App {
             }
             CommandGroup(replacing: .help) { HelpMenuButton(shortcut: shortcuts.keyboardShortcut(for: .help)) }
             CommandGroup(replacing: .newItem) {
-                Button("Yeni Claude Sekmesi") { store.addSession(.claude) }
+                Button("Yeni Claude Sekmesi") { services.macs.openSession(.claude) }
                     .keyboardShortcut(shortcuts.keyboardShortcut(for: .newClaudeTab))
-                    .disabled(store.selectedProject == nil)
-                Button("Yeni Terminal Sekmesi") { store.addSession(.shell) }
+                    .disabled(store.selectedProject == nil && store.selectedRemote == nil)
+                Button("Yeni Terminal Sekmesi") { services.macs.openSession(.shell) }
                     .keyboardShortcut(shortcuts.keyboardShortcut(for: .newTerminalTab))
-                    .disabled(store.selectedProject == nil)
+                    .disabled(store.selectedProject == nil && store.selectedRemote == nil)
                 Button("Yeni Görev (Ayrı Worktree)…") { store.isNamingWorktree = true }
                     .keyboardShortcut(shortcuts.keyboardShortcut(for: .newTask))
-                    .disabled(store.selectedProject == nil)
+                    .disabled(hidesLocalProject)
                 Button("Dosya Aç…") { store.quickOpenQuery = store.quickOpenQuery == nil ? "" : nil }
                     .keyboardShortcut(shortcuts.keyboardShortcut(for: .openFile))
                     .disabled(store.selectedProject == nil || store.coversProject)
