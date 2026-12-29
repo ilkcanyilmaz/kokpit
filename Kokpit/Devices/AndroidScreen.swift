@@ -26,12 +26,24 @@ final class AndroidScreen {
     @ObservationIgnored private var input: Process?
     @ObservationIgnored private var inputPipe: FileHandle?
     @ObservationIgnored private var viewers: [ObjectIdentifier: (CGImage) -> Void] = [:]
+    /// Yayınların sırası: durdurulan yayının geç biten okuması yenisini bitmiş saymasın.
+    @ObservationIgnored private var stream = 0
+    @ObservationIgnored private var pausing: Task<Void, Never>?
     /// İstenen karenin uzun kenarı.
     private static let longSide = 1400
+    /// Ekranı gösteren kalmayınca yayının sürdüğü süre; sekmeler arasında gidip gelirken durup başlamasın.
+    @ObservationIgnored private let pauseDelay: Duration
+    @ObservationIgnored private let tool: URL
+    private static let format = Wire.field(1, 1) + Wire.field(3, longSide) + Wire.field(4, longSide)
+    /// Ekran hiçbir yerde görünmediği için kareler alınmıyor. Dokunuş ve tuşlar yine gider.
+    var isPaused: Bool { output == nil && !hasEnded }
 
-    init(endpoint: Endpoint, pixels: CGSize, directory: URL) throws {
+    /// - tool, pauseDelay: testler emülatör olmadan sınayabilsin diye değiştirilebilir.
+    init(endpoint: Endpoint, pixels: CGSize, directory: URL, tool: URL = URL(filePath: "/usr/bin/curl"), pauseDelay: Duration = .seconds(3)) throws {
         self.endpoint = endpoint
         self.pixels = pixels
+        self.tool = tool
+        self.pauseDelay = pauseDelay
         header = directory.appending(path: "emulator-\(endpoint.port).header")
         let text = "authorization: Bearer \(endpoint.token)\ncontent-type: application/grpc\nte: trailers\n"
         guard FileManager.default.createFile(atPath: header.path(percentEncoded: false), contents: Data(text.utf8), attributes: [.posixPermissions: 0o600]) else {
@@ -43,7 +55,7 @@ final class AndroidScreen {
 
     private func curl(_ rpc: String, _ arguments: [String]) -> Process {
         let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/curl")
+        process.executableURL = tool
         process.arguments = ["-q", "-sS", "-N", "--noproxy", "*", "--http2-prior-knowledge", "-H", "@" + header.path(percentEncoded: false), "-X", "POST"] + arguments
             + ["http://127.0.0.1:\(endpoint.port)/android.emulation.control.EmulatorController/\(rpc)"]
         process.environment = [:]
@@ -52,14 +64,16 @@ final class AndroidScreen {
     }
 
     private func startOutput() {
+        stream += 1
+        let number = stream
         let process = curl("streamScreenshot", ["--data-binary", "@-"])
         let source = Pipe(), frames = Pipe()
         process.standardInput = source
         process.standardOutput = frames
         guard (try? process.run()) != nil else { hasEnded = true; return }
         output = process
-        let request = Wire.frame(Wire.field(1, 1) + Wire.field(3, Self.longSide) + Wire.field(4, Self.longSide))
-        try? source.fileHandleForWriting.write(contentsOf: request)
+        _ = fcntl(source.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        try? source.fileHandleForWriting.write(contentsOf: Wire.frame(Self.format))
         try? source.fileHandleForWriting.close()
         let latest = LatestFrame()
         let handle = frames.fileHandleForReading
@@ -69,9 +83,9 @@ final class AndroidScreen {
                 guard length < 64 << 20, let message = Self.read(length, from: handle) else { break }
                 guard let frame = Self.decode(message), latest.replace(with: frame) else { continue }
                 // Arayüz yetişemezse aradaki kareler atlanır; hep en yenisi çizilir.
-                DispatchQueue.main.async { if let frame = latest.take() { self?.show(frame) } }
+                DispatchQueue.main.async { if let self, self.stream == number, let frame = latest.take() { self.show(frame) } }
             }
-            DispatchQueue.main.async { self?.hasEnded = true }
+            DispatchQueue.main.async { if let self, self.stream == number { self.hasEnded = true } }
         }
         thread.qualityOfService = .userInteractive
         thread.start()
@@ -90,6 +104,7 @@ final class AndroidScreen {
     }
 
     func stop() {
+        pausing?.cancel()
         output?.terminate()
         input?.terminate()
         try? inputPipe?.close()
@@ -156,14 +171,49 @@ final class AndroidScreen {
         if size != new { size = new }
         if rotation != frame.rotation { rotation = frame.rotation }
         viewers.values.forEach { $0(frame.image) }
+        pauseIfUnseen()
     }
 
+    /// Ekranı gösteren bir görünüm. Yayın durduysa yeniden başlar.
     func addViewer(_ owner: AnyObject, _ draw: @escaping (CGImage) -> Void) {
         viewers[ObjectIdentifier(owner)] = draw
         if let image { draw(image) }
+        pausing?.cancel()
+        pausing = nil
+        if isPaused { startOutput() }
     }
 
-    func removeViewer(_ owner: AnyObject) { viewers[ObjectIdentifier(owner)] = nil }
+    func removeViewer(_ owner: AnyObject) {
+        viewers[ObjectIdentifier(owner)] = nil
+        pauseIfUnseen()
+    }
+
+    /// Ekranı gösteren yoksa yayını durdurur: emülatör her değişiklikte birkaç megabaytlık kare gönderir. İlk kare gelmeden
+    /// durmaz; görünüm ancak ondan sonra kurulur.
+    private func pauseIfUnseen() {
+        guard viewers.isEmpty, image != nil, output != nil, !hasEnded, pausing == nil else { return }
+        pausing = Task { [weak self, pauseDelay] in
+            try? await Task.sleep(for: pauseDelay)
+            guard !Task.isCancelled, let self else { return }
+            self.pausing = nil
+            guard self.viewers.isEmpty, !self.hasEnded else { return }
+            self.stream += 1
+            self.output?.terminate()
+            self.output = nil
+        }
+    }
+
+    /// Ekranın şu anki görüntüsü. Yayın durduysa emülatörden tek kare istenir; o da gelmezse eskisi verilmez, `nil` döner.
+    func current() async -> CGImage? {
+        if !isPaused, let image { return image }
+        guard let frame = await call("getScreenshot", Self.format).flatMap(Self.decode(response:)) else { return nil }
+        // Bu arada yayın başladıysa kareler oradan gelir.
+        if isPaused || image == nil { show(frame) }
+        return frame.image
+    }
+
+    /// Tek kare yanıtı: gRPC çerçevesi içinde `Image`.
+    nonisolated static func decode(response: Data) -> Frame? { response.count > 5 ? decode(Data(response.dropFirst(5))) : nil }
 
     // MARK: Girdi
 

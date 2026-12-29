@@ -96,15 +96,12 @@ struct DevicePane: View {
             .fixedSize()
             .accessibilityLabel(device.isRunning ? "Cihaz: \(device.name), açık" : "Cihaz: \(device.name), kapalı")
             .popover(isPresented: $isChoosing, arrowEdge: .bottom) {
-                let count = CGFloat((hub.devices[platform] ?? []).count)
-                ScrollView {
-                    DeviceList(store: store, hub: hub, platform: platform, project: project, current: device.id, takesKeys: true, pick: pick) {
-                        isChoosing = false
-                        addDevice()
-                    }
-                    .padding(10)
+                let count = (hub.devices[platform] ?? []).count
+                DeviceList(store: store, hub: hub, platform: platform, project: project, current: device.id, takesKeys: true, pick: pick) {
+                    isChoosing = false
+                    addDevice()
                 }
-                .frame(width: 340, height: min(110 + count * 36, 460))
+                .frame(width: 340, height: min((count < DeviceList.searchThreshold ? 110 : 160) + CGFloat(count) * 36, 460))
             }
     }
 

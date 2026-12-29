@@ -83,6 +83,7 @@ struct EmulatorScreen: NSViewRepresentable {
         private let picture = CALayer()
         private var isScrolling = false
         private var scrollPoint = CGPoint.zero
+        private var isWatching = false
 
         init(_ screen: AndroidScreen) {
             self.screen = screen
@@ -93,18 +94,53 @@ struct EmulatorScreen: NSViewRepresentable {
             picture.backgroundColor = .black
             picture.borderColor = .black
             layer?.addSublayer(picture)
-            screen.addViewer(self) { [weak self] image in
-                CATransaction.begin()
-                CATransaction.setDisableActions(true)
-                self?.picture.contents = image
-                CATransaction.commit()
-            }
+            draw(screen.image)
         }
 
         @available(*, unavailable)
         required init?(coder: NSCoder) { fatalError() }
 
-        func disconnect() { screen.removeViewer(self) }
+        func disconnect() {
+            NotificationCenter.default.removeObserver(self)
+            isWatching = false
+            screen.removeViewer(self)
+        }
+
+        private func draw(_ image: CGImage?) {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            picture.contents = image
+            CATransaction.commit()
+        }
+
+        // MARK: Görünürlük
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            NotificationCenter.default.removeObserver(self, name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+            if let window {
+                NotificationCenter.default.addObserver(self, selector: #selector(watch), name: NSWindow.didChangeOcclusionStateNotification, object: window)
+            }
+            watch()
+        }
+
+        override func viewDidHide() {
+            super.viewDidHide()
+            watch()
+        }
+
+        override func viewDidUnhide() {
+            super.viewDidUnhide()
+            watch()
+        }
+
+        /// Kareler yalnızca görünüm ekrandayken alınır: pencere küçültüldüğünde ya da tümüyle örtüldüğünde yayın durur.
+        @objc private func watch() {
+            let isSeen = window?.occlusionState.contains(.visible) == true && !isHiddenOrHasHiddenAncestor
+            guard isSeen != isWatching else { return }
+            isWatching = isSeen
+            if isSeen { screen.addViewer(self) { [weak self] in self?.draw($0) } } else { screen.removeViewer(self) }
+        }
 
         override var acceptsFirstResponder: Bool { true }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

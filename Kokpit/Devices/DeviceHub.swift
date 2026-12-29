@@ -330,9 +330,13 @@ final class DeviceHub {
     /// Emülatörün ekranı; emülatör Kokpit dışında, erişim anahtarı olmadan açıldıysa `nil`.
     @discardableResult
     func screen(of device: VirtualDevice) -> AndroidScreen? {
-        if let screen = screens[device.id], !screen.hasEnded { return screen }
+        let last = screens[device.id]
+        if let last, !last.hasEnded, !last.isPaused { return last }
         guard !stopping.contains(device.id) else { return nil }
         guard let endpoint = Self.endpoint(of: device.id, in: records) else { return nil }
+        // Yayını durmuş ekran, emülatörün bu arada kapanıp yeniden açıldığını kendisi fark etmez.
+        if let last, !last.hasEnded, last.endpoint == endpoint { return last }
+        last?.stop()
         let screen = try? AndroidScreen(endpoint: endpoint, pixels: device.pixels, directory: RuntimeDirectory.make(beside: WorkspaceStore.defaultFileURL))
         screens[device.id] = screen
         return screen
@@ -420,13 +424,15 @@ final class DeviceHub {
     }
 
     /// Ekranın o anki PNG görüntüsü, kullanıcının gördüğü yönde.
-    /// - prefersLive: Android'de paneldeki kareyi kullanır; dokunulan yer bu kareye göre hesaplanır ve adb'ye bağlı değildir.
+    /// - prefersLive: Android'de emülatörün kendi karesini kullanır; dokunulan yer bu kareye göre hesaplanır ve adb'ye bağlı değildir.
     func screenshot(of device: VirtualDevice, prefersLive: Bool = false) async -> Data? {
         if device.platform == .android {
-            let live = screens[device.id]?.image.flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
-            if prefersLive, let live { return live }
+            func live() async -> Data? {
+                await screen(of: device)?.current().flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
+            }
+            if prefersLive, let live = await live() { return live }
             let output = await adb(["-s", device.serial ?? "", "exec-out", "screencap", "-p"])
-            return DeviceImage.isComplete(output.data) ? output.data : live
+            return DeviceImage.isComplete(output.data) ? output.data : await live()
         }
         let file = RuntimeDirectory.make(beside: WorkspaceStore.defaultFileURL).appending(path: "simulator-\(UUID().uuidString).png")
         defer { try? FileManager.default.removeItem(at: file) }

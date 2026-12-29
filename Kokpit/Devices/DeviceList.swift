@@ -10,16 +10,25 @@ struct DeviceList: View {
     let project: Project
     /// Listenin açıldığı sekmenin cihazı.
     let current: VirtualDevice.ID?
-    /// Açılır pencerede: ok tuşlarıyla gezilir, Return seçer, Esc kapatır.
+    /// Açılır pencerede: arama kutusu üstte sabit durur, ok tuşlarıyla gezilir, Return seçer, Esc kapatır.
     var takesKeys = false
     let pick: (VirtualDevice) -> Void
     let add: () -> Void
     @State private var hovered: VirtualDevice.ID?
     @State private var selected: VirtualDevice.ID?
-    @FocusState private var isFocused: Bool
+    @State private var query = ""
+    @FocusState private var focus: Focus?
     @Environment(\.dismiss) private var dismiss
+    /// Bundan az cihazda liste bir bakışta görülür; arama kutusu çıkmaz.
+    static let searchThreshold = 7
+    private enum Focus { case search, list }
 
-    private var devices: [VirtualDevice] { hub.devices[platform] ?? [] }
+    private var isSearchable: Bool { (hub.devices[platform] ?? []).count >= Self.searchThreshold }
+    private var isSearching: Bool { isSearchable && !query.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var devices: [VirtualDevice] {
+        let all = hub.devices[platform] ?? []
+        return isSearching ? all.filter { $0.matches(query) } : all
+    }
     private var running: [VirtualDevice] { devices.filter(\.isRunning) }
 
     /// Kapalı cihazlar sistem sürümüne göre, yenisi üstte.
@@ -31,42 +40,94 @@ struct DeviceList: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            VStack(alignment: .leading, spacing: 14) {
-                if !running.isEmpty { runningSection }
-                ForEach(groups, id: \.system) { group in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(group.system).font(.caption.weight(.medium)).foregroundStyle(.secondary).padding(.leading, 10)
-                        ForEach(group.devices) { row($0) }
+            Group {
+                if takesKeys {
+                    VStack(spacing: 0) {
+                        if isSearchable {
+                            searchField.padding(10)
+                            Divider()
+                        }
+                        ScrollView { list.padding(10) }
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 14) {
+                        if isSearchable { searchField }
+                        list
                     }
                 }
-                Button(action: add) {
-                    Label("Cihaz ekle…", systemImage: "plus").padding(.horizontal, 10).frame(height: 28).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Surface.accent)
             }
             .font(.callout)
-            .focusable(takesKeys)
+            .focusable(takesKeys && !isSearchable)
             .focusEffectDisabled()
-            .focused($isFocused)
+            .focused($focus, equals: .list)
             .onKeyPress(.downArrow) { move(1, proxy) }
             .onKeyPress(.upArrow) { move(-1, proxy) }
-            .onKeyPress(.return) {
-                guard let device = devices.first(where: { $0.id == selected }) else { return .ignored }
-                pick(device)
-                return .handled
-            }
+            .onKeyPress(.return) { pickSelected() }
             .onKeyPress(.escape) {
-                guard takesKeys else { return .ignored }
-                dismiss()
+                if isSearching {
+                    query = ""
+                } else if takesKeys {
+                    dismiss()
+                } else {
+                    return .ignored
+                }
                 return .handled
             }
-            .onAppear { if takesKeys { isFocused = true } }
+            .onAppear { if takesKeys { focus = isSearchable ? .search : .list } }
+            // Yazarken ilk eşleşen seçilir; Return onu açar.
+            .onChange(of: query) { selected = isSearching ? order.first : nil }
         }
     }
 
+    private var list: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if !running.isEmpty { runningSection }
+            ForEach(groups, id: \.system) { group in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(group.system).font(.caption.weight(.medium)).foregroundStyle(.secondary).padding(.leading, 10)
+                    ForEach(group.devices) { row($0) }
+                }
+            }
+            if isSearching, devices.isEmpty {
+                Text("Eşleşen cihaz yok.").foregroundStyle(.secondary).padding(.horizontal, 10)
+            }
+            Button(action: add) {
+                Label("Cihaz ekle…", systemImage: "plus").padding(.horizontal, 10).frame(height: 28).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Surface.accent)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Glyph("search", 14).foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField("Cihaz ara", text: $query, prompt: Text("Ad ya da sürüm"))
+                .textFieldStyle(.plain)
+                .focused($focus, equals: .search)
+            if !query.isEmpty {
+                Button { query = ""; focus = .search } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Aramayı temizle")
+            }
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 28)
+        .background(Surface.raised, in: .rect(cornerRadius: 7))
+    }
+
+    /// Cihazlar listede göründükleri sırayla.
+    private var order: [VirtualDevice.ID] { running.map(\.id) + groups.flatMap { $0.devices.map(\.id) } }
+
+    private func pickSelected() -> KeyPress.Result {
+        guard let device = devices.first(where: { $0.id == selected }), !hub.stopping.contains(device.id) else { return .ignored }
+        pick(device)
+        return .handled
+    }
+
     private func move(_ step: Int, _ proxy: ScrollViewProxy) -> KeyPress.Result {
-        let order = running.map(\.id) + groups.flatMap { $0.devices.map(\.id) }
+        let order = order
         guard !order.isEmpty else { return .ignored }
         let index = (selected ?? current).flatMap { order.firstIndex(of: $0) }
         let next = order[index.map { min(max($0 + step, 0), order.count - 1) } ?? (step > 0 ? 0 : order.count - 1)]
@@ -82,7 +143,8 @@ struct DeviceList: View {
             HStack {
                 Text("Açık cihazlar").font(.caption.weight(.medium)).foregroundStyle(Surface.done)
                 Spacer(minLength: 8)
-                if running.count > 1 {
+                // Arama sürerken liste eksiktir; "hepsi" yanlış anlaşılırdı.
+                if running.count > 1, !isSearching {
                     Button("Hepsini kapat") { stop(running) }
                         .buttonStyle(.plain).font(.caption).foregroundStyle(.secondary)
                         .help("Açık olan bütün cihazları kapatır; önce sorar")

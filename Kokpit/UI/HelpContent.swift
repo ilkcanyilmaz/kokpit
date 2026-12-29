@@ -453,8 +453,10 @@ enum HelpContent {
             sections: [
                 .init(title: "Cihazı kullanmak", items: [
                     "Üstteki cihaz adına tıklayınca bütün cihazlar listelenir; açık olanlar üstte ve yeşildir. Seçtiğin cihaz kapalıysa açılır.",
+                    "Cihaz çoksa listenin üstünde arama kutusu çıkar: adın ya da sürümün bir parçasını yaz (\"pro 27\" gibi), Return ilk eşleşeni açar.",
                     "Her cihaz kendi sekmesinde durur; aynı anda birden çok simülatör ve emülatör açabilirsin. Yeni bir cihaz için listeden seç ya da **+** menüsünü kullan. Sekmeyi yeni pencereye de taşıyabilirsin.",
                     "Cihazı kapatmak için üstteki ya da listedeki güç düğmesine bas. Sekmeyi kapatmak cihazı kapatmaz. Kokpit'in açtığı cihazlar Kokpit kapanınca kapanır.",
+                    "Ekranda görünmeyen emülatör çalışmayı sürdürür, yalnızca görüntüsü alınmaz; sekmesine dönünce son hali görünür.",
                     "Cihazı başka bir proje ya da Claude kullanıyorsa kapatmadan önce sorulur.",
                     "Her proje kendi cihazlarını hatırlar. İlk açılışta ve seçtiğin cihaz silinince hangisini kullanacağın sorulur; açık olan başka bir cihaz kendiliğinden seçilmez.",
                     "Fareyle dokunur ve sürüklersin; ekrana tıkladıktan sonra klavyeyle yazarsın.",

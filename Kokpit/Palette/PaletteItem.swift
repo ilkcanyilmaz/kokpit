@@ -53,7 +53,8 @@ struct PaletteItem: Identifiable, Equatable, Sendable {
         }
     }
 
-    private static func fold(_ text: String) -> String {
+    /// Aramada karşılaştırılan biçim: küçük harf, aksansız, noktasız ı da i sayılır.
+    static func fold(_ text: String) -> String {
         text.replacingOccurrences(of: "ı", with: "i").replacingOccurrences(of: "İ", with: "i")
             .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
             .lowercased()

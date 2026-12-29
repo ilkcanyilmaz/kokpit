@@ -15,6 +15,12 @@ struct VirtualDevice: Identifiable, Hashable, Sendable {
     var isRecorded = false
     /// Android ekranının dik duruştaki piksel boyutu.
     var pixels: CGSize = .zero
+
+    /// Aranan her sözcük adda ya da sistem sürümünde geçmeli; büyük/küçük harf ve aksan fark etmez.
+    func matches(_ query: String) -> Bool {
+        let text = PaletteItem.fold(name + " " + system)
+        return PaletteItem.fold(query).split(separator: " ").allSatisfy { text.contains($0) }
+    }
 }
 
 /// `simctl` ve Android SDK çıktılarının ayrıştırılması; süreç çalıştırmadığı için ayrı sınanır.

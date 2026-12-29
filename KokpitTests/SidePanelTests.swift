@@ -168,6 +168,71 @@ struct DeviceTests {
         #expect(AndroidScreen.decode(Data([0x0A, 0xFF])) == nil)
     }
 
+    @Test func cihazAdlaVeSurumleAranir() {
+        let phone = VirtualDevice(id: "1", platform: .ios, name: "iPhone 18 Pro", system: "iOS 27.2")
+        #expect(phone.matches("pro") && phone.matches("  PRO 27 ") && phone.matches("ıphone"))
+        #expect(!phone.matches("pro 26") && !phone.matches("ipad"))
+        #expect(VirtualDevice(id: "2", platform: .android, name: "Küçük Tablet", system: "Android API 37").matches("kucuk api"))
+    }
+
+    /// Gerçek emülatör yerine, çağrıları yazan ve hazır kareler veren küçük bir betik kullanılır.
+    @Test func gorunmeyenEmulatorunYayiniDurur() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "kokpit-yayin-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func frame(_ width: Int) -> Data {
+            Wire.frame(Wire.field(1, Wire.field(3, width) + Wire.field(4, 1)) + Wire.field(4, Data(repeating: 255, count: width * 4)))
+        }
+        try frame(2).write(to: folder.appending(path: "yayin"))
+        try frame(3).write(to: folder.appending(path: "tek"))
+        let tool = folder.appending(path: "curl"), log = folder.appending(path: "cagrilar"), path = folder.path(percentEncoded: false)
+        try """
+        #!/bin/sh
+        case "$*" in
+        *streamScreenshot) echo yayin >> '\(path)/cagrilar'; /bin/cat '\(path)/yayin'; exec /bin/sleep 60;;
+        *getScreenshot) echo tek >> '\(path)/cagrilar'; /bin/cat '\(path)/tek';;
+        *) exec /bin/cat;;
+        esac
+        """.write(to: tool, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: tool.path(percentEncoded: false))
+        func calls() -> [Substring] { ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n") }
+        func until(_ isDone: () -> Bool) async -> Bool {
+            for _ in 0..<500 where !isDone() { try? await Task.sleep(for: .milliseconds(20)) }
+            return isDone()
+        }
+
+        let screen = try AndroidScreen(endpoint: .init(port: 1, token: "ornek"), pixels: CGSize(width: 2, height: 1), directory: folder, tool: tool, pauseDelay: .milliseconds(300))
+        defer { screen.stop() }
+        let viewer = NSObject()
+        var drawn: [Int] = []
+        // İlk kare gelene kadar gösteren olmasa da yayın sürer.
+        #expect(await until { screen.image != nil })
+        screen.addViewer(viewer) { drawn.append($0.width) }
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(!screen.isPaused && drawn == [2])
+        #expect(await screen.current()?.width == 2)
+
+        // Sekmeler arasında hızlıca gidip gelmek yayını kesmez.
+        screen.removeViewer(viewer)
+        screen.addViewer(viewer) { drawn.append($0.width) }
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(!screen.isPaused && calls() == ["yayin"])
+
+        screen.removeViewer(viewer)
+        #expect(await until { screen.isPaused })
+        // Yayının bilerek durdurulması bağlantının kopması değildir.
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!screen.hasEnded)
+        // Claude görünmeyen cihaza bakınca eski kareyi değil yenisini alır.
+        #expect(await screen.current()?.width == 3)
+        #expect(screen.isPaused && screen.size.width == 3 && calls() == ["yayin", "tek"])
+
+        screen.addViewer(viewer) { drawn.append($0.width) }
+        #expect(!screen.isPaused)
+        #expect(await until { screen.size.width == 2 })
+        #expect(calls() == ["yayin", "tek", "yayin"] && drawn.last == 2)
+    }
+
     @Test func dokunusCihazinYonuneCevrilir() {
         let size = CGSize(width: 101, height: 201)
         func place(_ rotation: Int) -> [Int] {
