@@ -76,8 +76,9 @@ enum RunCommandFinder {
         let scheme = schemes.first { $0.localizedCaseInsensitiveContains("ios") || $0.localizedCaseInsensitiveContains("mobile") }
             ?? schemes.first { $0 == name } ?? schemes.first ?? name
         let source = workspace.map { "-workspace \(quoted($0))" } ?? "-project \(quoted(project))"
-        // Derleme çıktısı projeye değil geçici klasöre yazılır.
-        return "OUT=\"${TMPDIR:-/tmp/}kokpit-ios/\"\(quoted(scheme)) && xcodebuild \(source) -scheme \(quoted(scheme)) -destination 'id=\(placeholder)' -derivedDataPath \"$OUT\" build"
+        // Derleme çıktısı projeye değil geçici klasöre yazılır. Aynı anda iki cihazda çalıştırılınca ikincisi derlemenin
+        // bitmesini bekler; Xcode aynı klasöre iki derlemeyi birden yazamaz.
+        return "OUT=\"${TMPDIR:-/tmp/}kokpit-ios/\"\(quoted(scheme)) && mkdir -p \"$OUT\" && lockf -k \"$OUT/kokpit.lock\" xcodebuild \(source) -scheme \(quoted(scheme)) -destination 'id=\(placeholder)' -derivedDataPath \"$OUT\" build"
             + " && APP=$(ls -dt \"$OUT\"/Build/Products/*-iphonesimulator/*.app | head -1)"
             + " && xcrun simctl install \(placeholder) \"$APP\""
             + " && xcrun simctl launch \(placeholder) \"$(defaults read \"$APP/Info\" CFBundleIdentifier)\""

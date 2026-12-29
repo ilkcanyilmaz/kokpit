@@ -208,7 +208,9 @@ final class AndroidScreen {
     }
 
     /// Emülatörü düzgün kapatır. Sinyal gönderilirse emülatör çöker ve her seferinde çökme raporu bırakır.
-    /// Uygulama kapanırken de çağrıldığı için bekler; en çok iki saniye sürer.
+    func powerOff() async -> Bool { await call("setVmState", Wire.field(1, 5)) != nil }
+
+    /// `powerOff`un uygulama kapanırken kullanılanı: yanıtı bekler; en çok iki saniye sürer.
     func shutDown() -> Bool {
         let process = curl("setVmState", ["--max-time", "2", "--data-binary", "@-", "-o", "/dev/null"])
         let source = Pipe()

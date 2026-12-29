@@ -270,7 +270,7 @@ struct PaletteView: View {
             items.append(PaletteItem(id: "c-shell", group: .commands, title: String(localized: "Yeni terminal sekmesi"), subtitle: project.name, hint: Shortcuts.shared.hint(for: .newTerminalTab), action: .newSession(.shell)))
             items.append(PaletteItem(id: "c-worktree", group: .commands, title: String(localized: "Yeni görev"), subtitle: String(localized: "ayrı worktree ve dal açar, istemi Claude'a gönderir"), hint: Shortcuts.shared.hint(for: .newTask), action: .newWorktree))
             items.append(PaletteItem(id: "c-open-file", group: .commands, title: String(localized: "Dosya aç…"), subtitle: String(localized: "\(project.name) içinde adıyla ara"), hint: Shortcuts.shared.hint(for: .openFile), action: .quickOpen))
-            let visible = store.visibleSideTab(of: project)
+            let visible = store.visibleSideTab(of: project)?.choice
             for tab in SideTab.choices {
                 items.append(PaletteItem(id: "c-\(tab.rawValue)", group: .commands, title: visible == tab ? String(localized: "\(tab.title): yan paneli küçült") : String(localized: "\(tab.title): yan panelde aç"),
                                          subtitle: project.name, hint: tab.shortcut ?? "", action: .toggleSideTab(tab)))

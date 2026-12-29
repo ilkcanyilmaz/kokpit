@@ -28,8 +28,9 @@ struct SidePanelTests {
     }
 
     @Test func bilinmeyenSekmeAtlanir() throws {
-        let side = try JSONDecoder().decode(SidePanelState.self, from: Data(#"{"tabs":["changes","gelecek","ios"],"active":"gelecek"}"#.utf8))
-        #expect(side == SidePanelState(tabs: [.changes, .device(.ios)]))
+        let side = try JSONDecoder().decode(SidePanelState.self, from: Data(#"{"tabs":["changes","gelecek","ios","android:Pixel_10"],"active":"gelecek"}"#.utf8))
+        #expect(side == SidePanelState(tabs: [.changes, .device(.ios), .device(.android, "Pixel_10")]))
+        #expect(SideTab.device(.android, "Pixel_10").rawValue == "android:Pixel_10" && SideTab.device(.ios).rawValue == "ios")
         let session = SideTab.session(UUID())
         #expect(SideTab(rawValue: session.rawValue) == session)
     }
@@ -189,7 +190,7 @@ struct DeviceTests {
         #expect(DeviceHub.upright(point, clockwise: 270) == CGPoint(x: 1, y: 0.25))
     }
 
-    @Test func adbKesilinceAcikEmulatorAcikKalir() {
+    @Test func adbKesilinceAcikEmulatorAcikKalir() throws {
         let found = [DeviceParser.android(avd: "Bir", config: [:]), DeviceParser.android(avd: "Iki", config: [:])]
         let open = DeviceParser.running(found, serials: ["Bir": "emulator-5554"], before: [], isListed: true) { _ in false }
         #expect(open.map(\.isRunning) == [true, false])
@@ -199,6 +200,13 @@ struct DeviceTests {
         #expect(DeviceParser.running(found, serials: [:], before: open, isListed: true) { $0 == "Bir" }.first?.isRunning == true)
         // Süreç de yoksa gerçekten kapanmıştır.
         #expect(DeviceParser.running(found, serials: [:], before: open, isListed: true) { _ in false }.contains(where: \.isRunning) == false)
+        // Kendi kaydından bilinen emülatörün kaydı silinince, adb'ye sorulmamış olsa da kapalıdır.
+        let recorded = DeviceParser.running(found, serials: ["Bir": "emulator-5554"], recorded: ["Bir"], before: [], isListed: false) { _ in false }
+        #expect(recorded.first?.isRunning == true)
+        #expect(DeviceParser.running(found, serials: [:], before: recorded, isListed: false) { _ in false }.contains(where: \.isRunning) == false)
+        // İki emülatör art arda açılınca ikincisine aynı kapı verilmez.
+        let port = try #require(DeviceHub.freePort(except: []))
+        #expect(DeviceHub.freePort(except: [port]) != port)
     }
 
     @Test func yarimEkranGoruntusuKullanilmaz() throws {
@@ -237,7 +245,7 @@ struct DeviceTests {
         #expect(find(.android, "flutter") == "cd 'apps/mobil uygulama' && flutter run -d {cihaz}")
 
         try write("yerli/Uygulama.xcodeproj/project.pbxproj", "IPHONEOS_DEPLOYMENT_TARGET = 26.0;")
-        #expect(find(.ios, "yerli")?.contains("-project Uygulama.xcodeproj -scheme Uygulama") == true)
+        #expect(find(.ios, "yerli")?.contains("lockf -k \"$OUT/kokpit.lock\" xcodebuild -project Uygulama.xcodeproj -scheme Uygulama") == true)
         #expect(find(.android, "yerli") == nil)
         try write("mac/Uygulama.xcodeproj/project.pbxproj", "MACOSX_DEPLOYMENT_TARGET = 26.0;")
         #expect(find(.ios, "mac") == nil)

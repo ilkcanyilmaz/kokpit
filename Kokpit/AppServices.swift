@@ -75,6 +75,7 @@ final class AppServices {
             self?.mcp?.revoke(id)
             turns.forget(id)
             remote.forget(id)
+            self?.devices.forget(id)
         }
         // Claude'un dahili tarayıcıyı kullanabilmesi için yerel MCP sunucusu. Kurulamazsa tarayıcı yalnızca elle kullanılır.
         let browsers = browsers

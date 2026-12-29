@@ -46,7 +46,7 @@ Claude'un tarayıcı araçları açık sayfayı senin oturumunla kullanır: okur
 
 Tarayıcıdan inen dosyalar İndirilenler klasörüne kaydedilir. İnerken macOS'in geçici klasöründe dururlar; Kokpit indirme sürerken kapanırsa yarım dosya orada kalabilir. Claude da bir bağlantıya tıklayarak dosya indirebilir ve dosyanın yolunu görür. İnen dosya macOS'in internetten geldiğini belirten işaretini taşır.
 
-Claude'un cihaz araçları yan paneldeki iOS simülatörünün ya da Android emülatörünün ekranını görür, dokunur ve yazar. Ekran görüntüsündeki kişisel bilgiler süzülmez. Yazılan metin cihazın panosundan geçebilir. Cihaz sekmesindeki **Durdur** düğmesi bu erişimi o projedeki Claude için kapatır. Bu araçlar yalnızca projede seçili cihaza dokunur.
+Claude'un cihaz araçları yan paneldeki iOS simülatörünün ya da Android emülatörünün ekranını görür, dokunur ve yazar. Ekran görüntüsündeki kişisel bilgiler süzülmez. Yazılan metin cihazın panosundan geçebilir. Cihaz sekmesindeki **Durdur** düğmesi bu erişimi o projedeki Claude için kapatır. Bu araçlar yalnızca projede açık olan cihazlara dokunur.
 
 **Ayarlar → Tarayıcı** bölümünde hedef hesabı ve siteleri kontrol et. Site seçimi alt alan adlarını gruplayabilir. Aktarılan çerezler oturum açma yetkisi verebilir. Chrome aktarımı sırasında geçici bir veritabanı kopyası oluşturulur ve işlem sonunda silinmeye çalışılır. macOS, Chrome klasörünü Kokpit'e ancak sen seçince açar; bu izin yalnızca çerezleri değil klasörün tamamını kapsar, Kokpit kapanınca da sürer ve terminal komutları için de geçerlidir. Safari için Tam Disk Erişimi verirsen bu izin terminal komutlarını da etkileyebilir. Aktarımdan sonra gerekmiyorsa izni kaldır.
 

@@ -70,10 +70,21 @@ extension SideContext {
             return page.displayTitle
         case .tab(.session(let id)):
             return project.sessions.first { $0.id == id }.map(store.title(for:)) ?? SideTab.session(id).title
-        case .tab(.device(let platform)):
-            return devices.chosen(platform, in: project)?.name ?? platform.label
+        case .tab(.device(let platform, let id)):
+            return id.flatMap { devices.device($0, platform) }?.name ?? platform.label
         case .tab(let tab): return tab.title
         }
+    }
+
+    /// Üzerine gelince görünen yazı: cihazda sürümü ve açık olup olmadığı da yazar.
+    func help(of chip: SideChip, in project: Project) -> String {
+        guard let device = device(of: chip) else { return title(of: chip, in: project) }
+        return "\(device.name) · " + (device.isRunning ? String(localized: "\(device.system) · açık") : String(localized: "\(device.system) · kapalı"))
+    }
+
+    func device(of chip: SideChip) -> VirtualDevice? {
+        guard case .device(let platform, let id?) = chip.tab else { return nil }
+        return devices.device(id, platform)
     }
 
     func select(_ chip: SideChip, in project: Project) {
@@ -120,7 +131,11 @@ extension SideContext {
     }
 
     func open(_ tab: SideTab, in project: Project) {
-        if tab == .browser { newPage(in: project) } else { store.openSideTab(tab, for: project.id) }
+        if tab == .browser { return newPage(in: project) }
+        guard let platform = tab.platform, tab.deviceID == nil else { return store.openSideTab(tab, for: project.id) }
+        // İlkinde projenin cihazı gelir; cihaz sekmesi varken yeni bir cihaz seçilir.
+        let hasDevice = store.side(of: project).tabs.contains { $0.platform == platform && $0.deviceID != nil }
+        store.openSideTab(hasDevice ? tab : store.deviceTab(platform, in: project), for: project.id)
     }
 }
 
@@ -141,8 +156,8 @@ extension SideTab {
         case .changes: .toggleChanges
         case .files: .toggleFiles
         case .browser: .toggleBrowser
-        case .device(.ios): .toggleIOSSimulator
-        case .device(.android): .toggleAndroidEmulator
+        case .device(.ios, _): .toggleIOSSimulator
+        case .device(.android, _): .toggleAndroidEmulator
         case .design: .toggleDesign
         case .session: nil
         }
@@ -155,8 +170,8 @@ extension SideTab {
         case .changes: String(localized: "Claude'un değiştirdiği dosyalar ve farkları")
         case .files: String(localized: "Kodları ve Markdown dosyalarını oku, düzenle")
         case .browser: String(localized: "Yerel siteni ya da bir web sayfasını aç")
-        case .device(.ios): String(localized: "iPhone ve iPad'de dene")
-        case .device(.android): String(localized: "Pixel ve öteki sanal cihazlarda dene")
+        case .device(.ios, _): String(localized: "iPhone ve iPad'de dene")
+        case .device(.android, _): String(localized: "Pixel ve öteki sanal cihazlarda dene")
         case .design: String(localized: "Projedeki tasarım dosyalarını önizle")
         case .session: String(localized: "Claude'un yanında ikinci bir komut satırı")
         }
@@ -250,6 +265,7 @@ private struct SideHeader: View {
         }
         .padding(.horizontal, 10)
         .frame(height: SideLayout.headerHeight)
+        .modifier(DeviceMarks(hub: context.devices, platforms: Set(chips.compactMap(\.tab.platform))))
     }
 
     private func chipView(_ chip: SideChip) -> some View {
@@ -271,6 +287,7 @@ private struct SideHeader: View {
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
             .opacity(isActive || hovered == chip.id ? 1 : 0)
+            .help(context.device(of: chip)?.isRunning == true ? "Sekmeyi kapatır; cihaz açık kalır" : "Sekmeyi kapat")
             .accessibilityLabel("\(title) sekmesini kapat")
         }
         .font(.callout)
@@ -282,12 +299,15 @@ private struct SideHeader: View {
         .background(isActive ? Surface.raised : Color.primary.opacity(hovered == chip.id ? 0.07 : 0), in: .rect(cornerRadius: 7))
         .contentShape(Rectangle())
         .onHover { hovered = $0 ? chip.id : (hovered == chip.id ? nil : hovered) }
-        .help(title)
+        .help(context.help(of: chip, in: project))
         .contextMenu {
             if let id = chip.tab.sessionID { Button("Yeniden adlandır…") { context.store.sessionRenaming = id } }
             Button("Yeni pencereye taşı") { context.detach(chip, in: project) }
             if let id = chip.tab.sessionID { Button("Ana alana al") { store.returnToMain(id) } }
             Divider()
+            if let device = context.device(of: chip), device.isRunning {
+                Button("Cihazı kapat") { DeviceStop.ask([device], hub: context.devices, store: store, projectID: project.id) }
+            }
             Button("Sekmeyi kapat") { context.close(chip, in: project) }
         }
     }
@@ -308,13 +328,30 @@ private struct SideChipIcon: View {
                 Glyph(kind.glyph, size)
                 StatusIcon(status: context.store.status(of: id))
             }
-        case .device(let platform):
+        case .device:
             Glyph("phone", size).overlay(alignment: .topTrailing) {
-                if context.devices.chosen(platform, in: project)?.isRunning == true {
+                if context.device(of: chip)?.isRunning == true {
                     Circle().fill(Surface.done).frame(width: 6, height: 6).offset(x: 2, y: -1).accessibilityLabel("Cihaz açık")
                 }
             }
         case let tab: Glyph(tab.glyph, size)
+        }
+    }
+}
+
+/// Şeritteki cihaz sekmelerinin adını ve açık işaretini güncel tutar. Cihaz Kokpit dışında da açılıp kapanabilir.
+private struct DeviceMarks: ViewModifier {
+    let hub: DeviceHub
+    let platforms: Set<DevicePlatform>
+
+    func body(content: Content) -> some View {
+        content.task(id: platforms) {
+            while !Task.isCancelled, !platforms.isEmpty {
+                if NSApp.isActive || platforms.contains(where: { !hub.isChecked.contains($0) }) {
+                    for platform in platforms { await hub.refreshIfStale(platform) }
+                }
+                try? await Task.sleep(for: .seconds(10))
+            }
         }
     }
 }
@@ -452,7 +489,7 @@ private struct SideRail: View {
             SideIconButton("sidebar.right", String(localized: "Yan paneli aç"), .toggleSidePanel) { context.store.setSideShrunk(false, for: project.id) }
                 .frame(height: SideLayout.headerHeight)
             ForEach(context.chips(of: project)) { chip in
-                let title = context.title(of: chip, in: project)
+                let title = context.help(of: chip, in: project)
                 Button { context.select(chip, in: project) } label: {
                     SideChipIcon(context: context, chip: chip, project: project, size: 17).frame(width: 34, height: 32).contentShape(Rectangle())
                 }
@@ -466,6 +503,7 @@ private struct SideRail: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Surface.panel)
+        .modifier(DeviceMarks(hub: context.devices, platforms: Set(context.chips(of: project).compactMap(\.tab.platform))))
     }
 }
 
@@ -494,7 +532,7 @@ struct SideContent: View {
             }
         case .files: FilesPane(store: store, model: context.files.model(for: project, store: store), project: project, directory: directory)
         case .browser: browser
-        case .device(let platform): DevicePane(store: store, hub: context.devices, platform: platform, project: project, directory: directory)
+        case .device(let platform, let id): DevicePane(store: store, hub: context.devices, platform: platform, deviceID: id, project: project, directory: directory)
         case .design: DesignPane(store: store, directory: directory)
         case .session: Color.clear
         }

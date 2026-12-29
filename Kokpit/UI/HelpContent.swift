@@ -452,8 +452,11 @@ enum HelpContent {
             intro: "iOS simülatörünü ve Android emülatörünü yan panelde açar, uygulamanı orada dener, Claude'a da gösterirsin. ⇧⌘I ve ⇧⌘A ile açılır.",
             sections: [
                 .init(title: "Cihazı kullanmak", items: [
-                    "Üstteki cihaz adından başka bir cihaz seçer, açar ya da kapatırsın. Kokpit'in açtığı cihazlar Kokpit kapanınca kapanır.",
-                    "Her proje kendi cihazını hatırlar. İlk açılışta ve seçtiğin cihaz silinince hangisini kullanacağın sorulur; açık olan başka bir cihaz kendiliğinden seçilmez.",
+                    "Üstteki cihaz adına tıklayınca bütün cihazlar listelenir; açık olanlar üstte ve yeşildir. Seçtiğin cihaz kapalıysa açılır.",
+                    "Her cihaz kendi sekmesinde durur; aynı anda birden çok simülatör ve emülatör açabilirsin. Yeni bir cihaz için listeden seç ya da **+** menüsünü kullan. Sekmeyi yeni pencereye de taşıyabilirsin.",
+                    "Cihazı kapatmak için üstteki ya da listedeki güç düğmesine bas. Sekmeyi kapatmak cihazı kapatmaz. Kokpit'in açtığı cihazlar Kokpit kapanınca kapanır.",
+                    "Cihazı başka bir proje ya da Claude kullanıyorsa kapatmadan önce sorulur.",
+                    "Her proje kendi cihazlarını hatırlar. İlk açılışta ve seçtiğin cihaz silinince hangisini kullanacağın sorulur; açık olan başka bir cihaz kendiliğinden seçilmez.",
                     "Fareyle dokunur ve sürüklersin; ekrana tıkladıktan sonra klavyeyle yazarsın.",
                     "Sağdaki düğmeler ana ekrana döner, cihazı çevirir, koyu görünüme geçer ve ekran görüntüsünü panoya kopyalar. Android'de sağ tık geri tuşudur.",
                     "iOS için Xcode, Android için Android Studio ve en az bir sanal cihaz gerekir. Kokpit kendisi bir şey kurmaz.",
@@ -461,11 +464,13 @@ enum HelpContent {
                 ]),
                 .init(title: "Çalıştır", items: [
                     "**Çalıştır** projenin kendi komutunu yan panelde bir terminalde başlatır. Komut proje dosyalarından bulunur; bulunamazsa sorulur.",
-                    "Komutu Ayarlar › Yan panel'den ya da düğmeye sağ tıklayıp değiştirirsin. `{cihaz}` yerine seçili cihazın kimliği yazılır.",
+                    "Komutu Ayarlar › Yan panel'den ya da düğmeye sağ tıklayıp değiştirirsin. `{cihaz}` yerine sekmedeki cihazın kimliği yazılır.",
+                    "Birden çok cihazda çalıştırabilirsin; her birinin terminali ayrıdır. Aynı cihazda yeniden çalıştırınca önceki terminal kapanır.",
                 ]),
                 .init(title: "Claude ile", items: [
                     "**Claude'a göster** ekran görüntüsünü Claude'un giriş satırına ekler; sorunu yazıp Return'e basarsın.",
                     "Claude cihazı kendisi de açabilir, ekrana bakabilir, dokunabilir ve yazabilir. O sırada altta ne yaptığı yazar; **Durdur** o projedeki Claude'un iznini keser.",
+                    "Claude birden çok cihazı da kullanabilir. Sen başka bir cihazın sekmesine bakarken Claude kendi açtığı cihazda kalır; projede açık olmayan cihazlara dokunamaz.",
                     "Claude simülatörü terminal komutuyla açtıysa sekme kendiliğinden gelmeyebilir; ⇧⌘I ile açıp cihazı seç.",
                 ]),
             ]),

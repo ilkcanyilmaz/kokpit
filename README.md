@@ -51,7 +51,7 @@ sample project shown here.* [View stills](#inside-the-workspace)
 - **Keep accounts distinct.** Choose a default Claude account per project or a different account for a tab. Colored indicators identify the account in use.
 - **Read and edit files.** Open the file panel with **⌘E**, a file by name with **⌘P** or search the project with **⇧⌘F**. Code is highlighted and Markdown is rendered. If Claude changes a file you are editing, nothing is overwritten until you choose.
 - **Preview a change.** Open the browser with **⌘B**. Select an element to send its context to Claude. Claude can click, type and check the page itself, and you can take back control at any time.
-- **Try it on a phone.** Open an iOS simulator or Android emulator in the side panel with **+**. **Run** starts the project's own command, and Claude can tap, type and take screenshots on the device. iOS needs Xcode; Android needs Android Studio with a virtual device.
+- **Try it on a phone.** Open iOS simulators and Android emulators in the side panel with **+**, each in its own tab. **Run** starts the project's own command, and Claude can tap, type and take screenshots on the device. iOS needs Xcode; Android needs Android Studio with a virtual device.
 - **Pick up where you left off.** Reopen project tabs and resume Claude conversations. Shell tabs start new processes. Optional saved output is read-only.
 - **Add extensions.** An extension is a separate program that shows its status in the bottom bar, a panel of rows and buttons, and commands in **⌘K**. Turn it on in **Settings › Extensions**. See [docs/EXTENSIONS.md](docs/EXTENSIONS.md) to write one.
 

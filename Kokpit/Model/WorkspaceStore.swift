@@ -109,7 +109,10 @@ final class WorkspaceStore {
             // Adı değiştirilmemiş varsayılan hesap arayüzün dilini izler.
             state.accounts[index].name = Self.defaultAccountName
         }
-        for index in state.projects.indices { migrateSide(at: index) }
+        for index in state.projects.indices {
+            migrateSide(at: index)
+            migrateDeviceTabs(at: index)
+        }
         if let id = state.selectedProjectID { applySideStart(to: id) }
         // Açılışta bütün sekmeler kaldığı yerden başlar: Claude sekmeleri konuşmalarına döner, terminaller klasörlerinde açılır.
         started = Set(state.projects.flatMap { $0.sessions.map(\.id) })
@@ -188,6 +191,16 @@ final class WorkspaceStore {
         state.projects[index].splitSessionID = nil
     }
 
+    /// Eski sürüm platform başına tek cihaz sekmesi tutuyordu, cihazı ayrı saklıyordu; sekme o cihazın sekmesi olur.
+    private func migrateDeviceTabs(at index: Int) {
+        guard var side = state.projects[index].side else { return }
+        for platform in DevicePlatform.allCases where !side.tabs.contains(where: { $0.platform == platform && $0.deviceID != nil }) {
+            guard let id = state.projects[index].deviceIDs?[platform.rawValue] else { continue }
+            side.replace(.device(platform), with: .device(platform, id))
+        }
+        state.projects[index].side = side
+    }
+
     /// Ayarda "hep açık" ya da "hep küçültülmüş" seçiliyse proje açılırken panel o hale gelir.
     private func applySideStart(to projectID: Project.ID) {
         guard preferences.sidePanelStart != .remember, let index = state.projects.firstIndex(where: { $0.id == projectID }) else { return }
@@ -253,6 +266,7 @@ final class WorkspaceStore {
 
     /// Sekmeyi açar ve gösterir. Ayrı penceredeyse orada kalır.
     func openSideTab(_ tab: SideTab, for projectID: Project.ID) {
+        if let platform = tab.platform, let id = tab.deviceID { chooseDevice(id, platform, for: projectID) }
         guard !isDetached(tab, in: projectID) else { return }
         changeSide(of: projectID) { $0.open(tab) }
         focusedSideSession = tab.sessionID
@@ -262,7 +276,13 @@ final class WorkspaceStore {
     /// Kısayollar: sekme görünüyorsa paneli küçültür, değilse sekmeyi açar.
     func toggleSideTab(_ tab: SideTab) {
         guard let project = selectedProject else { return }
-        if visibleSideTab(of: project) == tab { setSideShrunk(true, for: project.id) } else { openSideTab(tab, for: project.id) }
+        if visibleSideTab(of: project)?.choice == tab.choice {
+            setSideShrunk(true, for: project.id)
+        } else if let platform = tab.platform, tab.deviceID == nil {
+            openSideTab(deviceTab(platform, in: project), for: project.id)
+        } else {
+            openSideTab(tab, for: project.id)
+        }
     }
 
     /// Sekmeyi panelden çıkarır. Oturum sekmesi kapanmaz, ana alana döner; kapatmak için `requestClose` kullanılır.
@@ -270,6 +290,11 @@ final class WorkspaceStore {
         // Tarayıcının ayrı penceredeki sayfaları açık kalır.
         sideWindows.removeAll { $0.projectID == projectID && $0.tab == tab && $0.page == nil }
         changeSide(of: projectID) { $0.remove(tab) }
+        // Projenin cihazı kapanan sekmedekiyse ve başka cihaz sekmesi kaldıysa artık odur.
+        if let platform = tab.platform, let project = state.projects.first(where: { $0.id == projectID }), project.deviceIDs?[platform.rawValue] == tab.deviceID {
+            let side = side(of: project), rest = side.tabs.filter { $0.platform == platform && $0.deviceID != nil }
+            if let id = (rest.first { $0 == side.active } ?? rest.last)?.deviceID { chooseDevice(id, platform, for: projectID) }
+        }
         reselectActive(in: projectID)
     }
 
@@ -362,25 +387,62 @@ final class WorkspaceStore {
         save()
     }
 
-    func chooseDevice(_ device: VirtualDevice, for projectID: Project.ID) {
-        guard let index = state.projects.firstIndex(where: { $0.id == projectID }), state.projects[index].deviceIDs?[device.platform.rawValue] != device.id else { return }
-        state.projects[index].deviceIDs = (state.projects[index].deviceIDs ?? [:]).merging([device.platform.rawValue: device.id]) { $1 }
+    // MARK: Cihaz sekmeleri
+
+    func chooseDevice(_ device: VirtualDevice, for projectID: Project.ID) { chooseDevice(device.id, device.platform, for: projectID) }
+
+    private func chooseDevice(_ id: VirtualDevice.ID, _ platform: DevicePlatform, for projectID: Project.ID) {
+        guard let index = state.projects.firstIndex(where: { $0.id == projectID }), state.projects[index].deviceIDs?[platform.rawValue] != id else { return }
+        state.projects[index].deviceIDs = (state.projects[index].deviceIDs ?? [:]).merging([platform.rawValue: id]) { $1 }
         save()
     }
 
-    /// Bu cihazı seçmiş olan başka bir proje.
-    func otherProject(using device: VirtualDevice, than projectID: Project.ID) -> Project? {
-        state.projects.first { $0.id != projectID && $0.deviceIDs?[device.platform.rawValue] == device.id }
+    /// Projenin cihazları: sekmesi açık olanlar ve son seçilen.
+    func deviceIDs(_ platform: DevicePlatform, of project: Project) -> Set<VirtualDevice.ID> {
+        let open = side(of: project).tabs.filter { $0.platform == platform }.compactMap(\.deviceID)
+        return Set(open + [project.deviceIDs?[platform.rawValue]].compactMap(\.self))
     }
 
-    /// Çalıştır düğmesinin açtığı terminaller. Diske yazılmaz.
-    private(set) var runSessions: [Project.ID: [DevicePlatform: Session.ID]] = [:]
+    /// Kısayolun açacağı cihaz sekmesi: görünen, yoksa projenin son seçilen cihazınınki, o da yoksa seçim soran sekme.
+    func deviceTab(_ platform: DevicePlatform, in project: Project) -> SideTab {
+        let side = side(of: project), docked = dockedTabs(of: project).filter { $0.platform == platform }
+        let chosen = project.deviceIDs?[platform.rawValue].map { SideTab.device(platform, $0) }
+        return docked.first { $0 == side.active } ?? docked.first { $0 == chosen } ?? docked.last ?? chosen ?? .device(platform)
+    }
 
-    /// Komutu yan panelde yeni bir terminalde çalıştırır; önceki çalıştırmanın terminali kapanır. Görünen sekme değişmez.
-    func run(_ command: String, on platform: DevicePlatform, in projectID: Project.ID) {
-        if let old = runSessions[projectID]?[platform], project(containing: old) != nil { closeSession(old) }
+    /// Cihazı kendi sekmesinde gösterir. Zaten sekmesi varsa ona geçilir.
+    /// - origin: cihazın seçildiği sekme. Yenisi onun yanına gelir; ayrı penceredeyse yenisi de pencerede açılır.
+    /// - replacing: yeni sekme `origin`in yerine geçer. Seçim soran sekmenin yerine her zaman geçer.
+    func showDevice(_ device: VirtualDevice, from origin: SideTab? = nil, replacing: Bool = false, in projectID: Project.ID) {
+        guard let project = state.projects.first(where: { $0.id == projectID }) else { return }
+        let tab = SideTab.device(device.platform, device.id), empty = SideTab.device(device.platform)
+        let tabs = side(of: project).tabs, isOpen = tabs.contains(tab)
+        let origin = origin ?? (tabs.contains(empty) ? empty : nil)
+        if let origin, origin == empty || (replacing && !isOpen) {
+            let window = sideWindows.firstIndex { $0.projectID == projectID && $0.tab == origin && $0.page == nil }
+            changeSide(of: projectID) { $0.replace(origin, with: tab) }
+            if let window { if isOpen { sideWindows.remove(at: window) } else { sideWindows[window].tab = tab } }
+        } else if !isOpen {
+            changeSide(of: projectID) { $0.insert(tab, after: origin) }
+            if let origin, isDetached(origin, in: projectID) { detachSideTab(tab, for: projectID) }
+        }
+        openSideTab(tab, for: projectID)
+    }
+
+    /// Bu cihazı kullanan başka bir proje.
+    func otherProject(using device: VirtualDevice, than projectID: Project.ID) -> Project? {
+        state.projects.first { $0.id != projectID && deviceIDs(device.platform, of: $0).contains(device.id) }
+    }
+
+    /// Çalıştır düğmesinin açtığı terminaller, cihaz başına bir tane. Diske yazılmaz.
+    private(set) var runSessions: [Project.ID: [VirtualDevice.ID: Session.ID]] = [:]
+
+    /// Komutu yan panelde yeni bir terminalde çalıştırır; aynı cihazdaki önceki çalıştırmanın terminali kapanır, öteki
+    /// cihazlarınki sürer. Görünen sekme değişmez.
+    func run(_ command: String, on deviceID: VirtualDevice.ID, in projectID: Project.ID) {
+        if let old = runSessions[projectID]?[deviceID], project(containing: old) != nil { closeSession(old) }
         guard let id = addSideTerminal(to: projectID, selects: false) else { return }
-        runSessions[projectID, default: [:]][platform] = id
+        runSessions[projectID, default: [:]][deviceID] = id
         // Kabuk açılış dosyalarını okumadan yazılan komut kaybolabilir.
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(1.2))

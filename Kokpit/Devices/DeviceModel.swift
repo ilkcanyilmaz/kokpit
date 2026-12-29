@@ -11,6 +11,8 @@ struct VirtualDevice: Identifiable, Hashable, Sendable {
     var isRunning = false
     /// Çalışan emülatörün adb seri numarası.
     var serial: String?
+    /// Emülatörün çalıştığı adb'den değil kendi kaydından biliniyor.
+    var isRecorded = false
     /// Android ekranının dik duruştaki piksel boyutu.
     var pixels: CGSize = .zero
 }
@@ -59,19 +61,23 @@ enum DeviceParser {
                              pixels: CGSize(width: Double(config["hw.lcd.width"] ?? "") ?? 1080, height: Double(config["hw.lcd.height"] ?? "") ?? 2400))
     }
 
-    /// `adb devices` çıktısındaki emülatörlerin seri numaraları.
     /// adb'nin bildirdiği emülatörleri listeye işler. Android Studio ya da Unity adb'yi yeniden başlatınca liste bir süre boş
-    /// ya da eksik gelir; önceden açık olan cihaz, süreci yaşıyorsa ya da liste hiç alınamadıysa açık kalır.
-    static func running(_ found: [VirtualDevice], serials: [VirtualDevice.ID: String], before: [VirtualDevice], isListed: Bool, isAlive: (VirtualDevice.ID) -> Bool) -> [VirtualDevice] {
+    /// ya da eksik gelir; önceden açık olan cihaz, süreci yaşıyorsa ya da liste hiç alınamadıysa açık kalır. Kendi kaydından
+    /// bilinen emülatör, kaydı silinince kapanmıştır; adb'ye sorulmamış olsa da açık sayılmaz.
+    static func running(_ found: [VirtualDevice], serials: [VirtualDevice.ID: String], recorded: Set<VirtualDevice.ID> = [], before: [VirtualDevice],
+                        isListed: Bool, isAlive: (VirtualDevice.ID) -> Bool) -> [VirtualDevice] {
         found.map { device in
             var device = device
-            let known = before.first { $0.id == device.id && $0.isRunning }?.serial
-            device.serial = serials[device.id] ?? (!isListed || isAlive(device.id) ? known : nil)
+            let last = before.first { $0.id == device.id && $0.isRunning }
+            let isGone = (isListed || last?.isRecorded == true) && !isAlive(device.id)
+            device.serial = serials[device.id] ?? (isGone ? nil : last?.serial)
             device.isRunning = device.serial != nil
+            device.isRecorded = recorded.contains(device.id)
             return device
         }
     }
 
+    /// `adb devices` çıktısındaki emülatörlerin seri numaraları.
     static func emulatorSerials(_ text: String) -> [String] {
         text.split(whereSeparator: \.isNewline).compactMap { line in
             let parts = line.split(whereSeparator: \.isWhitespace)

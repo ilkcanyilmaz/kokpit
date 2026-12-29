@@ -49,7 +49,7 @@ web sayfası bu örnek projeye ait.*
 - **Hesapları ayır.** Projeye varsayılan bir Claude hesabı ata. Aynı projede farklı bir hesapla sekme açıp hesapları renklerinden ayırt edebilirsin.
 - **Dosyaları oku ve düzenle.** **⌘E** ile dosya panelini aç, **⌘P** ile dosyayı adından bul, **⇧⌘F** ile projede ara. Kod renklendirilir, Markdown biçimli görünür. Düzenlediğin dosyayı Claude değiştirirse sen seçene kadar hiçbir şey ezilmez.
 - **Önizlemeyi paylaş.** **⌘B** ile tarayıcıyı aç. Bir sayfa öğesini seçip Claude’a gönder. Claude sayfada kendisi de tıklayıp yazabilir ve sonucu kontrol edebilir. İstediğin anda tarayıcının kontrolünü geri al.
-- **Telefonda dene.** Yan panelde **+** ile iOS simülatörünü ya da Android emülatörünü aç. **Çalıştır** projenin kendi komutunu çalıştırır; Claude cihazda dokunabilir, yazabilir ve ekran görüntüsü alabilir. iOS için Xcode, Android için sanal cihazı olan Android Studio gerekir.
+- **Telefonda dene.** Yan panelde **+** ile iOS simülatörlerini ve Android emülatörlerini aç; her biri kendi sekmesinde durur. **Çalıştır** projenin kendi komutunu çalıştırır; Claude cihazda dokunabilir, yazabilir ve ekran görüntüsü alabilir. iOS için Xcode, Android için sanal cihazı olan Android Studio gerekir.
 - **Kaldığın yere dön.** Proje sekmelerini yeniden açıp Claude konuşmalarını sürdürebilirsin. Kabuk sekmeleri yeni bir süreç başlatır. İsteğe bağlı kayıt, eski çıktıyı salt okunur olarak gösterir.
 
 <a id="iphoneda"></a>

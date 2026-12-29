@@ -1864,16 +1864,16 @@
     },
     "%@ · açık" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · on"
-          }
-        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · açık"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · on"
           }
         }
       }
@@ -2902,6 +2902,22 @@
         }
       }
     },
+    "%@ cihazını kapat" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cihazını kapat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn off %@"
+          }
+        }
+      }
+    },
     "%@ commit'i (%@) hakkında: " : {
       "localizations" : {
         "en" : {
@@ -3458,6 +3474,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ ile devam et"
+          }
+        }
+      }
+    },
+    "%@ kapanmadı. Açıldığı programdan kapatmayı dene." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kapanmadı. Açıldığı programdan kapatmayı dene."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ did not turn off. Try turning it off in the program that opened it."
+          }
+        }
+      }
+    },
+    "%@ kapatılamadı: %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kapatılamadı: %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ could not be turned off: %2$@"
+          }
+        }
+      }
+    },
+    "%@ kapatılsın mı?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kapatılsın mı?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn off %@?"
           }
         }
       }
@@ -4340,16 +4404,16 @@
     },
     "%@ üzerindeki Claude hâlâ çalışıyor; bitince dönebilirsin" : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ üzerindeki Claude hâlâ çalışıyor; bitince dönebilirsin"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude on %@ is still working; you can return when it finishes"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ üzerindeki Claude hâlâ çalışıyor; bitince dönebilirsin"
           }
         }
       }
@@ -4980,6 +5044,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "%@: %@ projesinde de açık." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ projesinde de açık."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: also open in the project %2$@."
+          }
+        }
+      }
+    },
+    "%@: %@ projesindeki Claude şu an kullanıyor." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ projesindeki Claude şu an kullanıyor."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: Claude is using it now in the project %2$@."
           }
         }
       }
@@ -7592,6 +7688,22 @@
         }
       }
     },
+    "Açık %lld cihaz kapatılsın mı?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açık %lld cihaz kapatılsın mı?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn off all %lld devices that are on?"
+          }
+        }
+      }
+    },
     "Açık %lld sekme kapanır ve içlerinde çalışan süreçler sonlanır. Klasördeki dosyalara dokunulmaz." : {
       "localizations" : {
         "en" : {
@@ -7632,6 +7744,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açık bir PR varsa numarası ve denetimlerin durumu (geçen, kalan, süren) panelde görünür; tıklayınca tarayıcıda açılır."
+          }
+        }
+      }
+    },
+    "Açık cihazlar" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açık cihazlar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devices that are on"
           }
         }
       }
@@ -7732,18 +7860,18 @@
         }
       }
     },
-    "Açık olanlar" : {
+    "Açık olan bütün cihazları kapatır; önce sorar" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Running"
-          }
-        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Açık olanlar"
+            "value" : "Açık olan bütün cihazları kapatır; önce sorar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turns off every device that is on; asks first"
           }
         }
       }
@@ -7968,6 +8096,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açılışta projeler, sekmeler, durumları ve limitler listelenir. İzin bekleyen sekmede **İzin ver** ve **Reddet** düğmeleri çıkar."
+          }
+        }
+      }
+    },
+    "Açılıyor…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açılıyor…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turning on…"
           }
         }
       }
@@ -10458,6 +10602,22 @@
         }
       }
     },
+    "Birden çok cihazda çalıştırabilirsin; her birinin terminali ayrıdır. Aynı cihazda yeniden çalıştırınca önceki terminal kapanır." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Birden çok cihazda çalıştırabilirsin; her birinin terminali ayrıdır. Aynı cihazda yeniden çalıştırınca önceki terminal kapanır."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can run on several devices; each has its own terminal. Running again on the same device closes the previous terminal."
+          }
+        }
+      }
+    },
     "Birden çok Claude hesabını yan yana kullanabilirsin. Her hesabın kendi Claude Code klasörü ve girişi vardır." : {
       "localizations" : {
         "en" : {
@@ -12276,22 +12436,6 @@
         }
       }
     },
-    "Bu projenin cihazı artık yok" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This project’s device no longer exists"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu projenin cihazı artık yok"
-          }
-        }
-      }
-    },
     "Bu projenin kullandığı Claude hesabı. Değiştirince açık Claude sekmeleri de yeni hesapla yeniden başlayabilir." : {
       "localizations" : {
         "en" : {
@@ -12468,6 +12612,22 @@
         }
       }
     },
+    "bu sekmede" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bu sekmede"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in this tab"
+          }
+        }
+      }
+    },
     "Bu sekmede henüz kaydedilmiş tur yok" : {
       "localizations" : {
         "en" : {
@@ -12496,6 +12656,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sekmede öneriyi kapat"
+          }
+        }
+      }
+    },
+    "Bu sekmenin cihazı artık yok" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sekmenin cihazı artık yok"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This tab's device no longer exists"
           }
         }
       }
@@ -13794,6 +13970,22 @@
         }
       }
     },
+    "Cihazı başka bir proje ya da Claude kullanıyorsa kapatmadan önce sorulur." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cihazı başka bir proje ya da Claude kullanıyorsa kapatmadan önce sorulur."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If another project or Claude is using the device, Kokpit asks before turning it off."
+          }
+        }
+      }
+    },
     "Cihazı kapat" : {
       "localizations" : {
         "en" : {
@@ -13806,6 +13998,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cihazı kapat"
+          }
+        }
+      }
+    },
+    "Cihazı kapatmak için üstteki ya da listedeki güç düğmesine bas. Sekmeyi kapatmak cihazı kapatmaz. Kokpit'in açtığı cihazlar Kokpit kapanınca kapanır." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cihazı kapatmak için üstteki ya da listedeki güç düğmesine bas. Sekmeyi kapatmak cihazı kapatmaz. Kokpit'in açtığı cihazlar Kokpit kapanınca kapanır."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To turn a device off, click the power button at the top or in the list. Closing the tab does not turn the device off. Devices that Kokpit turned on turn off when Kokpit quits."
           }
         }
       }
@@ -13890,6 +14098,22 @@
         }
       }
     },
+    "Claude %@ cihazında deniyor: %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude %1$@ cihazında deniyor: %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude is testing on %1$@: %2$@"
+          }
+        }
+      }
+    },
     "Claude açık dosyayı değiştirirse panel kendiliğinden yenilenir. Senin kaydedilmemiş değişikliğin varsa hiçbir şey ezilmez; farkı görüp hangisinin kalacağını seçersin." : {
       "localizations" : {
         "en" : {
@@ -13934,6 +14158,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude bir soruya yanıt bekliyor; istem gönderilmedi. Önce soruyu yanıtla."
+          }
+        }
+      }
+    },
+    "Claude birden çok cihazı da kullanabilir. Sen başka bir cihazın sekmesine bakarken Claude kendi açtığı cihazda kalır; projede açık olmayan cihazlara dokunamaz." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude birden çok cihazı da kullanabilir. Sen başka bir cihazın sekmesine bakarken Claude kendi açtığı cihazda kalır; projede açık olmayan cihazlara dokunamaz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude can also use several devices. While you look at another device's tab, Claude stays on the device it opened; it cannot touch devices that are not open in the project."
           }
         }
       }
@@ -19016,6 +19256,22 @@
         }
       }
     },
+    "Emülatör başlatılamadı: boş bağlantı kapısı yok." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emülatör başlatılamadı: boş bağlantı kapısı yok."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The emulator could not be started: no free port."
+          }
+        }
+      }
+    },
     "Emülatör üç dakikada açılmadı." : {
       "localizations" : {
         "en" : {
@@ -21640,6 +21896,22 @@
         }
       }
     },
+    "Hangi cihazı açalım?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hangi cihazı açalım?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which device should we open?"
+          }
+        }
+      }
+    },
     "Hangi hesabın limitinin ne kadar dolduğunu görür, dolmak üzereyken başka hesaba geçebilirsin." : {
       "localizations" : {
         "en" : {
@@ -21960,6 +22232,22 @@
         }
       }
     },
+    "Hepsini kapat" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hepsini kapat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn off all"
+          }
+        }
+      }
+    },
     "Her bloğun başındaki **Ours (bu branch)**, **Theirs (gelen)**, **İkisi de** ve **Hiçbiri** düğmeleri bütün bloğu tek tıkla seçer. Rebase'de git tarafları ters çevirir: **Ours (üzerine rebase edilen)** ve **Theirs (kendi commit'in)**." : {
       "localizations" : {
         "en" : {
@@ -21988,6 +22276,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Her blok için bir karar gerekir; sağ üstteki sayaç kaçının karara bağlandığını gösterir. Hepsi tamamlanınca **Kaydet ve çözüldü işaretle** dosyayı yazar ve çözüldü olarak işaretler. **Vazgeç** dosyaya dokunmaz."
+          }
+        }
+      }
+    },
+    "Her cihaz kendi sekmesinde açılır; aynı anda birden çok cihaz açabilirsin." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her cihaz kendi sekmesinde açılır; aynı anda birden çok cihaz açabilirsin."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each device opens in its own tab; you can have several open at once."
+          }
+        }
+      }
+    },
+    "Her cihaz kendi sekmesinde durur; aynı anda birden çok simülatör ve emülatör açabilirsin. Yeni bir cihaz için listeden seç ya da **+** menüsünü kullan. Sekmeyi yeni pencereye de taşıyabilirsin." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her cihaz kendi sekmesinde durur; aynı anda birden çok simülatör ve emülatör açabilirsin. Yeni bir cihaz için listeden seç ya da **+** menüsünü kullan. Sekmeyi yeni pencereye de taşıyabilirsin."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each device has its own tab; you can have several simulators and emulators open at once. For another device, choose it in the list or use the **+** menu. You can also move the tab to a new window."
           }
         }
       }
@@ -22120,18 +22440,18 @@
         }
       }
     },
-    "Her proje kendi cihazını hatırlar. İlk açılışta ve seçtiğin cihaz silinince hangisini kullanacağın sorulur; açık olan başka bir cihaz kendiliğinden seçilmez." : {
+    "Her proje kendi cihazlarını hatırlar. İlk açılışta ve seçtiğin cihaz silinince hangisini kullanacağın sorulur; açık olan başka bir cihaz kendiliğinden seçilmez." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Each project remembers its own device. You are asked which one to use the first time and when the device you chose has been deleted; another running device is never chosen by itself."
-          }
-        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Her proje kendi cihazını hatırlar. İlk açılışta ve seçtiğin cihaz silinince hangisini kullanacağın sorulur; açık olan başka bir cihaz kendiliğinden seçilmez."
+            "value" : "Her proje kendi cihazlarını hatırlar. İlk açılışta ve seçtiğin cihaz silinince hangisini kullanacağın sorulur; açık olan başka bir cihaz kendiliğinden seçilmez."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each project remembers its own devices. The first time, and when the device you chose is deleted, Kokpit asks which one to use; another device that happens to be on is not chosen by itself."
           }
         }
       }
@@ -25464,18 +25784,18 @@
         }
       }
     },
-    "Komutu Ayarlar › Yan panel'den ya da düğmeye sağ tıklayıp değiştirirsin. `{cihaz}` yerine seçili cihazın kimliği yazılır." : {
+    "Komutu Ayarlar › Yan panel'den ya da düğmeye sağ tıklayıp değiştirirsin. `{cihaz}` yerine sekmedeki cihazın kimliği yazılır." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Change the command in Settings › Side panel or by right-clicking the button. `{cihaz}` is replaced with the identifier of the selected device."
-          }
-        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Komutu Ayarlar › Yan panel'den ya da düğmeye sağ tıklayıp değiştirirsin. `{cihaz}` yerine seçili cihazın kimliği yazılır."
+            "value" : "Komutu Ayarlar › Yan panel'den ya da düğmeye sağ tıklayıp değiştirirsin. `{cihaz}` yerine sekmedeki cihazın kimliği yazılır."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change the command in Settings › Side panel or by right-clicking the button. `{cihaz}` is replaced with the identifier of the device in the tab."
           }
         }
       }
@@ -31696,22 +32016,6 @@
         }
       }
     },
-    "Seçimin yalnızca bu projede geçerlidir; sonradan üstteki cihaz adından değiştirirsin." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your choice applies only to this project; you can change it later from the device name at the top."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seçimin yalnızca bu projede geçerlidir; sonradan üstteki cihaz adından değiştirirsin."
-          }
-        }
-      }
-    },
     "Seçtiğin öğe yalnızca düz metin içeriyorsa (düğme yazısı, başlık, etiket) altında bir metin kutusu belirir. Yeni metni yazıp **Metni kaydet**'e basınca dosyada yalnızca o metin değişir." : {
       "localizations" : {
         "en" : {
@@ -32016,6 +32320,22 @@
         }
       }
     },
+    "sekmesi var" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sekmesi var"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "has a tab"
+          }
+        }
+      }
+    },
     "sekmeye geç" : {
       "localizations" : {
         "en" : {
@@ -32124,6 +32444,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sekmeyi kapat (⌘W)"
+          }
+        }
+      }
+    },
+    "Sekmeyi kapatır; cihaz açık kalır" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekmeyi kapatır; cihaz açık kalır"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Closes the tab; the device stays on"
           }
         }
       }
@@ -35864,18 +36200,18 @@
         }
       }
     },
-    "Üstteki cihaz adından başka bir cihaz seçer, açar ya da kapatırsın. Kokpit'in açtığı cihazlar Kokpit kapanınca kapanır." : {
+    "Üstteki cihaz adına tıklayınca bütün cihazlar listelenir; açık olanlar üstte ve yeşildir. Seçtiğin cihaz kapalıysa açılır." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Click the device name at the top to choose another device or to turn one on or off. Devices that Kokpit turned on are turned off when Kokpit quits."
-          }
-        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Üstteki cihaz adından başka bir cihaz seçer, açar ya da kapatırsın. Kokpit'in açtığı cihazlar Kokpit kapanınca kapanır."
+            "value" : "Üstteki cihaz adına tıklayınca bütün cihazlar listelenir; açık olanlar üstte ve yeşildir. Seçtiğin cihaz kapalıysa açılır."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click the device name at the top to list all devices; the ones that are on are at the top, in green. A device that is off turns on when you choose it."
           }
         }
       }

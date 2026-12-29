@@ -6,30 +6,41 @@ extension DeviceHub {
     /// Claude'a verilen görüntünün uzun kenarı.
     static let agentLongSide: CGFloat = 1000
 
-    /// - sessionID: aracı çağıran Claude sekmesi. Araçlar yalnızca onun projesinde seçili cihaza dokunur.
+    /// - sessionID: aracı çağıran Claude sekmesi. Araçlar yalnızca onun projesinde açık olan cihazlara dokunur.
     func runTool(_ name: String, arguments: [String: Any], sessionID: Session.ID, in projectID: Project.ID, store: WorkspaceStore) async -> ToolOutput {
         guard allowsClaude(in: projectID) else { return .failure("Kullanıcı bu projede cihazları kullanmanı durdurdu. Devam etmek için izin vermesini iste.") }
         guard let platform = (arguments["platform"] as? String).flatMap(DevicePlatform.init) else { return .failure("platform \"ios\" ya da \"android\" olmalı.") }
-        func chosen() -> VirtualDevice? { store.projects.first { $0.id == projectID }.flatMap { self.chosen(platform, in: $0) } }
-        await refresh(platform, showing: chosen()?.id)
+        guard let project = store.projects.first(where: { $0.id == projectID }) else { return .failure("Proje bulunamadı.") }
+        await refresh(platform, showing: agentDevices[sessionID]?[platform] ?? chosen(platform, in: project)?.id)
         switch missing[platform] {
         case .xcode: return .failure("Bu Mac'te Xcode yok; iOS simülatörü kullanılamaz.")
         case .androidStudio: return .failure("Bu Mac'te Android emülatörü yok.")
         case .noDevices: return .failure("Kurulu sanal cihaz yok.")
         case nil: break
         }
+        let wanted = (arguments["device"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+        // Projenin cihazları: sekmesi açık olanlar ve son seçilen.
+        let own = (devices[platform] ?? []).filter { store.deviceIDs(platform, of: project).contains($0.id) }
+        // Bu Claude'un en son açtığı cihaz; kullanıcı başka bir cihazın sekmesine bakarken de Claude'unki aynı kalır.
+        let last = agentDevices[sessionID]?[platform], current = own.first { $0.id == last } ?? chosen(platform, in: project)
         if name == "device_open" {
-            let all = devices[platform] ?? [], wanted = (arguments["device"] as? String ?? "").trimmingCharacters(in: .whitespaces)
-            guard let device = wanted.isEmpty ? chosen() : Self.match(wanted, in: all) else {
+            let all = devices[platform] ?? []
+            guard let device = wanted.isEmpty ? current : Self.match(wanted, in: all) else {
                 let reason = wanted.isEmpty ? "Bu projede seçili cihaz yok. device ile hangisini açacağını söyle; açık olanlar başka bir işe ait olabilir." : "\"\(wanted)\" bulunamadı."
                 return .failure(reason + " Olanlar: " + all.map { describe($0, for: projectID, store: store) }.joined(separator: ", "))
             }
-            store.chooseDevice(device, for: projectID)
-            store.openSideTab(.device(platform), for: projectID)
+            agentDevices[sessionID, default: [:]][platform] = device.id
+            store.showDevice(device, in: projectID)
             self.note(String(localized: "\(device.name) cihazını açtı"), on: device, by: sessionID, in: projectID)
             return await open(device)
         }
-        guard let device = chosen(), device.isRunning else { return .failure("Bu projede açık cihaz yok. Önce device_open kullan.") }
+        if wanted.isEmpty, let last, current?.id != last {
+            return .failure("Kullandığın cihaz artık bu projede açık değil. Hangi cihazı kullanacağını device_open ile söyle.")
+        }
+        guard let device = wanted.isEmpty ? current : Self.match(wanted, in: own) else {
+            return .failure(wanted.isEmpty ? "Bu projede açık cihaz yok. Önce device_open kullan." : "\"\(wanted)\" bu projede açık değil. Önce device_open ile aç.")
+        }
+        guard device.isRunning else { return .failure("\(device.name) kapalı. Önce device_open kullan.") }
         func note(_ text: String) { self.note(text, on: device, by: sessionID, in: projectID) }
         switch name {
         case "device_screenshot":

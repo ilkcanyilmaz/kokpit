@@ -56,21 +56,22 @@ enum MCPProtocol {
         let anyTarget = target.merging(["text": text("Visible text of the element; the match must be unique")]) { $1 }
         let timeout = number("Seconds to wait, 0.5-60 (default 15)")
         let platform: [String: Any] = ["type": "string", "enum": ["ios", "android"], "description": "ios: iOS Simulator, android: Android Emulator"]
-        let x = number("X in pixels of the latest device_screenshot, from the left"), y = number("Y in pixels of the latest device_screenshot, from the top")
+        let device = text("Name or identifier of the device to use when this project has several open; omit for the one you opened last")
+        let x = number("X in pixels of the latest device_screenshot of that device, from the left"), y = number("Y in pixels of the latest device_screenshot of that device, from the top")
         return [
-            tool("device_open", "Open an iOS Simulator or Android Emulator in the Kokpit side panel, starting it if needed, and return its identifier for build tools. Use the device_* tools to see and use an app you built. Each project has its own device: name it the first time. If you booted a simulator with a terminal command, call this with its UDID so that the user sees it in the panel of this project.",
-                 ["platform": platform, "device": text("Device name such as \"iPhone 18 Pro\", or its identifier; omit for the one selected in this project")], required: ["platform"]),
+            tool("device_open", "Open an iOS Simulator or Android Emulator in the Kokpit side panel, starting it if needed, and return its identifier for build tools. Use the device_* tools to see and use an app you built. A project can have several devices open, each in its own tab: open each one by name, then pass device to the other tools to choose between them. If you booted a simulator with a terminal command, call this with its UDID so that the user sees it in the panel of this project.",
+                 ["platform": platform, "device": text("Device name such as \"iPhone 18 Pro\", or its identifier; omit for the one you opened last or the one selected in this project")], required: ["platform"]),
             tool("device_screenshot", "Take a PNG screenshot of the open simulator or emulator. Coordinates of the other device tools refer to this image.",
-                 ["platform": platform], required: ["platform"]),
+                 ["platform": platform, "device": device], required: ["platform"]),
             tool("device_tap", "Tap a point on the device screen.",
-                 ["platform": platform, "x": x, "y": y, "seconds": number("Hold time for a long press, up to 5 (default: a short tap)")], required: ["platform", "x", "y"]),
+                 ["platform": platform, "device": device, "x": x, "y": y, "seconds": number("Hold time for a long press, up to 5 (default: a short tap)")], required: ["platform", "x", "y"]),
             tool("device_swipe", "Drag a finger from one point to another, for example to scroll.",
-                 ["platform": platform, "x": x, "y": y, "to_x": x, "to_y": y, "seconds": number("Duration, 0.1-5 (default 0.3)")],
+                 ["platform": platform, "device": device, "x": x, "y": y, "to_x": x, "to_y": y, "seconds": number("Duration, 0.1-5 (default 0.3)")],
                  required: ["platform", "x", "y", "to_x", "to_y"]),
             tool("device_type", "Type text into the focused field of the device. Tap the field first.",
-                 ["platform": platform, "text": ["type": "string"]], required: ["platform", "text"]),
+                 ["platform": platform, "device": device, "text": ["type": "string"]], required: ["platform", "text"]),
             tool("device_press", "Press a device button: home, enter, rotate (a quarter turn), dark_mode (toggle appearance); on Android also back and recents.",
-                 ["platform": platform, "key": ["type": "string"]], required: ["platform", "key"]),
+                 ["platform": platform, "device": device, "key": ["type": "string"]], required: ["platform", "key"]),
             tool("show_file", "Show a file to the user in the Kokpit Files panel next to this terminal, optionally scrolled to a line with a range selected. Use it when the user asks to see a file or when a specific place in the code is worth looking at. It does not return the content.",
                  ["path": text("File path, absolute or relative to the working directory"), "line": ["type": "integer", "description": "First line, from 1"],
                   "end_line": ["type": "integer", "description": "Last line of the range to select"]], required: ["path"]),

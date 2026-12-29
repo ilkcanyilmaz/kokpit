@@ -2,22 +2,26 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// iOS simülatörü ya da Android emülatörü sekmesi: cihaz seçimi, canlı ekran ve denetimler.
+/// Bir simülatörün ya da emülatörün sekmesi: cihaz seçimi, canlı ekran ve denetimler.
 struct DevicePane: View {
     let store: WorkspaceStore
     let hub: DeviceHub
     let platform: DevicePlatform
+    /// Sekmenin cihazı. `nil`: henüz seçilmedi.
+    let deviceID: VirtualDevice.ID?
     let project: Project
     /// Çalıştır komutunun aranacağı klasör: etkin oturumun klasörü.
     let directory: String
     @State private var width: CGFloat = 520
     @State private var found: String?
+    @State private var isChoosing = false
     @State private var isAskingCommand = false
     @State private var command = ""
     @State private var notice: String?
     @State private var shot: Data?
 
-    private var device: VirtualDevice? { hub.chosen(platform, in: project) }
+    private var tab: SideTab { .device(platform, deviceID) }
+    private var device: VirtualDevice? { deviceID.flatMap { hub.device($0, platform) } }
     private var runCommand: String? { store.runCommand(platform, for: project) ?? found }
 
     var body: some View {
@@ -33,18 +37,23 @@ struct DevicePane: View {
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            if let notice { noticeBar(notice) }
+            if let notice {
+                noticeBar(notice) { self.notice = nil; shot = nil }
+            } else if let device, device.isRunning, let failure = hub.failure[device.id] {
+                noticeBar(failure) { hub.failure[device.id] = nil }
+            }
             if !hub.allowsClaude(in: project.id) {
                 agentBar(String(localized: "Claude bu projede cihazları kullanamaz"), isAllowed: false)
-            } else if let activity = hub.activity(platform, in: project, store: store) {
-                agentBar(String(localized: "Claude deniyor: \(activity)"), isAllowed: true)
+            } else if let use = hub.activity(on: deviceID, in: project, store: store) {
+                agentBar(use.deviceID == deviceID ? String(localized: "Claude deniyor: \(use.text)") : String(localized: "Claude \(use.deviceName) cihazında deniyor: \(use.text)"), isAllowed: true)
             }
         }
         .background(Surface.panel)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .task(id: platform) {
             while !Task.isCancelled {
-                await hub.refresh(platform, showing: device?.id)
+                await hub.refresh(platform, showing: deviceID)
+                settle()
                 try? await Task.sleep(for: .seconds(3))
             }
         }
@@ -60,6 +69,14 @@ struct DevicePane: View {
         HStack(spacing: 8) {
             deviceMenu(device)
             Spacer(minLength: 0)
+            if device.isRunning {
+                Button { stop(device) } label: { Image(systemName: "power").frame(width: 28, height: 28).contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .disabled(hub.stopping.contains(device.id))
+                    .help("Cihazı kapat")
+                    .accessibilityLabel("Cihazı kapat")
+            }
             Button { run(on: device) } label: { Label("Çalıştır", systemImage: "play.fill").padding(.horizontal, 2) }
                 .buttonStyle(.borderedProminent)
                 .disabled(hub.starting.contains(device.id))
@@ -72,48 +89,38 @@ struct DevicePane: View {
         .frame(height: 46)
     }
 
-    // Menü bilerek küçük parçalara bölündü: tek ifade olarak eski Xcode sürümlerinde derleme süresini aşıyordu.
+    /// Cihazın adı; tıklanınca bütün cihazlar listelenir. Sistem menüsü değildir: açık cihazlar yeşil yazılır ve oradan kapatılır.
     private func deviceMenu(_ device: VirtualDevice) -> some View {
-        Menu {
-            ForEach(deviceGroups, id: \.system) { group in
-                Section(group.system) {
-                    ForEach(group.devices) { deviceToggle($0, current: device) }
+        Button { isChoosing.toggle() } label: { deviceMenuLabel(device) }
+            .buttonStyle(.plain)
+            .fixedSize()
+            .accessibilityLabel(device.isRunning ? "Cihaz: \(device.name), açık" : "Cihaz: \(device.name), kapalı")
+            .popover(isPresented: $isChoosing, arrowEdge: .bottom) {
+                let count = CGFloat((hub.devices[platform] ?? []).count)
+                ScrollView {
+                    DeviceList(store: store, hub: hub, platform: platform, project: project, current: device.id, takesKeys: true, pick: pick) {
+                        isChoosing = false
+                        addDevice()
+                    }
+                    .padding(10)
                 }
+                .frame(width: 340, height: min(110 + count * 36, 460))
             }
-            Divider()
-            Button("Cihaz ekle…") { addDevice() }
-            if device.isRunning { Button("Cihazı kapat") { Task { await hub.stop(device) } } }
-        } label: {
-            deviceMenuLabel(device)
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .accessibilityLabel(device.isRunning ? "Cihaz: \(device.name), açık" : "Cihaz: \(device.name), kapalı")
     }
 
-    /// Cihazlar sistem sürümüne göre, yenisi üstte.
-    private var deviceGroups: [(system: String, devices: [VirtualDevice])] {
-        let groups: [String: [VirtualDevice]] = Dictionary(grouping: hub.devices[platform] ?? [], by: \.system)
-        let systems: [String] = groups.keys.sorted { $0.compare($1, options: .numeric) == .orderedDescending }
-        return systems.map { (system: $0, devices: groups[$0] ?? []) }
-    }
-
-    private func deviceToggle(_ item: VirtualDevice, current: VirtualDevice) -> some View {
-        let title: String = item.isRunning ? String(localized: "\(item.name) · açık") : item.name
-        let isOn = Binding<Bool> {
-            item.id == current.id
-        } set: { _ in
-            pick(item)
-        }
-        return Toggle(title, isOn: isOn)
-    }
-
-    /// Cihazı bu projenin yapar; kapalıysa açar.
+    /// Cihazı bu projede kendi sekmesinde gösterir; kapalıysa açar. Bu sekmenin cihazı açıksa sekmesi yerinde kalır, yenisi yanına gelir.
     private func pick(_ item: VirtualDevice) {
-        store.chooseDevice(item, for: project.id)
+        isChoosing = false
+        let isBusy = device.map { $0.isRunning || hub.starting.contains($0.id) } ?? false
+        store.showDevice(item, from: tab, replacing: !isBusy, in: project.id)
         if !item.isRunning { Task { await hub.start(item) } }
+    }
+
+    /// Cihazı olmayan sekme: Mac'te tek cihaz varsa ve projede başka cihaz sekmesi yoksa seçim gerekmez.
+    private func settle() {
+        guard deviceID == nil, let project = store.projects.first(where: { $0.id == project.id }), store.deviceIDs(platform, of: project).isEmpty,
+              let only = hub.chosen(platform, in: project) else { return }
+        store.showDevice(only, from: tab, in: project.id)
     }
 
     private func deviceMenuLabel(_ device: VirtualDevice) -> some View {
@@ -129,13 +136,15 @@ struct DevicePane: View {
         .contentShape(Rectangle())
     }
 
+    private func stop(_ device: VirtualDevice) { DeviceStop.ask([device], hub: hub, store: store, projectID: project.id) }
+
     private func askCommand() {
         command = runCommand ?? ""
         isAskingCommand = true
     }
 
     /// Cihazın listedeki son hali.
-    private func latest(_ device: VirtualDevice) -> VirtualDevice? { hub.devices[platform]?.first { $0.id == device.id } }
+    private func latest(_ device: VirtualDevice) -> VirtualDevice? { hub.device(device.id, platform) }
 
     private func run(on device: VirtualDevice) {
         guard let runCommand else { return askCommand() }
@@ -143,7 +152,7 @@ struct DevicePane: View {
             if latest(device)?.isRunning != true { await hub.start(device) }
             guard let current = latest(device), current.isRunning, hub.failure[current.id] == nil else { return }
             let filled = RunCommandFinder.fill(runCommand, device: current.serial ?? current.id)
-            store.run(directory == project.path ? filled : "cd \(RunCommandFinder.quoted(directory)) && \(filled)", on: platform, in: project.id)
+            store.run(directory == project.path ? filled : "cd \(RunCommandFinder.quoted(directory)) && \(filled)", on: device.id, in: project.id)
         }
     }
 
@@ -294,54 +303,24 @@ struct DevicePane: View {
 
     // MARK: Öteki durumlar
 
-    /// Projenin cihazı yokken: hiç seçilmedi ya da seçilen silindi. Açık cihazlar üstte durur.
+    /// Sekmenin cihazı yokken: hiç seçilmedi ya da seçilen silindi. Açık cihazlar üstte durur.
     private var chooser: some View {
-        let isGone = project.deviceIDs?[platform.rawValue] != nil
-        let running = (hub.devices[platform] ?? []).filter(\.isRunning)
+        let hasOthers = store.side(of: project).tabs.contains { $0.platform == platform && $0 != tab }
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(isGone ? "Bu projenin cihazı artık yok" : "Bu projede hangi cihazı kullanalım?").font(.title3.weight(.semibold))
-                    Text("Seçimin yalnızca bu projede geçerlidir; sonradan üstteki cihaz adından değiştirirsin.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(deviceID != nil ? "Bu sekmenin cihazı artık yok" : hasOthers ? "Hangi cihazı açalım?" : "Bu projede hangi cihazı kullanalım?").font(.title3.weight(.semibold))
+                    Text("Her cihaz kendi sekmesinde açılır; aynı anda birden çok cihaz açabilirsin.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-                if !running.isEmpty { chooserGroup(String(localized: "Açık olanlar"), running) }
-                ForEach(deviceGroups, id: \.system) { group in
-                    let rest = group.devices.filter { !$0.isRunning }
-                    if !rest.isEmpty { chooserGroup(group.system, rest) }
-                }
-                Button("Cihaz ekle…") { addDevice() }
+                .padding(.horizontal, 10)
+                DeviceList(store: store, hub: hub, platform: platform, project: project, current: nil, pick: pick, add: addDevice)
             }
             .font(.callout)
             .padding(16)
-            .frame(maxWidth: 460, alignment: .leading)
+            .frame(maxWidth: 480, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private func chooserGroup(_ title: String, _ devices: [VirtualDevice]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            ForEach(devices) { chooserRow($0) }
-        }
-    }
-
-    private func chooserRow(_ item: VirtualDevice) -> some View {
-        let detail: String? = store.otherProject(using: item, than: project.id).map { String(localized: "\($0.name) kullanıyor") } ?? (item.isRunning ? item.system : nil)
-        return Button { pick(item) } label: {
-            HStack(spacing: 8) {
-                Circle().fill(item.isRunning ? Surface.done : Color.secondary.opacity(0.5)).frame(width: 7, height: 7).accessibilityHidden(true)
-                Text(item.name).lineLimit(1)
-                Spacer(minLength: 8)
-                if let detail { Text(detail).foregroundStyle(.secondary).lineLimit(1) }
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 32)
-            .background(Surface.raised, in: .rect(cornerRadius: 7))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(item.isRunning ? "Cihaz: \(item.name), açık" : "Cihaz: \(item.name), kapalı")
     }
 
     /// Alçak alanda (Git açık, pencere küçük) önce resim kalkar, yine sığmazsa içerik kayar; "Başlat" hep erişilir.
@@ -417,14 +396,14 @@ struct DevicePane: View {
 
     private func open(_ address: String) { if let url = URL(string: address) { NSWorkspace.shared.open(url) } }
 
-    private func noticeBar(_ text: String) -> some View {
+    private func noticeBar(_ text: String, close: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
             Divider()
             HStack(spacing: 8) {
                 Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                if let shot { Button("Dosyaya kaydet…") { save(shot) }.controlSize(.small) }
-                PanelCloseButton(title: String(localized: "Bildirimi kapat")) { notice = nil; shot = nil }
+                if notice != nil, let shot { Button("Dosyaya kaydet…") { save(shot) }.controlSize(.small) }
+                PanelCloseButton(title: String(localized: "Bildirimi kapat"), close: close)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)

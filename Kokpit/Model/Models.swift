@@ -108,7 +108,7 @@ struct Project: Identifiable, Codable, Hashable, Sendable {
     var splitSessionID: Session.ID?
     /// Çalıştır düğmesinin elle yazılan komutları (`DevicePlatform.rawValue` → komut). `nil`: projede bulunan komut kullanılır.
     var runCommands: [String: String]?
-    /// Cihaz sekmelerinde seçilen cihazlar (`DevicePlatform.rawValue` → cihazın kimliği). `nil`: bu projede henüz seçilmedi.
+    /// Projenin son seçilen cihazları (`DevicePlatform.rawValue` → cihazın kimliği). `nil`: bu projede henüz seçilmedi.
     var deviceIDs: [String: String]?
     /// Altta Git geçmişi paneli açık mı.
     var showsHistory: Bool?
@@ -228,7 +228,9 @@ enum DevicePlatform: String, Codable, CaseIterable, Sendable {
 
 /// Yan panelin bir sekmesi. Tarayıcı tek sekme olarak saklanır; açık sayfalarının her biri şeritte ayrı görünür.
 enum SideTab: Hashable, Sendable {
-    case changes, files, browser, device(DevicePlatform), design
+    case changes, files, browser, design
+    /// Bir simülatör ya da emülatör; her cihazın kendi sekmesi olur. Kimlik yoksa sekme hangi cihazın açılacağını sorar.
+    case device(DevicePlatform, VirtualDevice.ID? = nil)
     /// Yana alınmış terminal ya da Claude oturumu.
     case session(Session.ID)
 
@@ -237,7 +239,7 @@ enum SideTab: Hashable, Sendable {
         case .changes: "changes"
         case .files: "files"
         case .browser: "browser"
-        case .device(let platform): platform.rawValue
+        case .device(let platform, let id): id.map { "\(platform.rawValue):\($0)" } ?? platform.rawValue
         case .design: "design"
         case .session(let id): "session:\(id.uuidString)"
         }
@@ -250,8 +252,9 @@ enum SideTab: Hashable, Sendable {
         case "browser": self = .browser
         case "design": self = .design
         default:
-            if let platform = DevicePlatform(rawValue: rawValue) {
-                self = .device(platform)
+            let parts = rawValue.split(separator: ":", maxSplits: 1).map(String.init)
+            if let platform = parts.first.flatMap(DevicePlatform.init) {
+                self = .device(platform, parts.count > 1 ? parts[1] : nil)
             } else if rawValue.hasPrefix("session:"), let id = UUID(uuidString: String(rawValue.dropFirst(8))) {
                 self = .session(id)
             } else {
@@ -268,13 +271,17 @@ enum SideTab: Hashable, Sendable {
         case .changes: String(localized: "Değişiklikler")
         case .files: String(localized: "Dosyalar")
         case .browser: String(localized: "Tarayıcı")
-        case .device(let platform): platform.label
+        case .device(let platform, _): platform.label
         case .design: String(localized: "Tasarım")
         case .session: "Terminal"
         }
     }
 
     var sessionID: Session.ID? { if case .session(let id) = self { id } else { nil } }
+    var platform: DevicePlatform? { if case .device(let platform, _) = self { platform } else { nil } }
+    var deviceID: VirtualDevice.ID? { if case .device(_, let id) = self { id } else { nil } }
+    /// Seçim ekranındaki karşılığı: cihaz sekmesinde cihazın kendisi değil platformu.
+    var choice: SideTab { platform.map { .device($0) } ?? self }
 }
 
 extension SideTab: Codable {
@@ -319,6 +326,20 @@ struct SidePanelState: Codable, Hashable, Sendable {
         if !tabs.contains(tab) { tabs.append(tab) }
         active = tab
         isShrunk = false
+    }
+
+    /// Sekmeyi `other` sekmesinin yanına, o yoksa sona ekler. Seçim değişmez.
+    mutating func insert(_ tab: SideTab, after other: SideTab?) {
+        guard !tabs.contains(tab) else { return }
+        let index = other.flatMap { tabs.firstIndex(of: $0) }.map { $0 + 1 } ?? tabs.count
+        tabs.insert(tab, at: index)
+    }
+
+    /// Sekmenin yerine başkasını koyar; yenisi zaten varsa eskisi yalnızca kalkar.
+    mutating func replace(_ old: SideTab, with new: SideTab) {
+        guard old != new, let index = tabs.firstIndex(of: old) else { return }
+        if tabs.contains(new) { tabs.remove(at: index) } else { tabs[index] = new }
+        if active == old { active = new }
     }
 
     /// Sekmeyi çıkarır; seçiliyse yanındaki seçilir.
