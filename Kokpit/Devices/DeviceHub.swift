@@ -337,7 +337,11 @@ final class DeviceHub {
         // Yayını durmuş ekran, emülatörün bu arada kapanıp yeniden açıldığını kendisi fark etmez.
         if let last, !last.hasEnded, last.endpoint == endpoint { return last }
         last?.stop()
-        let screen = try? AndroidScreen(endpoint: endpoint, pixels: device.pixels, directory: RuntimeDirectory.make(beside: WorkspaceStore.defaultFileURL))
+        let keyShell = device.hasKeyboard ? nil : sdk.flatMap { sdk in
+            endpoint.serial.map { AndroidScreen.KeyShell(adb: URL(filePath: sdk + "/platform-tools/adb"), serial: $0) }
+        }
+        let screen = try? AndroidScreen(endpoint: endpoint, pixels: device.pixels, directory: RuntimeDirectory.make(beside: WorkspaceStore.defaultFileURL),
+                                        keyShell: keyShell)
         screens[device.id] = screen
         return screen
     }
@@ -359,7 +363,7 @@ final class DeviceHub {
         for values in records(in: folder) {
             guard values["avd.id"] == avd || values["avd.name"] == avd, let port = values["grpc.port"].flatMap(Int.init),
                   let token = values["grpc.token"], !token.isEmpty, token.allSatisfy({ $0.isASCII && !$0.isWhitespace }) else { continue }
-            return .init(port: port, token: token)
+            return .init(port: port, token: token, serial: values["port.serial"].map { "emulator-" + $0 })
         }
         return nil
     }
@@ -385,7 +389,7 @@ final class DeviceHub {
     // MARK: Denetimler
 
     func goHome(_ device: VirtualDevice) {
-        if device.platform == .ios { simulators[device.id]?.press(.home) } else { screens[device.id]?.press("GoHome") }
+        if device.platform == .ios { simulators[device.id]?.press(.home) } else { screens[device.id]?.press(.home) }
     }
 
     func toggleKeyboard(_ device: VirtualDevice) { simulators[device.id]?.toggleKeyboard() }
@@ -450,7 +454,7 @@ final class DeviceHub {
     }
 
     /// Uygulamanın ortamı, API anahtarı çıkarılmış olarak.
-    private static var environment: [String: String] {
+    static var environment: [String: String] {
         var environment = ProcessInfo.processInfo.environment
         environment["ANTHROPIC_API_KEY"] = nil
         return environment

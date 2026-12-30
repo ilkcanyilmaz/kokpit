@@ -227,8 +227,8 @@ struct DevicePane: View {
             if platform == .ios {
                 control("keyboard", String(localized: "Klavye"), showsTitles, help: String(localized: "Ekran klavyesini gösterir ya da gizler")) { hub.toggleKeyboard(device) }
             } else {
-                control("arrow.uturn.backward", String(localized: "Geri"), showsTitles, help: String(localized: "Geri tuşu; ekranda sağ tık da aynısını yapar")) { hub.screens[device.id]?.press("GoBack") }
-                control("square.stack", String(localized: "Son uygulamalar"), showsTitles) { hub.screens[device.id]?.press("AppSwitch") }
+                control("arrow.uturn.backward", String(localized: "Geri"), showsTitles, help: String(localized: "Geri tuşu; ekranda sağ tık da aynısını yapar")) { hub.screens[device.id]?.press(.back) }
+                control("square.stack", String(localized: "Son uygulamalar"), showsTitles) { hub.screens[device.id]?.press(.recents) }
             }
             control("rotate.right", String(localized: "Döndür"), showsTitles) { Task { await hub.rotate(device) } }
             let isDark = hub.darkDevices.contains(device.id)

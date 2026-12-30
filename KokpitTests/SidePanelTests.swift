@@ -135,18 +135,21 @@ struct DeviceTests {
         #expect(DeviceParser.emulatorSerials("List of devices attached\nemulator-5554\tdevice\nR58M\tdevice\nemulator-5556\toffline\n") == ["emulator-5554", "emulator-5556"])
         let device = DeviceParser.android(avd: "Pixel_10_Pro", config: DeviceParser.ini("target=android-37.1\nhw.lcd.width = 1280\nhw.lcd.height=2856\n"))
         #expect(device.name == "Pixel 10 Pro" && device.system == "Android API 37.1" && device.pixels == CGSize(width: 1280, height: 2856))
+        // Klavye ayarı yazılmamış emülatörün klavyesi kapalıdır.
+        #expect(!device.hasKeyboard && !DeviceParser.android(avd: "Bir", config: ["hw.keyboard": "no"]).hasKeyboard)
+        #expect(DeviceParser.android(avd: "Bir", config: ["hw.keyboard": "yes"]).hasKeyboard)
     }
 
     @Test func emulatorKaydiYalnizcaYasayanSurectenOkunur() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "kokpit-avd-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let text = "avd.id=Pixel\ngrpc.port=8601\ngrpc.token=ornek\n"
+        let text = "avd.id=Pixel\nport.serial=5556\ngrpc.port=8601\ngrpc.token=ornek\n"
         try text.write(to: folder.appending(path: "pid_999999.ini"), atomically: true, encoding: .utf8)
         let path = folder.path(percentEncoded: false)
         #expect(DeviceHub.endpoint(of: "Pixel", in: path) == nil)
         try text.write(to: folder.appending(path: "pid_\(ProcessInfo.processInfo.processIdentifier).ini"), atomically: true, encoding: .utf8)
-        #expect(DeviceHub.endpoint(of: "Pixel", in: path) == .init(port: 8601, token: "ornek"))
+        #expect(DeviceHub.endpoint(of: "Pixel", in: path) == .init(port: 8601, token: "ornek", serial: "emulator-5556"))
         #expect(DeviceHub.endpoint(of: "Tablet", in: path) == nil)
     }
 
@@ -173,6 +176,44 @@ struct DeviceTests {
         #expect(phone.matches("pro") && phone.matches("  PRO 27 ") && phone.matches("ıphone"))
         #expect(!phone.matches("pro 26") && !phone.matches("ipad"))
         #expect(VirtualDevice(id: "2", platform: .android, name: "Küçük Tablet", system: "Android API 37").matches("kucuk api"))
+    }
+
+    /// Klavyesi kapalı emülatör kendisine gönderilen tuşları yok sayar. Gerçek adb yerine, gelen satırları yazan bir betik kullanılır.
+    @Test func klavyesiKapaliEmulatoreTuslarAdbIleGider() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "kokpit-tus-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let path = folder.path(percentEncoded: false), log = folder.appending(path: "satirlar")
+        func script(_ name: String, _ body: String) throws -> URL {
+            let file = folder.appending(path: name)
+            try ("#!/bin/sh\n" + body).write(to: file, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path(percentEncoded: false))
+            return file
+        }
+        // Geri tuşundan sonra kapanır; adb yeniden başlatılınca da kabuk böyle kapanır.
+        let adb = try script("adb", """
+        echo "$*" >> '\(path)/satirlar'
+        while IFS= read -r line; do echo "$line" >> '\(path)/satirlar'; case "$line" in *"keyevent 4 "*) exit;; esac; done
+        """)
+        let curl = try script("curl", "exec /bin/cat > /dev/null")
+        func lines() -> [String] { ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init) }
+        func until(_ count: Int) async { for _ in 0..<500 where lines().count < count { try? await Task.sleep(for: .milliseconds(20)) } }
+
+        let screen = try AndroidScreen(endpoint: .init(port: 1, token: "ornek"), pixels: CGSize(width: 2, height: 1), directory: folder,
+                                       keyShell: .init(adb: adb, serial: "emulator-5556"), tool: curl)
+        defer { screen.stop() }
+        screen.press(.home)
+        await screen.type("it's $x")
+        // `input text` bunu boşluk yazardı; panodan yapıştırılır.
+        await screen.type("%s")
+        screen.press(.back)
+        await until(5)
+        try await Task.sleep(for: .milliseconds(200))
+        screen.press(.recents)
+        await until(7)
+        #expect(lines() == ["-s emulator-5556 shell", "input keyevent 3 </dev/null", #"input text 'it'\''s $x' </dev/null"#, "input keyevent 279 </dev/null",
+                            "input keyevent 4 </dev/null", "-s emulator-5556 shell", "input keyevent 187 </dev/null"])
+        #expect(Set(AndroidScreen.Key.allCases.map(\.code)).count == AndroidScreen.Key.allCases.count)
     }
 
     /// Gerçek emülatör yerine, çağrıları yazan ve hazır kareler veren küçük bir betik kullanılır.

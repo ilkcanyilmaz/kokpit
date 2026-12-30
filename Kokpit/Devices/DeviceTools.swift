@@ -146,7 +146,7 @@ extension DeviceHub {
         case ("home", _): goHome(device)
         case ("back", .android), ("recents", .android), ("enter", .android):
             guard let screen = screen(of: device) else { return foreign }
-            screen.press(key == "back" ? "GoBack" : key == "recents" ? "AppSwitch" : "Enter")
+            screen.press(key == "back" ? .back : key == "recents" ? .recents : .enter)
         case ("enter", .ios): (try? simulator(of: device))?.pressReturn()
         case ("rotate", _): await rotate(device)
         case ("dark_mode", _): await toggleAppearance(device)

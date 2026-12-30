@@ -15,6 +15,8 @@ struct VirtualDevice: Identifiable, Hashable, Sendable {
     var isRecorded = false
     /// Android ekranının dik duruştaki piksel boyutu.
     var pixels: CGSize = .zero
+    /// Android'in tuş aygıtı var; yoksa emülatöre gönderilen tuşlar kaybolur.
+    var hasKeyboard = true
 
     /// Aranan her sözcük adda ya da sistem sürümünde geçmeli; büyük/küçük harf ve aksan fark etmez.
     func matches(_ query: String) -> Bool {
@@ -64,7 +66,9 @@ enum DeviceParser {
             ?? config["image.sysdir.1"].flatMap { path in path.split(separator: "/").first { $0.hasPrefix("android-") }.map { String($0.dropFirst(8)) } }
         return VirtualDevice(id: avd, platform: .android, name: config["avd.ini.displayname"] ?? avd.replacingOccurrences(of: "_", with: " "),
                              system: level.map { "Android API \($0)" } ?? "Android",
-                             pixels: CGSize(width: Double(config["hw.lcd.width"] ?? "") ?? 1080, height: Double(config["hw.lcd.height"] ?? "") ?? 2400))
+                             pixels: CGSize(width: Double(config["hw.lcd.width"] ?? "") ?? 1080, height: Double(config["hw.lcd.height"] ?? "") ?? 2400),
+                             // Ayar yazılmamışsa emülatör klavyeyi kapalı sayar.
+                             hasKeyboard: ["yes", "true", "1"].contains(config["hw.keyboard"]?.lowercased()))
     }
 
     /// adb'nin bildirdiği emülatörleri listeye işler. Android Studio ya da Unity adb'yi yeniden başlatınca liste bir süre boş

@@ -10,6 +10,39 @@ final class AndroidScreen {
     struct Endpoint: Equatable, Sendable {
         var port: Int
         var token: String
+        /// adb'nin bu emülatöre verdiği ad.
+        var serial: String?
+    }
+
+    /// Klavyesi kapalı (`hw.keyboard=no`) emülatörde Android'in tuş aygıtı yoktur; emülatöre gönderilen tuşlar sessizce kaybolur.
+    /// Bu durumda tuşlar adb'nin açık tutulan kabuğundan gider; her tuşta yeni süreç açılmaz ve sıraları karışmaz.
+    struct KeyShell: Sendable {
+        var adb: URL
+        var serial: String
+    }
+
+    /// Emülatörün tanıdığı tuş adları.
+    enum Key: String, CaseIterable {
+        case home = "GoHome", back = "GoBack", recents = "AppSwitch", enter = "Enter", tab = "Tab", backspace = "Backspace", delete = "Delete"
+        case left = "ArrowLeft", right = "ArrowRight", up = "ArrowUp", down = "ArrowDown", paste = "Paste"
+
+        /// Android'deki karşılığı (`KeyEvent.KEYCODE_…`).
+        var code: Int {
+            switch self {
+            case .home: 3
+            case .back: 4
+            case .recents: 187
+            case .enter: 66
+            case .tab: 61
+            case .backspace: 67
+            case .delete: 112
+            case .left: 21
+            case .right: 22
+            case .up: 19
+            case .down: 20
+            case .paste: 279
+            }
+        }
     }
 
     /// Son karenin boyutu; ilk kare gelene kadar sıfır.
@@ -25,6 +58,9 @@ final class AndroidScreen {
     @ObservationIgnored private var output: Process?
     @ObservationIgnored private var input: Process?
     @ObservationIgnored private var inputPipe: FileHandle?
+    @ObservationIgnored private let keyShell: KeyShell?
+    @ObservationIgnored private var keys: Process?
+    @ObservationIgnored private var keyPipe: FileHandle?
     @ObservationIgnored private var viewers: [ObjectIdentifier: (CGImage) -> Void] = [:]
     /// Yayınların sırası: durdurulan yayının geç biten okuması yenisini bitmiş saymasın.
     @ObservationIgnored private var stream = 0
@@ -38,10 +74,12 @@ final class AndroidScreen {
     /// Ekran hiçbir yerde görünmediği için kareler alınmıyor. Dokunuş ve tuşlar yine gider.
     var isPaused: Bool { output == nil && !hasEnded }
 
+    /// - keyShell: emülatörün klavyesi kapalıysa tuşların gideceği kabuk.
     /// - tool, pauseDelay: testler emülatör olmadan sınayabilsin diye değiştirilebilir.
-    init(endpoint: Endpoint, pixels: CGSize, directory: URL, tool: URL = URL(filePath: "/usr/bin/curl"), pauseDelay: Duration = .seconds(3)) throws {
+    init(endpoint: Endpoint, pixels: CGSize, directory: URL, keyShell: KeyShell? = nil, tool: URL = URL(filePath: "/usr/bin/curl"), pauseDelay: Duration = .seconds(3)) throws {
         self.endpoint = endpoint
         self.pixels = pixels
+        self.keyShell = keyShell
         self.tool = tool
         self.pauseDelay = pauseDelay
         header = directory.appending(path: "emulator-\(endpoint.port).header")
@@ -108,6 +146,8 @@ final class AndroidScreen {
         output?.terminate()
         input?.terminate()
         try? inputPipe?.close()
+        keys?.terminate()
+        try? keyPipe?.close()
         inputPipe = nil
         hasEnded = true
         try? FileManager.default.removeItem(at: header)
@@ -234,16 +274,46 @@ final class AndroidScreen {
         send(Wire.field(2, Wire.field(1, touch)))
     }
 
-    /// Adı verilen tuşa basıp bırakır: GoHome, GoBack, AppSwitch, Enter, Backspace…
-    func press(_ key: String) { send(Wire.field(1, Wire.field(2, 2) + Wire.field(4, key))) }
+    /// Tuşa basıp bırakır.
+    func press(_ key: Key) {
+        if keyShell != nil { return runInShell("input keyevent \(key.code)") }
+        send(Wire.field(1, Wire.field(2, 2) + Wire.field(4, key.rawValue)))
+    }
 
     /// Emülatör klavyesi yalnızca ASCII yazar; öteki harfler panodan yapıştırılır.
     func type(_ text: String) async {
-        if text.allSatisfy({ $0.isASCII && !$0.isNewline }) {
+        // Android'in `input text` komutu "%s" yazısını boşluğa çevirir.
+        if text.allSatisfy({ $0.isASCII && !$0.isNewline }), keyShell == nil || !text.contains("%s") {
+            if keyShell != nil { return runInShell("input text '" + text.replacingOccurrences(of: "'", with: "'\\''") + "'") }
             send(Wire.field(1, Wire.field(5, text)))
             return
         }
-        if await call("setClipboard", Wire.field(1, text)) != nil { press("Paste") }
+        if await call("setClipboard", Wire.field(1, text)) != nil { press(.paste) }
+    }
+
+    private func runInShell(_ command: String) {
+        let line = Data((command + " </dev/null\n").utf8)
+        if let keyPipe, keys?.isRunning == true, (try? keyPipe.write(contentsOf: line)) != nil { return }
+        // İlk tuş ya da adb'yi Android Studio, Unity yeniden başlattığı için kabuk kapandı.
+        startKeys()
+        try? keyPipe?.write(contentsOf: line)
+    }
+
+    private func startKeys() {
+        guard let keyShell else { return }
+        try? keyPipe?.close()
+        keyPipe = nil
+        let process = Process(), source = Pipe()
+        process.executableURL = keyShell.adb
+        process.arguments = ["-s", keyShell.serial, "shell"]
+        process.environment = DeviceHub.environment
+        process.standardInput = source
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return }
+        keys = process
+        keyPipe = source.fileHandleForWriting
+        _ = fcntl(source.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
     }
 
     /// Android açılışını bitirdi mi. adb'ye sorulmaz; onu Android Studio ya da Unity yeniden başlatmış olabilir.

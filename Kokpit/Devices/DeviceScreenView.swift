@@ -171,7 +171,7 @@ struct EmulatorScreen: NSViewRepresentable {
         override func mouseDragged(with event: NSEvent) { screen.touch(place(of: event), isDown: true) }
         override func mouseUp(with event: NSEvent) { screen.touch(place(of: event), isDown: false) }
         /// Sağ tık geri tuşudur.
-        override func rightMouseDown(with event: NSEvent) { screen.press("GoBack") }
+        override func rightMouseDown(with event: NSEvent) { screen.press(.back) }
 
         /// Kaydırma, parmağın ekranda sürüklenmesi olarak gönderilir.
         override func scrollWheel(with event: NSEvent) {
@@ -193,8 +193,8 @@ struct EmulatorScreen: NSViewRepresentable {
             }
         }
 
-        private static let keys: [UInt16: String] = [36: "Enter", 76: "Enter", 48: "Tab", 51: "Backspace", 117: "Delete", 53: "GoBack",
-                                                     123: "ArrowLeft", 124: "ArrowRight", 125: "ArrowDown", 126: "ArrowUp"]
+        private static let keys: [UInt16: AndroidScreen.Key] = [36: .enter, 76: .enter, 48: .tab, 51: .backspace, 117: .delete, 53: .back,
+                                                                123: .left, 124: .right, 125: .down, 126: .up]
 
         override func keyDown(with event: NSEvent) {
             if let key = Self.keys[event.keyCode] { return screen.press(key) }
