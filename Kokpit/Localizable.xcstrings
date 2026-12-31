@@ -7256,18 +7256,18 @@
         }
       }
     },
-    "⌘, ile açılır. Yedi bölümü vardır: Genel, Yan panel, Hesaplar, İstemler, Tarayıcı, Uzaktan erişim, Kısayollar." : {
+    "⌘, ile açılır. Bölümleri: Genel, Yan panel, Hesaplar, İstemler, Tarayıcı, Uzaktan erişim, Kısayollar, Eklentiler." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opens with ⌘,. It has seven sections: General, Side panel, Accounts, Prompts, Browser, Remote access, Shortcuts."
-          }
-        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⌘, ile açılır. Yedi bölümü vardır: Genel, Yan panel, Hesaplar, İstemler, Tarayıcı, Uzaktan erişim, Kısayollar."
+            "value" : "⌘, ile açılır. Bölümleri: Genel, Yan panel, Hesaplar, İstemler, Tarayıcı, Uzaktan erişim, Kısayollar, Eklentiler."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens with ⌘,. Its sections are General, Side panel, Accounts, Prompts, Browser, Remote access, Shortcuts and Extensions."
           }
         }
       }
@@ -8608,6 +8608,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alt çubukta üzerinde olduğun branch yazar; etkin sekme ayrı bir worktree'deyse o worktree'nin branch'i görünür. Tıklayınca local branch'ler listelenir ve seçtiğine geçilir; Git alanı kapalıyken de çalışır."
+          }
+        }
+      }
+    },
+    "Alt çubuktaki simgesine tıklayınca eklentinin paneli açılır. Aynı panel Ayarlar › Eklentiler'de de durur." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alt çubuktaki simgesine tıklayınca eklentinin paneli açılır. Aynı panel Ayarlar › Eklentiler'de de durur."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click the extension's icon in the bottom bar to open its panel. The same panel is also in Settings › Extensions."
           }
         }
       }
@@ -18968,6 +18984,38 @@
         }
       }
     },
+    "Eklenti yazmak" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklenti yazmak"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Writing an extension"
+          }
+        }
+      }
+    },
+    "Eklenti, Kokpit'in başlattığı ayrı bir programdır. Alt çubukta durumunu, bir paneli ve ⌘K paletinde komutlarını gösterebilir, bildirim gönderebilir." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklenti, Kokpit'in başlattığı ayrı bir programdır. Alt çubukta durumunu, bir paneli ve ⌘K paletinde komutlarını gösterebilir, bildirim gönderebilir."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An extension is a separate program that Kokpit starts. It can show its status in the bottom bar, a panel and commands in the ⌘K palette, and send notifications."
+          }
+        }
+      }
+    },
     "Eklentiler" : {
       "localizations" : {
         "en" : {
@@ -18980,6 +19028,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eklentiler"
+          }
+        }
+      }
+    },
+    "Eklentinin komutları ⌘K paletinde eklentinin adıyla başlar." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklentinin komutları ⌘K paletinde eklentinin adıyla başlar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The extension's commands start with its name in the ⌘K palette."
+          }
+        }
+      }
+    },
+    "Eklentinin programı senin kullanıcınla çalışır ve dosyalarına senin kadar erişebilir. Yalnızca güvendiğin eklentileri aç." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklentinin programı senin kullanıcınla çalışır ve dosyalarına senin kadar erişebilir. Yalnızca güvendiğin eklentileri aç."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The extension's program runs as your user and has the same access to your files as you do. Only turn on extensions you trust."
+          }
+        }
+      }
+    },
+    "Eklentiyi istediğin dille yazabilirsin; Kokpit'le standart girdi ve çıktı üzerinden JSON satırlarıyla konuşur. Kuralları ve bir örneği Kokpit'in GitHub deposundaki `docs/EXTENSIONS.md` belgesi anlatır (İngilizce)." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklentiyi istediğin dille yazabilirsin; Kokpit'le standart girdi ve çıktı üzerinden JSON satırlarıyla konuşur. Kuralları ve bir örneği Kokpit'in GitHub deposundaki `docs/EXTENSIONS.md` belgesi anlatır (İngilizce)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can write an extension in any language; it talks to Kokpit in lines of JSON over standard input and output. The rules and an example are in `docs/EXTENSIONS.md` in Kokpit's GitHub repository."
           }
         }
       }
@@ -22388,6 +22484,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Her cihaz kendi sekmesinde durur; aynı anda birden çok simülatör ve emülatör açabilirsin. Yeni bir cihaz için listeden seç ya da **+** menüsünü kullan. Sekmeyi yeni pencereye de taşıyabilirsin."
+          }
+        }
+      }
+    },
+    "Her eklenti `~/.config/kokpit/extensions` içinde, `extension.json` dosyası olan bir klasördür. Ayarlar › Eklentiler'deki **Klasörü aç** bu yeri Finder'da gösterir." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her eklenti `~/.config/kokpit/extensions` içinde, `extension.json` dosyası olan bir klasördür. Ayarlar › Eklentiler'deki **Klasörü aç** bu yeri Finder'da gösterir."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each extension is a folder in `~/.config/kokpit/extensions` with an `extension.json` file. **Open Folder** in Settings › Extensions shows this place in Finder."
           }
         }
       }
@@ -26376,6 +26488,22 @@
         }
       }
     },
+    "Kullanmak" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanmak"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Using"
+          }
+        }
+      }
+    },
     "Kural ekle" : {
       "localizations" : {
         "en" : {
@@ -26392,6 +26520,38 @@
         }
       }
     },
+    "Kurmak ve açmak" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurmak ve açmak"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installing and turning on"
+          }
+        }
+      }
+    },
+    "Kurulan eklenti sen açana kadar çalışmaz: Ayarlar › Eklentiler'de eklentinin **Çalıştır** anahtarını aç. Aynı yerden kapatırsın." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurulan eklenti sen açana kadar çalışmaz: Ayarlar › Eklentiler'de eklentinin **Çalıştır** anahtarını aç. Aynı yerden kapatırsın."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An installed extension does not run until you turn it on: turn on **Run** for it in Settings › Extensions. You turn it off in the same place."
+          }
+        }
+      }
+    },
     "Kurulu eklenti yok." : {
       "localizations" : {
         "en" : {
@@ -26404,6 +26564,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kurulu eklenti yok."
+          }
+        }
+      }
+    },
+    "Kurulu eklentileri açar, kapatır ve yeniden başlatır. Yeni kurulan eklenti kapalı gelir." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurulu eklentileri açar, kapatır ve yeniden başlatır. Yeni kurulan eklenti kapalı gelir."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turns installed extensions on or off and restarts them. A newly installed extension is off."
           }
         }
       }
@@ -29408,6 +29584,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Program bulunamadı: %@"
+          }
+        }
+      }
+    },
+    "Program kendiliğinden kapanırsa Kokpit onu yeniden başlatır. **Yeniden başlat** düğmesi ve programın **Hata çıktısı** Ayarlar › Eklentiler'dedir." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Program kendiliğinden kapanırsa Kokpit onu yeniden başlatır. **Yeniden başlat** düğmesi ve programın **Hata çıktısı** Ayarlar › Eklentiler'dedir."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If the program quits on its own, Kokpit starts it again. The **Restart** button and the program's **Error output** are in Settings › Extensions."
           }
         }
       }

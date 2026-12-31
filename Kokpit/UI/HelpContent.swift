@@ -556,8 +556,26 @@ enum HelpContent {
                 ]),
             ]),
         HelpTopic(
+            id: "eklentiler", title: "Eklentiler", symbol: "puzzlepiece.extension",
+            intro: "Eklenti, Kokpit'in başlattığı ayrı bir programdır. Alt çubukta durumunu, bir paneli ve ⌘K paletinde komutlarını gösterebilir, bildirim gönderebilir.",
+            sections: [
+                .init(title: "Kurmak ve açmak", items: [
+                    "Her eklenti `~/.config/kokpit/extensions` içinde, `extension.json` dosyası olan bir klasördür. Ayarlar › Eklentiler'deki **Klasörü aç** bu yeri Finder'da gösterir.",
+                    "Kurulan eklenti sen açana kadar çalışmaz: Ayarlar › Eklentiler'de eklentinin **Çalıştır** anahtarını aç. Aynı yerden kapatırsın.",
+                    "Eklentinin programı senin kullanıcınla çalışır ve dosyalarına senin kadar erişebilir. Yalnızca güvendiğin eklentileri aç.",
+                ]),
+                .init(title: "Kullanmak", items: [
+                    "Alt çubuktaki simgesine tıklayınca eklentinin paneli açılır. Aynı panel Ayarlar › Eklentiler'de de durur.",
+                    "Eklentinin komutları ⌘K paletinde eklentinin adıyla başlar.",
+                    "Program kendiliğinden kapanırsa Kokpit onu yeniden başlatır. **Yeniden başlat** düğmesi ve programın **Hata çıktısı** Ayarlar › Eklentiler'dedir.",
+                ]),
+                .init(title: "Eklenti yazmak", items: [
+                    "Eklentiyi istediğin dille yazabilirsin; Kokpit'le standart girdi ve çıktı üzerinden JSON satırlarıyla konuşur. Kuralları ve bir örneği Kokpit'in GitHub deposundaki `docs/EXTENSIONS.md` belgesi anlatır (İngilizce).",
+                ]),
+            ]),
+        HelpTopic(
             id: "ayarlar", title: "Ayarlar", symbol: "gearshape",
-            intro: "⌘, ile açılır. Yedi bölümü vardır: Genel, Yan panel, Hesaplar, İstemler, Tarayıcı, Uzaktan erişim, Kısayollar.",
+            intro: "⌘, ile açılır. Bölümleri: Genel, Yan panel, Hesaplar, İstemler, Tarayıcı, Uzaktan erişim, Kısayollar, Eklentiler.",
             sections: [
                 .init(title: "Genel", items: [
                     "**Görünüm:** koyu, açık ya da sistemle aynı.",
@@ -593,6 +611,9 @@ enum HelpContent {
                     "Değişiklikler `~/.config/kokpit/kokpit.json` dosyasına yazılır. Dosyayı elle de düzenleyebilirsin: `\"shortcuts\": {\"bindings\": {\"relaunch\": \"cmd+shift+p\"}}`. Kaldırmak için `null` yaz. Kokpit öne gelince dosya yeniden okunur.",
                     "**Kokpit'i yeniden başlat** ve **Kokpit'i göster ya da gizle** başlangıçta kısayolsuzdur. Göster ya da gizle başka bir uygulama öndeyken de çalışır: Kokpit öndeyse gizler, değilse öne getirir. Aynı kısayolu başka bir uygulama da kullanıyorsa orada kapat; macOS çakışmayı bildirmez.",
                     "Aynı kısayol iki komuta verilirse satırında uyarı çıkar.",
+                ]),
+                .init(title: "Eklentiler", items: [
+                    "Kurulu eklentileri açar, kapatır ve yeniden başlatır. Yeni kurulan eklenti kapalı gelir.",
                 ]),
             ]),
         HelpTopic(
