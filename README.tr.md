@@ -42,7 +42,7 @@ web sayfası bu örnek projeye ait.*
 | [![Yan panelde dosya listesi ve değişen satırlar](docs/media/changes.png)](docs/media/changes.png) | [![Yan panelde dosya ağacı ve kod editörü](docs/media/files.png)](docs/media/files.png) |
 | --- | --- |
 | **Değişiklikler** · <kbd>⌘</kbd> <kbd>D</kbd><br>Son commit’ten beri, bütün dalda ya da tek bir Claude turunda değişenleri dosya dosya incele. | **Dosyalar** · <kbd>⌘</kbd> <kbd>E</kbd><br>Kodu pencereden çıkmadan oku ve düzenle; değişen satırlar işaretlidir. |
-| [![Claude Code’un yanında test sonuçları olan terminal](docs/media/split.png)](docs/media/split.png) | [![Dal grafiği ve commit edilmemiş dosyalar](docs/media/history.png)](docs/media/history.png) |
+| [![Claude Code’un yanında test sonuçları olan terminal](docs/media/split.png)](docs/media/split.png) | [![Branch listesi, commit grafiği ve commit edilmemiş dosyalar](docs/media/history.png)](docs/media/history.png) |
 | **Yan yana** · <kbd>⌘</kbd> <kbd>&#92;</kbd><br>Testleri konuşmanın yanında izle. | **Git** · <kbd>⌘</kbd> <kbd>Y</kbd><br>Bir branch’i izle, commit ayrıntılarına bak ya da sağ tıklayıp pull, push ve merge yap. |
 
 - **Paralel çalış.** **⇧⌘T** ile yeni görev için ayrı bir Git çalışma kopyası aç. **⌘K** ile açık sekmelerde, eski konuşmalarda ve kayıtlı istemlerde ara. Dosya ve görselleri doğrudan terminale bırak.

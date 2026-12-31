@@ -44,7 +44,7 @@ sample project shown here.* [View stills](#inside-the-workspace)
 | [![File list and line changes in the side panel](docs/media/changes.png)](docs/media/changes.png) | [![File tree and code editor in the side panel](docs/media/files.png)](docs/media/files.png) |
 | --- | --- |
 | **Review** · <kbd>⌘</kbd> <kbd>D</kbd><br>Check file by file what changed since the last commit, on the branch or in one Claude turn. | **Files** · <kbd>⌘</kbd> <kbd>E</kbd><br>Read and edit code with changed lines marked, without leaving the window. |
-| [![Claude Code beside a terminal with test results](docs/media/split.png)](docs/media/split.png) | [![Branch graph and uncommitted files](docs/media/history.png)](docs/media/history.png) |
+| [![Claude Code beside a terminal with test results](docs/media/split.png)](docs/media/split.png) | [![Branch list, commit graph and uncommitted files](docs/media/history.png)](docs/media/history.png) |
 | **Side by side** · <kbd>⌘</kbd> <kbd>&#92;</kbd><br>Keep a test runner next to a conversation. | **Git** · <kbd>⌘</kbd> <kbd>Y</kbd><br>Follow a branch, inspect a commit or right-click to pull, push and merge. |
 
 - **Work in parallel.** Open a task in its own Git worktree with **⇧⌘T**. Use **⌘K** to find an open tab, a previous conversation or a saved prompt. Drop files and images straight into a terminal.
