@@ -14,7 +14,7 @@
   <a href="#watch-the-workflow">12-second tour</a> ·
   <a href="#on-your-iphone">iPhone companion</a> ·
   <a href="README.tr.md">Türkçe</a> ·
-  <a href="docs/releases/v0.3.0.md">Release notes</a>
+  <a href="docs/releases/v0.4.0.md">Release notes</a>
 </p>
 
 [![Kokpit on macOS showing a Claude Code session and a local hiking app preview alongside the project sidebar](docs/media/browser.png)](docs/media/browser.png)
@@ -45,14 +45,17 @@ sample project shown here.* [View stills](#inside-the-workspace)
 | --- | --- |
 | **Review** · <kbd>⌘</kbd> <kbd>D</kbd><br>Check file by file what changed since the last commit, on the branch or in one Claude turn. | **Files** · <kbd>⌘</kbd> <kbd>E</kbd><br>Read and edit code with changed lines marked, without leaving the window. |
 | [![Claude Code beside a terminal with test results](docs/media/split.png)](docs/media/split.png) | [![Branch graph and uncommitted files](docs/media/history.png)](docs/media/history.png) |
-| **Side by side** · <kbd>⌘</kbd> <kbd>&#92;</kbd><br>Keep a test runner next to a conversation. | **History** · <kbd>⌘</kbd> <kbd>Y</kbd><br>Follow a branch, inspect a commit or commit your changes. |
+| **Side by side** · <kbd>⌘</kbd> <kbd>&#92;</kbd><br>Keep a test runner next to a conversation. | **Git** · <kbd>⌘</kbd> <kbd>Y</kbd><br>Follow a branch, inspect a commit or right-click to pull, push and merge. |
 
 - **Work in parallel.** Open a task in its own Git worktree with **⇧⌘T**. Use **⌘K** to find an open tab, a previous conversation or a saved prompt. Drop files and images straight into a terminal.
+- **Manage branches.** Open the Git area with **⌘Y** and right-click a branch to check it out, pull, push, merge or rebase. **Push…** lists the commits and files before anything is sent. There is no force push.
 - **Keep accounts distinct.** Choose a default Claude account per project or a different account for a tab. Colored indicators identify the account in use.
 - **Read and edit files.** Open the file panel with **⌘E**, a file by name with **⌘P** or search the project with **⇧⌘F**. Code is highlighted and Markdown is rendered. If Claude changes a file you are editing, nothing is overwritten until you choose.
 - **Preview a change.** Open the browser with **⌘B**. Select an element to send its context to Claude. Claude can click, type and check the page itself, and you can take back control at any time.
 - **Try it on a phone.** Open iOS simulators and Android emulators in the side panel with **+**, each in its own tab. **Run** starts the project's own command, and Claude can tap, type and take screenshots on the device. iOS needs Xcode; Android needs Android Studio with a virtual device.
 - **Pick up where you left off.** Reopen project tabs and resume Claude conversations. Shell tabs start new processes. Optional saved output is read-only.
+- **Open projects on another Mac.** Add a project from another Mac to the sidebar. Its tabs run on that Mac while you see the terminal and type here. Both Macs need Kokpit and the same Tailscale network. Turn it on in **Settings → Remote access**; it is off by default.
+- **Set your own shortcuts.** Change Kokpit's shortcuts in **Settings → Shortcuts**, or set one that shows and hides Kokpit from any app.
 - **Add extensions.** An extension is a separate program that shows its status in the bottom bar, a panel of rows and buttons, and commands in **⌘K**. Turn it on in **Settings › Extensions**. See [docs/EXTENSIONS.md](docs/EXTENSIONS.md) to write one.
 
 ## On your iPhone
@@ -255,7 +258,7 @@ projects and sends nothing anywhere.
 
 ## Community
 
-[Contributing](CONTRIBUTING.md) · [Private security reports](SECURITY.md) · [macOS checks](.github/workflows/macos.yml) · [Release notes](docs/releases/v0.3.0.md)
+[Contributing](CONTRIBUTING.md) · [Private security reports](SECURITY.md) · [macOS checks](.github/workflows/macos.yml) · [Release notes](docs/releases/v0.4.0.md)
 
 For a bug report, include the Kokpit version or commit, OS version and a minimal example.
 Leave out raw terminal output, cookies, pairing codes and account details.

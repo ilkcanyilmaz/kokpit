@@ -14,7 +14,7 @@
   <a href="#patika">12 saniyelik tanıtım</a> ·
   <a href="#iphoneda">iPhone uygulaması</a> ·
   <a href="README.md">English</a> ·
-  <a href="docs/releases/v0.3.0.md#turkce">Sürüm notları</a>
+  <a href="docs/releases/v0.4.0.md#turkce">Sürüm notları</a>
 </p>
 
 [![Kokpit’te Claude Code oturumu ve yanında Patika uygulamasının yerel önizlemesi](docs/media/browser.png)](docs/media/browser.png)
@@ -43,14 +43,18 @@ web sayfası bu örnek projeye ait.*
 | --- | --- |
 | **Değişiklikler** · <kbd>⌘</kbd> <kbd>D</kbd><br>Son commit’ten beri, bütün dalda ya da tek bir Claude turunda değişenleri dosya dosya incele. | **Dosyalar** · <kbd>⌘</kbd> <kbd>E</kbd><br>Kodu pencereden çıkmadan oku ve düzenle; değişen satırlar işaretlidir. |
 | [![Claude Code’un yanında test sonuçları olan terminal](docs/media/split.png)](docs/media/split.png) | [![Dal grafiği ve commit edilmemiş dosyalar](docs/media/history.png)](docs/media/history.png) |
-| **Yan yana** · <kbd>⌘</kbd> <kbd>&#92;</kbd><br>Testleri konuşmanın yanında izle. | **Geçmiş** · <kbd>⌘</kbd> <kbd>Y</kbd><br>Bir dalı izle, commit ayrıntılarına bak ya da değişikliklerini commit et. |
+| **Yan yana** · <kbd>⌘</kbd> <kbd>&#92;</kbd><br>Testleri konuşmanın yanında izle. | **Git** · <kbd>⌘</kbd> <kbd>Y</kbd><br>Bir branch’i izle, commit ayrıntılarına bak ya da sağ tıklayıp pull, push ve merge yap. |
 
 - **Paralel çalış.** **⇧⌘T** ile yeni görev için ayrı bir Git çalışma kopyası aç. **⌘K** ile açık sekmelerde, eski konuşmalarda ve kayıtlı istemlerde ara. Dosya ve görselleri doğrudan terminale bırak.
+- **Branch’leri yönet.** **⌘Y** ile Git alanını aç; bir branch’e sağ tıklayıp checkout, pull, push, merge ya da rebase yap. **Push…**, bir şey göndermeden önce gidecek commit’leri ve dosyaları listeler. Force push yoktur.
 - **Hesapları ayır.** Projeye varsayılan bir Claude hesabı ata. Aynı projede farklı bir hesapla sekme açıp hesapları renklerinden ayırt edebilirsin.
 - **Dosyaları oku ve düzenle.** **⌘E** ile dosya panelini aç, **⌘P** ile dosyayı adından bul, **⇧⌘F** ile projede ara. Kod renklendirilir, Markdown biçimli görünür. Düzenlediğin dosyayı Claude değiştirirse sen seçene kadar hiçbir şey ezilmez.
 - **Önizlemeyi paylaş.** **⌘B** ile tarayıcıyı aç. Bir sayfa öğesini seçip Claude’a gönder. Claude sayfada kendisi de tıklayıp yazabilir ve sonucu kontrol edebilir. İstediğin anda tarayıcının kontrolünü geri al.
 - **Telefonda dene.** Yan panelde **+** ile iOS simülatörlerini ve Android emülatörlerini aç; her biri kendi sekmesinde durur. **Çalıştır** projenin kendi komutunu çalıştırır; Claude cihazda dokunabilir, yazabilir ve ekran görüntüsü alabilir. iOS için Xcode, Android için sanal cihazı olan Android Studio gerekir.
 - **Kaldığın yere dön.** Proje sekmelerini yeniden açıp Claude konuşmalarını sürdürebilirsin. Kabuk sekmeleri yeni bir süreç başlatır. İsteğe bağlı kayıt, eski çıktıyı salt okunur olarak gösterir.
+- **Başka Mac’teki projeleri aç.** Başka bir Mac’teki projeyi kenar çubuğuna ekle. Sekmeleri o Mac’te çalışır; terminali burada görür, buradan yazarsın. İki Mac’te de Kokpit kurulu olmalı ve ikisi aynı Tailscale ağında bulunmalı. **Ayarlar → Uzaktan erişim** bölümünden açılır, başta kapalıdır.
+- **Kısayollarını seç.** Kokpit’in kısayollarını **Ayarlar → Kısayollar** bölümünden değiştir ya da onu her uygulamadan gösterip gizleyen bir kısayol belirle.
+- **Eklenti ekle.** Eklenti; alt çubukta durumunu, satır ve düğmelerden oluşan bir paneli ve **⌘K** komutlarını gösteren ayrı bir programdır. **Ayarlar → Eklentiler** bölümünden açılır. Yazmak için [docs/EXTENSIONS.md](docs/EXTENSIONS.md) sayfasına (İngilizce) bak.
 
 <a id="iphoneda"></a>
 
