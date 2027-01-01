@@ -162,6 +162,16 @@ extension GitService {
             .absoluteURL.standardizedFileURL.resolvingSymlinksInPath())
     }
 
+    /// Klasör, deponun ana klasöründe değil `git worktree` ile açılmış bir kopyada mı. Submodule worktree sayılmaz.
+    static func isLinkedWorktree(_ directory: String) -> Bool {
+        guard let root = workTreeRoot(of: directory) else { return false }
+        let folder = URL(filePath: root, directoryHint: .isDirectory)
+        guard let text = try? String(contentsOf: folder.appending(path: ".git"), encoding: .utf8), text.hasPrefix("gitdir:") else { return false }
+        let path = text.dropFirst("gitdir:".count).trimmingCharacters(in: .whitespacesAndNewlines)
+        let own = URL(filePath: path, directoryHint: .isDirectory, relativeTo: folder).absoluteURL.standardizedFileURL
+        return FileManager.default.fileExists(atPath: own.appending(path: "commondir").path(percentEncoded: false))
+    }
+
     private static func plainPath(_ url: URL) -> String {
         let path = url.path(percentEncoded: false)
         return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path

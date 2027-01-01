@@ -496,6 +496,89 @@ struct HookEventTests {
         #expect(HookBridge.command(for: .stop).contains("tr -d") == false)
         #expect(HookBridge.command(for: .notification).contains("tr -d"))
     }
+
+    /// Hook'un yazdığı satır gerçek kabukla denenir: klasör gelir, alt ajanın klasörü gelmez.
+    @Test func hookClaudeunOAnkiKlasorunuYazar() throws {
+        let files = FileManager.default, folder = files.temporaryDirectory.resolvingSymlinksInPath().appending(path: "kokpit hook-\(UUID().uuidString)")
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: folder) }
+        let log = folder.appending(path: "events.log"), id = UUID()
+        func run(_ name: HookEvent.Name, _ input: String) throws -> HookEvent? {
+            try? files.removeItem(at: log)
+            let process = Process(), pipe = Pipe()
+            process.executableURL = URL(filePath: "/bin/sh")
+            process.arguments = ["-c", HookBridge.command(for: name)]
+            process.currentDirectoryURL = folder
+            process.environment = ["PATH": "/usr/bin:/bin", "KOKPIT_SESSION": id.uuidString, "KOKPIT_EVENT_FILE": log.path(percentEncoded: false)]
+            process.standardInput = pipe
+            try process.run()
+            pipe.fileHandleForWriting.write(Data(input.utf8))
+            try pipe.fileHandleForWriting.close()
+            process.waitUntilExit()
+            #expect(process.terminationStatus == 0)
+            let text = try String(contentsOf: log, encoding: .utf8)
+            #expect(text.filter { $0 == "\n" }.count == 1)
+            return HookEvent.parse(text.dropLast())
+        }
+        for name in [HookEvent.Name.userPromptSubmit, .postToolUse, .stop] {
+            let directory = try #require(try run(name, #"{"cwd":"/x","tool_response":"{\"agent_id\":\"a\"}"}"#)?.directory)
+            #expect(URL(filePath: directory).resolvingSymlinksInPath().lastPathComponent == folder.lastPathComponent)
+        }
+        let agent = try #require(try run(.postToolUse, #"{"cwd":"/x","agent_id":"a1"}"#))
+        #expect(agent.name == .postToolUse && agent.directory == nil)
+        #expect(HookEvent.parse("\(id.uuidString)\tSessionStart\t{\"cwd\":\"/tmp/a\"}")?.directory == "/tmp/a")
+        #expect(HookEvent.parse("\(id.uuidString)\tStop\tgoreli")?.directory == nil)
+    }
+
+    /// Claude oturum sırasında başka bir worktree'ye geçince Git bilgisi onu izler; sekmenin kendi klasörü değişmez.
+    @MainActor @Test func gitBilgisiClaudeunGectigiWorktreeyiIzler() async throws {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: "kokpit-gecis-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repo = root.appending(path: "repo"), tree = root.appending(path: "is"), other = root.appending(path: "baska")
+        for folder in [repo.appending(path: "alt"), other] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        func path(_ url: URL) -> String { url.path(percentEncoded: false) }
+        for (arguments, folder) in [(["init", "-q"], repo), (["init", "-q"], other),
+                                    (["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "ilk"], repo),
+                                    (["worktree", "add", "-q", path(tree), "-b", "is"], repo)] {
+            #expect(await GitService.run(arguments, in: path(folder)).ok)
+        }
+        #expect(GitService.isLinkedWorktree(path(tree)) && !GitService.isLinkedWorktree(path(repo)) && !GitService.isLinkedWorktree(path(root)))
+
+        let store = WorkspaceStore(fileURL: root.appending(path: "workspace.json"))
+        store.addProject(at: repo)
+        let id = try #require(store.addSession(.claude))
+        let treeRoot = try #require(GitService.workTreeRoot(of: path(tree)))
+        func git() throws -> String { store.gitDirectory(of: try #require(store.activeSession), in: try #require(store.selectedProject)) }
+        func work(_ name: HookEvent.Name, _ directory: String?) { store.apply(HookEvent(sessionID: id, name: name, directory: directory)) }
+        let home = try git()
+
+        work(.userPromptSubmit, path(repo.appending(path: "alt")))
+        #expect(try git() == home)
+        work(.postToolUse, path(tree))
+        #expect(try git() == treeRoot)
+        #expect(store.directory(of: try #require(store.activeSession), in: try #require(store.selectedProject)) == home)
+        #expect(store.isClaudeWorking(in: path(tree)) && !store.isClaudeWorking(in: path(repo)))
+        // Klasör bildirmeyen olay (alt ajan) yeri değiştirmez; başka bir repoya geçiş izlenmez.
+        work(.postToolUse, nil)
+        #expect(try git() == treeRoot)
+        work(.postToolUse, path(other))
+        #expect(try git() == home)
+        work(.stop, path(tree))
+        #expect(try git() == treeRoot)
+        work(.sessionEnd, nil)
+        #expect(try git() == home)
+    }
+
+    /// Bir worktree'de alınan tur görüntüsü ötekinde gösterilmez ve aralığı oradaki turla bitmez.
+    @MainActor @Test func turKaydiCalismaKopyasinaBaglidir() {
+        let log = TurnLog(), id = UUID()
+        log.append("a1", for: id, root: "/a"); log.append("b1", for: id, root: "/b"); log.append("a2", for: id, root: "/a")
+        #expect(log.range(of: 1, in: id)?.to == "a2")
+        #expect(log.range(of: 2, in: id).map { $0.to == nil } == true)
+        #expect(log.turns(of: id, in: "/yok-boyle-bir-klasor").isEmpty)
+        log.truncate(id, from: 1)
+        #expect(log.turns[id]?.map(\.tree) == ["b1"])
+    }
 }
 
 @MainActor

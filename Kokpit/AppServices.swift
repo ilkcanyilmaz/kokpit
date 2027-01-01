@@ -56,7 +56,7 @@ final class AppServices {
                     if store.preferences.recordsClaudeTurns,
                        let project = store.project(containing: event.sessionID),
                        let session = project.sessions.first(where: { $0.id == event.sessionID }) {
-                        let directory = store.directory(of: session, in: project)
+                        let directory = store.gitDirectory(of: session, in: project)
                         Task { await turns.record(sessionID: event.sessionID, directory: directory) }
                     }
                 case .sessionStart, .stop, .stopFailure: Self.refreshSummary(of: event.sessionID, in: store, after: .milliseconds(300))

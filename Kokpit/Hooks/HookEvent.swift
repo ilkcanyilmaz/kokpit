@@ -15,6 +15,8 @@ struct HookEvent: Equatable, Sendable {
 
         /// Yalnızca bildirimde Claude Code'un gönderdiği veri okunur; diğerlerinde olayın adı yeter.
         var carriesPayload: Bool { self == .notification || self == .sessionStart }
+        /// Claude'un o anki klasörü de yazılır: bir tur sırasında başka bir worktree'ye geçebilir.
+        var carriesDirectory: Bool { self == .userPromptSubmit || self == .postToolUse || self == .stop }
     }
 
     var sessionID: Session.ID
@@ -25,20 +27,26 @@ struct HookEvent: Equatable, Sendable {
     var claudeSessionID: String?
     /// Konuşmanın neden başladığı: `startup`, `resume`, `clear`, `compact`.
     var source: String?
+    /// Claude'un olay sırasında çalıştığı klasör. Alt ajanın olayında yoktur: o kendi worktree'sinde çalışıyor olabilir.
+    var directory: String?
 
     static func parse(_ line: some StringProtocol) -> HookEvent? {
         let parts = line.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
         guard parts.count >= 2, let id = UUID(uuidString: String(parts[0])), let name = Name(rawValue: String(parts[1])) else { return nil }
         var event = HookEvent(sessionID: id, name: name)
-        if parts.count == 3, let payload = try? JSONSerialization.jsonObject(with: Data(parts[2].utf8)) as? [String: Any] {
+        if parts.count == 3, name.carriesDirectory { event.directory = absolute(String(parts[2])) }
+        if parts.count == 3, name.carriesPayload, let payload = try? JSONSerialization.jsonObject(with: Data(parts[2].utf8)) as? [String: Any] {
             event.notificationType = payload["notification_type"] as? String
             event.message = payload["message"] as? String
             event.source = payload["source"] as? String
+            if name == .sessionStart { event.directory = (payload["cwd"] as? String).flatMap(absolute) }
             // Kimlik komut satırına gider; yalnızca UUID biçimindeki değer kabul edilir.
             event.claudeSessionID = (payload["session_id"] as? String).flatMap { UUID(uuidString: $0) != nil ? $0.lowercased() : nil }
         }
         return event
     }
+
+    private static func absolute(_ path: String) -> String? { path.hasPrefix("/") ? path : nil }
 }
 
 enum SessionStatus: Equatable, Sendable {

@@ -458,7 +458,7 @@ final class RemoteServer {
     private func directory(of projectID: UUID, session sessionID: UUID?) -> String? {
         guard let project = store.projects.first(where: { $0.id == projectID }) else { return nil }
         if let sessionID, let session = project.sessions.first(where: { $0.id == sessionID }) {
-            return store.directory(of: session, in: project)
+            return store.gitDirectory(of: session, in: project)
         }
         return project.path
     }

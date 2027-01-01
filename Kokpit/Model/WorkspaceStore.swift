@@ -72,6 +72,8 @@ final class WorkspaceStore {
     var onForget: ((Session.ID) -> Void)?
 
     private(set) var statuses: [Session.ID: SessionStatus] = [:]
+    /// Claude'un sekmenin açıldığı klasörden ayrılıp geçtiği, aynı reponun başka worktree'si. Saklanmaz; Claude her olayda bildirir.
+    private(set) var movedDirectories: [Session.ID: String] = [:]
     /// Claude sekmelerine verilen hook bağlamı. Testlerde ve köprü kurulamadığında `nil`.
     var hookContext: HookContext?
     /// Uygulama öndeyken etkin sekmedeki değişiklik bildirim üretmez.
@@ -486,6 +488,21 @@ final class WorkspaceStore {
 
     func directory(of session: Session, in project: Project) -> String {
         session.worktreePath ?? project.path
+    }
+
+    /// Git bilgisinin okunacağı klasör: Claude oturum sırasında başka bir worktree'ye geçtiyse orası. Konuşma kaydı ve sekmenin
+    /// yeniden açılışı `directory(of:in:)` ile bulunur; onlar sekmenin açıldığı klasöre bağlıdır.
+    func gitDirectory(of session: Session, in project: Project) -> String {
+        movedDirectories[session.id] ?? directory(of: session, in: project)
+    }
+
+    /// Alt klasöre ya da başka bir repoya geçiş sayılmaz: sekme hâlâ kendi çalışma kopyasını gösterir.
+    private func follow(_ current: String, of session: Session, in project: Project) {
+        let home = directory(of: session, in: project)
+        var moved: String?
+        if let root = GitService.workTreeRoot(of: current), let own = GitService.workTreeRoot(of: home), root != own,
+           GitService.repositoryKey(of: root) == GitService.repositoryKey(of: own) { moved = root }
+        if movedDirectories[session.id] != moved { movedDirectories[session.id] = moved }
     }
 
     func project(containing sessionID: Session.ID) -> Project? {
@@ -1100,7 +1117,7 @@ final class WorkspaceStore {
         let target = GitService.workTreeRoot(of: directory) ?? directory
         let ordered = projects.filter { $0.id == selectedProjectID } + projects.filter { $0.id != selectedProjectID }
         for project in ordered {
-            if let session = mainSessions(of: project).first(where: { GitService.workTreeRoot(of: self.directory(of: $0, in: project)) == target }) { return (project, session) }
+            if let session = mainSessions(of: project).first(where: { GitService.workTreeRoot(of: self.gitDirectory(of: $0, in: project)) == target }) { return (project, session) }
         }
         let project = ordered.first { project in
             if let root = GitService.workTreeRoot(of: project.path) { return root == target }
@@ -1113,7 +1130,7 @@ final class WorkspaceStore {
     /// Bu klasörün çalışma kopyasında, hangi proje ve sekmede olursa olsun, bir Claude çalışıyor mu. Aynı repo'nun başka bir
     /// worktree'sinde çalışan Claude sayılmaz. Repo olmayan bir üst klasörde çalışan Claude altındaki repolara dokunabilir.
     func isClaudeWorking(in directory: String) -> Bool {
-        let working = Set(liveSessions.filter { status(of: $0.session.id) == .working }.map { self.directory(of: $0.session, in: $0.project) })
+        let working = Set(liveSessions.filter { status(of: $0.session.id) == .working }.map { self.gitDirectory(of: $0.session, in: $0.project) })
         guard !working.isEmpty else { return false }
         let target = GitService.workTreeRoot(of: directory) ?? directory
         return working.contains { place in
@@ -1152,6 +1169,8 @@ final class WorkspaceStore {
         }
         guard let project = state.projects.first(where: { $0.sessions.contains { $0.id == event.sessionID } }),
               let session = project.sessions.first(where: { $0.id == event.sessionID }) else { return }
+        if let current = event.directory { follow(current, of: session, in: project) }
+        if event.name == .sessionEnd { movedDirectories[session.id] = nil }
         // Sekme, Claude'un o an açık tuttuğu konuşmayı izler: /clear ya da /resume sonrasında yeniden açılış doğru konuşmaya döner.
         if event.name == .sessionStart, let current = event.claudeSessionID, current != conversationID(of: session) {
             update(session.id) {
@@ -1667,6 +1686,7 @@ final class WorkspaceStore {
         dropInputs(of: sessionID)
         ready.remove(sessionID)
         choices[sessionID] = nil
+        movedDirectories[sessionID] = nil
         onSeen?(sessionID)
     }
 
@@ -1678,6 +1698,7 @@ final class WorkspaceStore {
         dropInputs(of: sessionID)
         ready.remove(sessionID)
         choices[sessionID] = nil
+        movedDirectories[sessionID] = nil
         initialPrompts[sessionID] = nil
         generations[sessionID, default: 0] += 1
     }
@@ -1701,6 +1722,7 @@ final class WorkspaceStore {
         statuses[sessionID] = nil
         ready.remove(sessionID)
         choices[sessionID] = nil
+        movedDirectories[sessionID] = nil
         initialPrompts[sessionID] = nil
         drafts[sessionID] = nil
         suggestions[sessionID] = nil

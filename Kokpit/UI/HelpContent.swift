@@ -309,7 +309,8 @@ enum HelpContent {
                     "Adında `/` olan branch'ler klasörlere ayrılır: `feature/giris` branch'i `feature` klasöründe `giris` olarak görünür. Remote branch'ler önce remote'un (`origin`) klasöründe toplanır. Klasörler ve Local, Remote, Tags başlıkları açılıp kapanır; hangilerinin açık olduğu repo başına hatırlanır.",
                     "Listenin üstündeki arama kutusu branch ve tag adlarında arar; arama sırasında eşleşenlerin klasörleri açık gösterilir.",
                     "Bir branch'e tıklayınca yalnızca onun geçmişi listelenir. **HEAD (current branch)** üzerinde olduğun branch'i, **All branches** hepsini birlikte gösterir.",
-                    "Etkin sekme ayrı bir worktree'deyse panel o worktree'nin branch'ini gösterir.",
+                    "Etkin sekme ayrı bir worktree'deyse panel o worktree'nin branch'ini gösterir. Claude oturum sırasında aynı reponun başka bir worktree'sine geçerse panel de oraya geçer.",
+                    "Proje adının altında etkin sekmenin branch'i ve **Ana klasör** mü **Worktree** mi olduğu yazar. Tıklayınca Git alanı açılır.",
                 ]),
                 .init(title: "Checkout", items: [
                     "Bir branch'e sağ tıklayıp **Checkout**'u seç, ya da branch'i seçip listenin üstündeki **Checkout** düğmesine bas. **Checkout and Rebase onto** branch'e geçer ve onu, üzerinde olduğun branch'in ucuna rebase eder.",

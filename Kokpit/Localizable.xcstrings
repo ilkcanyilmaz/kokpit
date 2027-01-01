@@ -84,22 +84,6 @@
         }
       }
     },
-    "%@ (en yeni)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (latest)"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (en yeni)"
-          }
-        }
-      }
-    },
     "--short" : {
       "localizations" : {
         "en" : {
@@ -1744,6 +1728,22 @@
         }
       }
     },
+    "%@\nGit alanını açmak için tıkla." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\nGit alanını açmak için tıkla."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\nClick to open the Git area."
+          }
+        }
+      }
+    },
     "%@\nSekme hesabı: %@" : {
       "localizations" : {
         "en" : {
@@ -1986,6 +1986,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · yanıtını bekliyor"
+          }
+        }
+      }
+    },
+    "%@ (en yeni)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (latest)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (en yeni)"
           }
         }
       }
@@ -8752,6 +8768,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ana hesapta paylaşılabilecek dosya veya klasör bulunamadı."
+          }
+        }
+      }
+    },
+    "Ana klasör" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ana klasör"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Main folder"
           }
         }
       }
@@ -20104,18 +20136,18 @@
         }
       }
     },
-    "Etkin sekme ayrı bir worktree'deyse panel o worktree'nin branch'ini gösterir." : {
+    "Etkin sekme ayrı bir worktree'deyse panel o worktree'nin branch'ini gösterir. Claude oturum sırasında aynı reponun başka bir worktree'sine geçerse panel de oraya geçer." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "If the active tab is in a separate worktree, the panel shows the branch of that worktree."
-          }
-        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Etkin sekme ayrı bir worktree'deyse panel o worktree'nin branch'ini gösterir."
+            "value" : "Etkin sekme ayrı bir worktree'deyse panel o worktree'nin branch'ini gösterir. Claude oturum sırasında aynı reponun başka bir worktree'sine geçerse panel de oraya geçer."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If the active tab is in a separate worktree, the panel shows that worktree's branch. If Claude moves to another worktree of the same repo during the session, the panel follows it."
           }
         }
       }
@@ -29760,6 +29792,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Proje açılınca yan panel"
+          }
+        }
+      }
+    },
+    "Proje adının altında etkin sekmenin branch'i ve **Ana klasör** mü **Worktree** mi olduğu yazar. Tıklayınca Git alanı açılır." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proje adının altında etkin sekmenin branch'i ve **Ana klasör** mü **Worktree** mi olduğu yazar. Tıklayınca Git alanı açılır."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Below the project name you see the active tab's branch and whether it is in the **Main folder** or a **Worktree**. Click it to open the Git area."
           }
         }
       }

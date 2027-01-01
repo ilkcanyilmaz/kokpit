@@ -399,7 +399,7 @@ struct ChangesTab: View {
     @State private var focused: GitRepo.ID?
     @State private var counts: [GitRepo.ID: Int] = [:]
 
-    private var directory: String { session.map { store.directory(of: $0, in: project) } ?? project.path }
+    private var directory: String { session.map { store.gitDirectory(of: $0, in: project) } ?? project.path }
     private var statusKey: String { "\(directory)|\(session.map { String(describing: store.status(of: $0.id)) } ?? "")" }
 
     var body: some View {

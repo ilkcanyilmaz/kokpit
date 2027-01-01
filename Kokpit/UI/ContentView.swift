@@ -302,8 +302,8 @@ private struct ProjectView: View {
         }
     }
 
-    /// Etkin sekmenin klasörü: ayrı çalışma kopyasındaki sekmede o kopya, yoksa proje klasörü.
-    private var activeDirectory: String { store.activeSession.map { store.directory(of: $0, in: project) } ?? project.path }
+    /// Etkin sekmenin çalışma kopyası: Claude'un o an çalıştığı worktree, yoksa sekmenin açıldığı klasör.
+    private var activeDirectory: String { store.activeSession.map { store.gitDirectory(of: $0, in: project) } ?? project.path }
 
     /// Eşik uyarısını kapatmak, sonradan gelen gerçek limit hatasını gizlemez.
     private static func adviceKey(_ session: Session, _ reason: SwitchAdvice.Reason) -> String {
@@ -456,11 +456,17 @@ private struct ProjectView: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(project.name).font(.headline).lineLimit(1)
-                Text(project.path.abbreviatingHome).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                    .help(activeDirectory)
+                    .accessibilityAddTraits(.isHeader)
+                if let head = branch.head {
+                    WorkingCopyLine(head: head, isWorktree: GitService.isLinkedWorktree(activeDirectory), directory: activeDirectory) {
+                        if project.showsHistory != true { store.toggleHistory() }
+                    }
+                } else {
+                    Text(project.path.abbreviatingHome).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                        .help(project.path)
+                }
             }
-            .help(project.path)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 4)
             SleepLockButton(lock: sleep, showsTitle: false)
                 .buttonStyle(HeaderButtonStyle())
@@ -635,6 +641,33 @@ private struct ProjectView: View {
 }
 
 /// Oturum başlığındaki düğmeler: araç çubuğu düğmeleri gibi, yuvarlak zeminli.
+/// Proje adının altındaki satır: etkin sekmenin branch'i ve repo'nun ana klasöründe mi, ayrı bir worktree'de mi olduğu.
+private struct WorkingCopyLine: View {
+    let head: HeadLabel
+    let isWorktree: Bool
+    let directory: String
+    let openGit: () -> Void
+
+    var body: some View {
+        Button(action: openGit) {
+            HStack(spacing: 4) {
+                Group { if head.isDetached { Image(systemName: "number") } else { Glyph("branch", 11) } }.accessibilityHidden(true)
+                Text(head.name).lineLimit(1).truncationMode(.middle)
+                Text(verbatim: "·").accessibilityHidden(true)
+                Text(isWorktree ? "Worktree" : "Ana klasör")
+                    .fontWeight(isWorktree ? .semibold : .regular)
+                    .foregroundStyle(isWorktree ? Surface.accent : Color.secondary)
+                    .fixedSize()
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("\(directory.abbreviatingHome)\nGit alanını açmak için tıkla.")
+    }
+}
+
 private struct HeaderButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

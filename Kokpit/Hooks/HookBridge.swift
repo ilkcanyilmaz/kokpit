@@ -42,6 +42,10 @@ final class HookBridge {
     /// Her olay için tek `printf` çağrısı: ekleme kipinde tek yazma olduğundan satırlar birbirine karışmaz.
     /// Komut her durumda 0 ile çıkar; hook hiçbir zaman Claude'u engellemez.
     nonisolated static func command(for name: HookEvent.Name) -> String {
+        if name.carriesDirectory {
+            // Hook, Claude'un o anki klasöründe çalışır. Alt ajanın olayı `agent_id` taşır; onun klasörü sekmeninki değildir.
+            return #"[ -z "$KOKPIT_EVENT_FILE" ] || { case "$(cat)" in *'"agent_id":"'*) d=;; *) d="$PWD";; esac; printf '%s\t\#(name.rawValue)\t%s\n' "$KOKPIT_SESSION" "$d" >> "$KOKPIT_EVENT_FILE"; }; exit 0"#
+        }
         let write = name.carriesPayload
             ? #"printf '%s\t\#(name.rawValue)\t%s\n' "$KOKPIT_SESSION" "$(tr -d '\n')" >> "$KOKPIT_EVENT_FILE""#
             : #"printf '%s\t\#(name.rawValue)\n' "$KOKPIT_SESSION" >> "$KOKPIT_EVENT_FILE""#

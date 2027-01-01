@@ -33,14 +33,15 @@ struct ChangesPane: View {
 
     private var sessionTurns: [Turn] {
         guard store.preferences.recordsClaudeTurns else { return [] }
-        return session.flatMap { turns.turns[$0.id] } ?? []
+        // Başka bir worktree'de alınan görüntü burada gösterilmez; geri alınsa bu klasörün dosyalarını ezerdi.
+        return session.map { turns.turns(of: $0.id, in: directory) } ?? []
     }
     private var requestedScope: ChangeScope {
         switch kind {
         case .uncommitted: return .uncommitted
         case .branch: return .branch
         case .turn:
-            guard store.preferences.recordsClaudeTurns, let session, let turnID, let range = turns.range(of: turnID, in: session.id) else { return .uncommitted }
+            guard store.preferences.recordsClaudeTurns, let session, let turnID, sessionTurns.contains(where: { $0.id == turnID }), let range = turns.range(of: turnID, in: session.id) else { return .uncommitted }
             return .turn(id: turnID, from: range.from, to: range.to)
         }
     }
@@ -69,9 +70,9 @@ struct ChangesPane: View {
     /// Dosya listesi bu genişlikten sonra farkın üstünde değil solunda durur ve yan yana görünüm açılır.
     private var isWide: Bool { width >= 860 }
 
-    private var directory: String { repository ?? session.map { store.directory(of: $0, in: project) } ?? project.path }
+    private var directory: String { repository ?? session.map { store.gitDirectory(of: $0, in: project) } ?? project.path }
     private var worktree: (path: String, branch: String)? {
-        guard let path = session?.worktreePath, let branch = session?.branch else { return nil }
+        guard let path = session?.worktreePath, let branch = session?.branch, store.movedDirectories[session?.id ?? UUID()] == nil else { return nil }
         return (path, branch)
     }
     /// Klasör ya da oturum durumu değişince (örneğin Claude bir turu bitirince) liste yenilenir.
