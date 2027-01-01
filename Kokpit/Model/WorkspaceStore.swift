@@ -952,6 +952,27 @@ final class WorkspaceStore {
         save()
     }
 
+    // MARK: Kenar çubuğunun sırası
+
+    /// Projelerin sırasını değiştirir; sekmeler çalışmayı sürdürür.
+    func arrangeProjects(_ change: (inout [Project]) -> Void) {
+        var projects = state.projects
+        change(&projects)
+        guard projects != state.projects else { return }
+        state.projects = projects
+        save()
+    }
+
+    /// Projenin sekmelerinin sırasını değiştirir. Sekmeler projeler arasında taşınmaz.
+    func arrangeSessions(of id: Project.ID, _ change: (inout [Session]) -> Void) {
+        guard let index = state.projects.firstIndex(where: { $0.id == id }) else { return }
+        var sessions = state.projects[index].sessions
+        change(&sessions)
+        guard sessions != state.projects[index].sessions else { return }
+        state.projects[index].sessions = sessions
+        save()
+    }
+
     /// Projenin sekmelerinin ortak durumu; sekmeler gizliyken proje satırında gösterilir.
     func status(of project: Project) -> SessionStatus {
         SessionStatus.summary(of: project.sessions.map { status(of: $0.id) })
@@ -1243,7 +1264,10 @@ final class WorkspaceStore {
                                    worktreePath: session.worktreePath, branch: session.branch) else { return nil }
         update(new) {
             if $0.name == nil { $0.name = session.name }
-            if !isOpen { $0.summary = session.summary }
+            if !isOpen {
+                $0.summary = session.summary
+                $0.isPinned = session.isPinned
+            }
         }
         if !isOpen { movedConversations.insert(new) }
         if !isOpen, let draft = draft?.trimmingCharacters(in: .whitespacesAndNewlines), !draft.isEmpty { drafts[new] = draft }

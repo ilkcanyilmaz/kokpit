@@ -242,16 +242,16 @@
     },
     "“%@” klasöründeki dosyalar için bir daha sorma" : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” klasöründeki dosyalar için bir daha sorma"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Don’t ask again for files in “%@”"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” klasöründeki dosyalar için bir daha sorma"
           }
         }
       }
@@ -9188,6 +9188,22 @@
         }
       }
     },
+    "Aşağı taşı" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aşağı taşı"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move down"
+          }
+        }
+      }
+    },
     "Ayar değiştirilemedi: %@" : {
       "localizations" : {
         "en" : {
@@ -14180,16 +14196,16 @@
     },
     "Claude “%@” dosyasını %@ sitesine yüklesin mi?" : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude “%1$@” dosyasını %2$@ sitesine yüklesin mi?"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Let Claude upload “%1$@” to %2$@?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude “%1$@” dosyasını %2$@ sitesine yüklesin mi?"
           }
         }
       }
@@ -15012,16 +15028,16 @@
     },
     "Claude proje klasöründeki ve buraya eklediğin klasörlerdeki dosyaları açık sayfaya sormadan yükleyebilir. Başka bir klasördeki dosya için her seferinde sana sorar. Gizli dosya ve klasörler her zaman reddedilir." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude proje klasöründeki ve buraya eklediğin klasörlerdeki dosyaları açık sayfaya sormadan yükleyebilir. Başka bir klasördeki dosya için her seferinde sana sorar. Gizli dosya ve klasörler her zaman reddedilir."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude can upload files from the project folder and from the folders you add here to the open page without asking. For a file in any other folder it asks you each time. Hidden files and folders are always refused."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude proje klasöründeki ve buraya eklediğin klasörlerdeki dosyaları açık sayfaya sormadan yükleyebilir. Başka bir klasördeki dosya için her seferinde sana sorar. Gizli dosya ve klasörler her zaman reddedilir."
           }
         }
       }
@@ -17884,16 +17900,16 @@
     },
     "Dosya proje klasörünün dışında:\n%@" : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dosya proje klasörünün dışında:\n%@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The file is outside the project folder:\n%@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dosya proje klasörünün dışında:\n%@"
           }
         }
       }
@@ -24744,6 +24760,22 @@
         }
       }
     },
+    "Kenar çubuğunda projeleri ve sekmeleri sürükleyerek sırala; sekme kendi projesinin içinde taşınır. Sağ tıklayıp **Sabitle** dersen proje listenin, sekme projesinin en üstünde kalır." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kenar çubuğunda projeleri ve sekmeleri sürükleyerek sırala; sekme kendi projesinin içinde taşınır. Sağ tıklayıp **Sabitle** dersen proje listenin, sekme projesinin en üstünde kalır."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag projects and tabs in the sidebar to reorder them; a tab moves within its own project. Right-click and choose **Pin** to keep a project at the top of the list, or a tab at the top of its project."
+          }
+        }
+      }
+    },
     "Kenar çubuğunda projenin yanındaki oka tıklayınca altındaki sekmeler gizlenir. Gizliyken projenin yanındaki simge, sekmelerinden en çok ilgi isteyenin durumunu gösterir." : {
       "localizations" : {
         "en" : {
@@ -31516,6 +31548,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "saat %@ isteminden sonra değişenler."
+          }
+        }
+      }
+    },
+    "Sabitle" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sabitle"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pin"
+          }
+        }
+      }
+    },
+    "Sabitlemeyi kaldır" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sabitlemeyi kaldır"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unpin"
+          }
+        }
+      }
+    },
+    "Sabitlendi" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sabitlendi"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinned"
           }
         }
       }
@@ -39000,6 +39080,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yorum Satırı Yap ya da Kaldır"
+          }
+        }
+      }
+    },
+    "Yukarı taşı" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yukarı taşı"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move up"
           }
         }
       }

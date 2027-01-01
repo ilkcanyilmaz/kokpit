@@ -116,9 +116,13 @@ struct SessionNameTests {
             let id = try #require(store.addSession(.claude, account: store.account(nil).id))
             store.setSummary("Fatura ekranını düzelt", for: id)
             if let name { store.rename(id, to: name) }
+            let project = try #require(store.selectedProject?.id)
+            store.arrangeSessions(of: project) { $0.setPinned(true, id: id) }
             try "{}\n".write(to: source.appending(path: "\(id.uuidString.lowercased()).jsonl"), atomically: true, encoding: .utf8)
             let new = try #require(store.continueSession(id, with: work, home: folder))
             #expect(new != id && title(new) == name ?? "Fatura ekranını düzelt")
+            // Sabitlenen sekmenin yerine geçen sekme de sabitlidir.
+            #expect(store.selectedProject?.sessions.first { $0.id == new }?.isPinned == true)
             try start(new, conversation: UUID().uuidString, source: "resume")
             #expect(title(new) == name ?? "Fatura ekranını düzelt")
         }

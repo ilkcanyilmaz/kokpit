@@ -39,6 +39,7 @@ enum HelpContent {
                     "Sekmenin adını Claude'un konuşmaya verdiği başlık belirler. **Yeniden adlandır…** ile verdiğin ad kalıcıdır: yeni iletiler, hesap değişikliği ve yeniden başlatma onu değiştirmez. Adı boş kaydedersen sekme otomatik adına döner. Kenar çubuğundaki ve yan paneldeki sekmelerde de sağ tıkla açılır.",
                     "⌘W odağın bulunduğu sekmeyi kapatır: ana alandaki ya da yan paneldeki terminali, tarayıcıdaysan tarayıcı sekmesini, Dosyalar'daysan açık dosyayı. Çalışan ya da seni bekleyen sekme kapanmadan önce sorulur.",
                     "Kenar çubuğunda projenin yanındaki oka tıklayınca altındaki sekmeler gizlenir. Gizliyken projenin yanındaki simge, sekmelerinden en çok ilgi isteyenin durumunu gösterir.",
+                    "Kenar çubuğunda projeleri ve sekmeleri sürükleyerek sırala; sekme kendi projesinin içinde taşınır. Sağ tıklayıp **Sabitle** dersen proje listenin, sekme projesinin en üstünde kalır.",
                     "Bir simgenin adını ve ne işe yaradığını görmek için imleci üzerinde beklet.",
                     "Projeyi listeden kaldırmak açık sekmelerini kapatır; klasördeki dosyalara dokunulmaz.",
                 ]),

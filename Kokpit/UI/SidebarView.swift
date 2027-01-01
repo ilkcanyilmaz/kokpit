@@ -91,11 +91,13 @@ struct SidebarView: View {
                             ForEach(project.sessions) { session in
                                 sessionRow(session, in: project)
                             }
+                            .onMove { rows, offset in store.arrangeSessions(of: project.id) { $0.moveRows(rows, to: offset) } }
                         } label: {
                             projectRow(project)
                         }
                     }
                 }
+                .onMove { rows, offset in store.arrangeProjects { $0.moveRows(rows, to: offset) } }
                 ForEach(store.remoteProjects) { link in
                     remoteProject(link)
                 }
@@ -237,6 +239,7 @@ struct SidebarView: View {
                     .foregroundStyle(account.tint.color)
                     .lineLimit(1)
             }
+            if project.isPinned == true { pin }
             // Sekmeler gizliyken durumları kaybolmasın: en önemlisi proje satırında görünür.
             if project.isCollapsed == true {
                 StatusIcon(status: store.status(of: project))
@@ -254,6 +257,8 @@ struct SidebarView: View {
                     store.setCollapsed(project.isCollapsed != true, for: project.id)
                 }
             }
+            Divider()
+            arrangeMenu(project.id, in: store.projects) { store.arrangeProjects($0) }
             Divider()
             Button("Projeyi listeden kaldır…", role: .destructive) { projectToRemove = project }
         }
@@ -295,6 +300,7 @@ struct SidebarView: View {
                     .help(branch)
                     .accessibilityLabel("Ayrı çalışma kopyası, dal \(branch)")
             }
+            if session.isPinned == true { pin }
             StatusIcon(status: store.status(of: session.id))
         }
         .tag(Item.session(project.id, session.id))
@@ -302,8 +308,24 @@ struct SidebarView: View {
         .contextMenu {
             Button("Yeniden adlandır…") { store.sessionRenaming = session.id }
             Divider()
+            arrangeMenu(session.id, in: project.sessions) { store.arrangeSessions(of: project.id, $0) }
+            Divider()
             Button("Sekmeyi kapat") { store.requestClose(session.id) }
         }
+    }
+
+    private var pin: some View {
+        Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(.secondary)
+            .help("Sabitlendi").accessibilityLabel("Sabitlendi")
+    }
+
+    /// Sağ tık menüsünün sabitleme ve sıra düğmeleri; proje ve sekme satırlarında ortaktır.
+    @ViewBuilder
+    private func arrangeMenu<Row: Pinnable>(_ id: Row.ID, in rows: [Row], arrange: @escaping ((inout [Row]) -> Void) -> Void) -> some View {
+        let isPinned = rows.first { $0.id == id }?.isPinned == true
+        Button(isPinned ? "Sabitlemeyi kaldır" : "Sabitle") { arrange { $0.setPinned(!isPinned, id: id) } }
+        Button("Yukarı taşı") { arrange { $0.step(id, by: -1) } }.disabled(!rows.canStep(id, by: -1))
+        Button("Aşağı taşı") { arrange { $0.step(id, by: 1) } }.disabled(!rows.canStep(id, by: 1))
     }
 }
 

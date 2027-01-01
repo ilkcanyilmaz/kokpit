@@ -79,6 +79,8 @@ struct Session: Identifiable, Codable, Hashable, Sendable {
     var startupCommand: String?
     /// Bu sekmede en son seçilen görünüm; `nil` ise ayarlardaki varsayılan geçerlidir.
     var view: SessionViewMode?
+    /// Projesinin en üstünde mi durur. `nil`: hayır.
+    var isPinned: Bool?
 
     var defaultTitle: String {
         switch kind {
@@ -117,6 +119,8 @@ struct Project: Identifiable, Codable, Hashable, Sendable {
     var activeFile: String?
     /// Kenar çubuğunda sekmeleri gizli mi. `nil`: açık.
     var isCollapsed: Bool?
+    /// Listenin en üstünde mi durur. `nil`: hayır.
+    var isPinned: Bool?
 }
 
 /// Terminale gönderilecek yazı. `submit` doğruysa ardından Return basılır (yalnızca kullanıcının seçtiği komutlar için).
