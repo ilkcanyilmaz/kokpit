@@ -84,6 +84,22 @@
         }
       }
     },
+    "%@ (en yeni)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (latest)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (en yeni)"
+          }
+        }
+      }
+    },
     "--short" : {
       "localizations" : {
         "en" : {
@@ -10170,6 +10186,22 @@
         }
       }
     },
+    "Bazı sekmeler yeni hesaba geçirilemedi ve eski hesapta kaldı. Nedeni Mac'in ekranında yazıyor." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazı sekmeler yeni hesaba geçirilemedi ve eski hesapta kaldı. Nedeni Mac'in ekranında yazıyor."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some tabs could not switch to the new account and stayed on the old one. The reason is shown on the Mac's screen."
+          }
+        }
+      }
+    },
     "Beklenmeyen bir dosya yolu var; hiçbir şey değiştirilmedi." : {
       "localizations" : {
         "en" : {
@@ -10694,6 +10726,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Birden çok Claude hesabını yan yana kullanabilirsin. Her hesabın kendi Claude Code klasörü ve girişi vardır."
+          }
+        }
+      }
+    },
+    "Birden çok hesabın varsa proje adının yanındaki hesap adına dokunup projenin hesabını değiştir; aynı menü sekmenin **⋯** menüsünde de var. Başka hesapla açık Claude sekmesi varsa konuşmayı taşımak, yeni konuşma başlatmak ya da yalnızca yeni sekmeleri o hesapla açmak arasında seçersin. Claude çalışıyorsa sekme turu bitince geçer; o zamana kadar telefondan vazgeçebilirsin." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Birden çok hesabın varsa proje adının yanındaki hesap adına dokunup projenin hesabını değiştir; aynı menü sekmenin **⋯** menüsünde de var. Başka hesapla açık Claude sekmesi varsa konuşmayı taşımak, yeni konuşma başlatmak ya da yalnızca yeni sekmeleri o hesapla açmak arasında seçersin. Claude çalışıyorsa sekme turu bitince geçer; o zamana kadar telefondan vazgeçebilirsin."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you have more than one account, tap the account name next to a project to change the project's account; the same menu is in a tab's **⋯** menu. If Claude tabs are open with another account, you choose between moving the conversation, starting a new one, or using the account only for new tabs. If Claude is working, the tab switches when its turn ends; until then you can cancel from the phone."
           }
         }
       }
@@ -29872,6 +29920,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Proje klasörü kendisi Git reposu değilse ama altında repolar varsa (en çok üç kat aşağıda), Git paneli hepsini birlikte gösterir. Bağımlılık ve derleme klasörleriyle `git worktree` kopyaları atlanır."
+          }
+        }
+      }
+    },
+    "Proje ya da hesap Mac'te artık yok; hesap değiştirilmedi." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proje ya da hesap Mac'te artık yok; hesap değiştirilmedi."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The project or account is no longer on the Mac; the account was not changed."
           }
         }
       }

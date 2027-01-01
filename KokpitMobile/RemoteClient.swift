@@ -28,6 +28,10 @@ final class RemoteClient {
     private(set) var problem: ConnectionProblem?
     private(set) var snapshot = RemoteSnapshot()
     private(set) var pairing: RemotePairing?
+    /// Mac'in tanıdığı sonradan eklenmiş istekler; eski Mac tanımadığı iletide bağlantıyı kapatır.
+    private(set) var features: Set<String> = []
+    /// Hesap telefondan değiştirilebilir mi: Mac destekliyor ve geçilecek başka hesap var.
+    var canSwitchAccounts: Bool { features.contains(RemoteProtocol.accountFeature) && snapshot.accounts.count > 1 }
     /// Bu Mac'in Tailscale'ine göre ağdaki diğer Mac'ler; eşleştirme ekranında önerilir.
     private(set) var nearby: [RemotePeer] = []
     var notice: String?
@@ -276,7 +280,8 @@ final class RemoteClient {
 
     private func handle(_ message: ServerMessage) {
         switch message {
-        case .welcome:
+        case .welcome(_, _, let features):
+            self.features = Set(features ?? [])
             phase = .connected
             problem = nil
             retry?.cancel()

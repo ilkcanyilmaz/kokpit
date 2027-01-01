@@ -23,7 +23,7 @@ final class DemoServer {
             power: RemotePower(keepAwake: true),
             projects: [
                 RemoteProject(id: patika, name: "Patika", path: "~/Projects/Patika", accountID: studio, selectedSessionID: routeCard, sessions: [
-                    session(routeCard, claude: true, String(localized: "Rota kartı"), .waiting, account: studio, model: "sonnet",
+                    session(routeCard, claude: true, String(localized: "Rota kartı"), .waiting, account: studio, model: "claude-sonnet-5-6",
                             prompt: RemotePrompt(text: String(localized: "Bash command\nnpm run build\nÜretim paketini derle\nDo you want to proceed?"), options: [
                                 .init(key: "1", label: "Yes"),
                                 .init(key: "2", label: "Yes, and don't ask again for npm run build commands in ~/Projects/Patika"),
@@ -34,10 +34,10 @@ final class DemoServer {
                     session(devServer, claude: false, "Terminal", .working),
                 ]),
                 RemoteProject(id: pusula, name: "Pusula", path: "~/Projects/Pusula", accountID: lab, selectedSessionID: mapLayer, sessions: [
-                    session(mapLayer, claude: true, String(localized: "Harita katmanı"), .working, account: lab, model: "opus"),
+                    session(mapLayer, claude: true, String(localized: "Harita katmanı"), .working, account: lab, model: "claude-opus-5-6"),
                 ]),
                 RemoteProject(id: fener, name: "Fener", path: "~/Projects/Fener", accountID: studio, selectedSessionID: palette, sessions: [
-                    session(palette, claude: true, String(localized: "Renk paleti"), .done, account: studio, model: "sonnet",
+                    session(palette, claude: true, String(localized: "Renk paleti"), .done, account: studio, model: "claude-sonnet-5-6",
                             suggestion: String(localized: "Koyu tema için de kontrast testleri ekle")),
                 ]),
             ],
@@ -52,7 +52,8 @@ final class DemoServer {
                 ], limitsFetchedAt: now - 4),
             ],
             selectedProjectID: patika,
-            models: ["sonnet", "opus", "haiku"],
+            models: ["fable", "opus", "sonnet", "haiku"],
+            modelVersions: ["claude-fable-5-2", "claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-haiku-5-5"],
             efforts: [String(localized: "düşük"), String(localized: "orta"), String(localized: "yüksek")])
     }
 
@@ -73,7 +74,7 @@ final class DemoServer {
 
     /// Bağlantı kurulmuş gibi ilk iletiler.
     var greeting: [ServerMessage] {
-        [.welcome(version: RemoteProtocol.version, macName: snapshot.macName), .snapshot(snapshot)]
+        [.welcome(version: RemoteProtocol.version, macName: snapshot.macName, features: [RemoteProtocol.accountFeature]), .snapshot(snapshot)]
     }
 
     /// Telefonun iletisine Mac'in vereceği yanıtlar. Komutlar (istem, tuş, sekme açma) demoda bir şey değiştirmez.
@@ -93,6 +94,30 @@ final class DemoServer {
         case .setKeepAwake(let on):
             // Uyku ayarı demoda da değişir: denetimler ekran görüntüsünde gerçekteki gibi davransın.
             snapshot.power = RemotePower(keepAwake: on)
+            return [.snapshot(snapshot)]
+        case .setAccount(let project, let account, let tabs):
+            // Mac gibi: boştaki sekme hemen, çalışan turu bitince geçer.
+            guard let index = snapshot.projects.firstIndex(where: { $0.id == project }) else { return [] }
+            snapshot.projects[index].accountID = account
+            for position in snapshot.projects[index].sessions.indices where snapshot.projects[index].sessions[position].isClaude {
+                let session = snapshot.projects[index].sessions[position]
+                if session.accountID == account {
+                    snapshot.projects[index].sessions[position].pendingAccountID = nil
+                } else if tabs != .newTabsOnly {
+                    if session.isBusy {
+                        snapshot.projects[index].sessions[position].pendingAccountID = account
+                    } else {
+                        snapshot.projects[index].sessions[position].accountID = account
+                    }
+                }
+            }
+            return [.snapshot(snapshot)]
+        case .cancelAccountSwitch(let session):
+            for index in snapshot.projects.indices {
+                for position in snapshot.projects[index].sessions.indices where snapshot.projects[index].sessions[position].id == session {
+                    snapshot.projects[index].sessions[position].pendingAccountID = nil
+                }
+            }
             return [.snapshot(snapshot)]
         case .sleepNow:
             return [.notice(text: String(localized: "Bu bir demo: Mac uyutulmadı."))]

@@ -126,8 +126,13 @@ struct BottomBar: View {
                 rule
             }
             Menu {
-                Picker("Model", selection: Binding { model.map(Self.alias) ?? "" } set: { store.setModel($0, for: session.id) }) {
-                    ForEach(ClaudeOption.models, id: \.self) { Text(ClaudeOption.modelLabel($0)).tag($0) }
+                Picker("Model", selection: Binding { ModelName.selection(model, aliases: ClaudeOption.models, versions: ClaudeOption.versions) ?? "" } set: { store.setModel($0, for: session.id) }) {
+                    ForEach(ModelName.families(aliases: ClaudeOption.models, versions: ClaudeOption.versions), id: \.alias) { family in
+                        Section {
+                            Text("\(ModelName.label(family.alias)) (en yeni)").tag(family.alias)
+                            ForEach(family.versions, id: \.self) { Text(ModelName.label($0)).tag($0) }
+                        }
+                    }
                 }
                 .pickerStyle(.inline)
             } label: { Text(model.map(ClaudeOption.modelLabel) ?? String(localized: "Model")) }
@@ -163,10 +168,5 @@ struct BottomBar: View {
                 .disabled(!canChange)
                 .help(canChange ? help : String(localized: "Claude bu sekmede giriş satırındayken değiştirilebilir: açılırken, çalışırken ya da yanıt beklerken değil."))
         }
-    }
-
-    /// "claude-opus-5-5" → "opus"; menüde seçili satırı işaretlemek için.
-    private static func alias(_ model: String) -> String {
-        ClaudeOption.models.first { model.lowercased().contains($0) } ?? model
     }
 }

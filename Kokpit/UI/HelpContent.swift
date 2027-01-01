@@ -262,6 +262,7 @@ enum HelpContent {
                     "Claude sekmeleri **Konuşma** görünümünde açılır: istemler ve yanıtlar yerel metin olarak gelir, kaydırma telefonda kalır ve Mac'teki terminal daralmaz. Yanıtlar kayda yazıldıkça belirir. İzin dışındaki seçim ekranları için üstten **Terminal**'e geç.",
                     "**⋯ › Çıktıyı metin olarak aç** (terminal görünümünde) çıktıyı düz metin olarak gösterir: metin seçilip kopyalanabilir, yazı boyutu ayarlanabilir. Açıldığı andaki çıktıdır, canlı değildir.",
                     "Telefon bir sekmeyi izlerken Mac'teki terminal telefonun genişliğine daralır ki satırlar telefonda okunabilsin; sekmenin altında bunu söyleyen bir not çıkar. Telefon sekmeden çıkınca ya da bağlantı kopunca terminal eski boyutuna döner. Telefondaki **⋯** menüsünden kapatılabilir.",
+                    "Birden çok hesabın varsa proje adının yanındaki hesap adına dokunup projenin hesabını değiştir; aynı menü sekmenin **⋯** menüsünde de var. Başka hesapla açık Claude sekmesi varsa konuşmayı taşımak, yeni konuşma başlatmak ya da yalnızca yeni sekmeleri o hesapla açmak arasında seçersin. Claude çalışıyorsa sekme turu bitince geçer; o zamana kadar telefondan vazgeçebilirsin.",
                     "Erişim açıldığında zaten açık olan sekmelerin önceki çıktısı telefonda görünmez; yeni gelen çıktı görünür.",
                     "Kokpit'in içindeki Tailscale yalnızca uygulama açıkken çalışır. Uygulamaya döndüğünde bağlantı kendiliğinden yeniden kurulur; bu birkaç saniye sürebilir.",
                 ]),

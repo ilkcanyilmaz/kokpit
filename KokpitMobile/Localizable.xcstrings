@@ -4,6 +4,22 @@
     "" : {
       "shouldTranslate" : false
     },
+    "%@ (en yeni)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (latest)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (en yeni)"
+          }
+        }
+      }
+    },
     "%@ projesinde yeni sekme" : {
       "localizations" : {
         "tr" : {
@@ -16,6 +32,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "New tab in %@"
+          }
+        }
+      }
+    },
+    "%@ projesinin hesabı: %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ projesinin hesabı: %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account of project %1$@: %2$@"
           }
         }
       }
@@ -64,6 +96,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld%%"
+          }
+        }
+      }
+    },
+    "%%%lld dolu" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%%%lld dolu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%% used"
           }
         }
       }
@@ -192,6 +240,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No open tabs"
+          }
+        }
+      }
+    },
+    "Açık sekmeler de %@ hesabına geçsin mi?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açık sekmeler de %@ hesabına geçsin mi?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch open tabs to %@ too?"
           }
         }
       }
@@ -692,6 +756,22 @@
         }
       }
     },
+    "Bu projede başka hesapla açık Claude sekmesi: %lld. Geçen sekmede Claude yeniden başlatılır." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu projede başka hesapla açık Claude sekmesi: %lld. Geçen sekmede Claude yeniden başlatılır."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude tabs open with another account in this project: %lld. Claude restarts in the tabs that switch."
+          }
+        }
+      }
+    },
     "Bu sekmede henüz gösterilecek metin yok." : {
       "localizations" : {
         "tr" : {
@@ -784,6 +864,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Working"
+          }
+        }
+      }
+    },
+    "Çalışan ya da yanıt bekleyen sekme, turu bitince geçer." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çalışan ya da yanıt bekleyen sekme, turu bitince geçer."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A tab that is working or waiting for an answer switches when its turn ends."
           }
         }
       }
@@ -2244,6 +2340,38 @@
         }
       }
     },
+    "Konuşmayı taşı" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konuşmayı taşı"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move the conversation"
+          }
+        }
+      }
+    },
+    "Konuşmayı taşırsan Claude Code ilk açılışta onay ister: Terminal görünümünde \"Copy to … and continue\" seç." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konuşmayı taşırsan Claude Code ilk açılışta onay ister: Terminal görünümünde \"Copy to … and continue\" seç."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you move the conversation, Claude Code asks for confirmation when it first opens: choose \"Copy to … and continue\" in the Terminal view."
+          }
+        }
+      }
+    },
     "Kopyala" : {
       "localizations" : {
         "tr" : {
@@ -2624,6 +2752,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connecting to the Mac…"
+          }
+        }
+      }
+    },
+    "Mac'e bağlı değilsin; hesap değiştirilmedi." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac'e bağlı değilsin; hesap değiştirilmedi."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are not connected to the Mac; the account was not changed."
           }
         }
       }
@@ -3168,6 +3312,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Project, tab, account or model"
+          }
+        }
+      }
+    },
+    "Projenin hesabı" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projenin hesabı"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project account"
           }
         }
       }
@@ -3956,6 +4116,38 @@
         }
       }
     },
+    "Tur bitince %@ hesabına geçecek" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tur bitince %@ hesabına geçecek"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switches to %@ when the turn ends"
+          }
+        }
+      }
+    },
+    "Tur bitince: %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tur bitince: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the turn ends: %@"
+          }
+        }
+      }
+    },
     "Uygulamadaki Tailscale henüz ağa bağlı değil." : {
       "localizations" : {
         "tr" : {
@@ -4052,6 +4244,22 @@
         }
       }
     },
+    "Yalnızca yeni sekmeler" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca yeni sekmeler"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New tabs only"
+          }
+        }
+      }
+    },
     "Yanıt bekliyor" : {
       "localizations" : {
         "tr" : {
@@ -4112,6 +4320,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Decrease font size"
+          }
+        }
+      }
+    },
+    "Yeni konuşma başlat" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni konuşma başlat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start a new conversation"
+          }
+        }
+      }
+    },
+    "Yeni konuşma başlatırsan Claude öncekini bilmez; eski konuşma eski hesabın geçmişinde kalır." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni konuşma başlatırsan Claude öncekini bilmez; eski konuşma eski hesabın geçmişinde kalır."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you start a new conversation, Claude does not know the previous one; the old conversation stays in the old account's history."
           }
         }
       }

@@ -9,11 +9,13 @@ enum RemoteProtocol {
     static let acceptedVersions = 1...version
     /// Bu Mac'in sonradan eklenen istekleri; `welcome` ile bildirilir. Eski Kokpit tanımadığı iletide bağlantıyı kapatır,
     /// bu yüzden bunlar yalnızca karşı Mac bildirdiyse gönderilir. Sürüm yükseltilmez: eski Mac yeni sürümü reddederdi.
-    static let macFeatures = [changesFeature, restartFeature]
+    static let macFeatures = [changesFeature, restartFeature, accountFeature]
     /// `changes` ve `fileDiff`.
     static let changesFeature = "changes"
     /// `restartSession`.
     static let restartFeature = "restart"
+    /// `setAccount` ve `cancelAccountSwitch`.
+    static let accountFeature = "account"
     static let defaultPort: UInt16 = 47615
     /// Sekme başına saklanan son çıktı; sonradan bağlanan telefon ekranı bununla kurar.
     static let replayLimit = 384 * 1024
@@ -79,6 +81,8 @@ struct RemoteSession: Codable, Equatable, Sendable, Identifiable {
     /// Claude Code'un giriş satırında önerdiği sonraki istem; Mac ekrandan okuyabildiyse.
     var suggestion: String?
     var accountID: UUID?
+    /// Claude çalışırken istenen hesap geçişinin hedefi; tur bitince geçilir.
+    var pendingAccountID: UUID? = nil
     var model: String?
     var effort: String?
     /// Süreç çalışıyor mu (sekme açılmış ve kapanmamış).
@@ -92,6 +96,8 @@ struct RemoteSession: Codable, Equatable, Sendable, Identifiable {
     var conversationID: String? = nil
 
     var isClaude: Bool { kind == "claude" }
+    /// Tur sürüyor ya da soru bekliyor: hesap geçişi tur bitimine kalır.
+    var isBusy: Bool { status == .working || status == .waiting }
 }
 
 struct RemoteProject: Codable, Equatable, Sendable, Identifiable {
@@ -101,6 +107,21 @@ struct RemoteProject: Codable, Equatable, Sendable, Identifiable {
     var accountID: UUID?
     var selectedSessionID: UUID?
     var sessions: [RemoteSession] = []
+
+    /// Verilen hesaptan başka bir hesapla açık Claude sekmeleri.
+    func sessionsToMove(to account: UUID) -> [RemoteSession] {
+        sessions.filter { $0.isClaude && $0.accountID != account }
+    }
+}
+
+/// Projenin hesabı değişince başka hesapla açık Claude sekmelerine ne olacağı.
+enum RemoteAccountMove: String, Codable, Sendable {
+    /// Konuşma yeni hesaba taşınır ve orada sürer.
+    case move
+    /// Sekme yeni hesapta yeni bir konuşmayla başlar.
+    case fresh
+    /// Açık sekmelere dokunulmaz; yalnızca yeni sekmeler bu hesapla açılır.
+    case newTabsOnly
 }
 
 /// Mac'in uyku durumu: "Hep uyanık" ayarı (uyku kilidi) ve değiştirilmekte olup olmadığı.
@@ -122,6 +143,8 @@ struct RemoteSnapshot: Codable, Equatable, Sendable {
     var accounts: [RemoteAccount] = []
     var selectedProjectID: UUID?
     var models: [String] = []
+    /// Seçilebilen model sürümleri ("claude-opus-5-6"). `nil`: eski Mac; yalnızca `models`taki takma adlar seçilir.
+    var modelVersions: [String]? = nil
     var efforts: [String] = []
 
     func session(_ id: UUID) -> RemoteSession? {
@@ -211,6 +234,10 @@ enum ClientMessage: Codable, Equatable, Sendable {
     /// Claude sekmesini yeniden başlatır; Claude konuşmayı kayıttan sürdürür (konuşma başka Mac'te ilerlediyse).
     /// Claude çalışırken yapılmaz. Yanıt `ServerMessage.restarted`.
     case restartSession(session: UUID)
+    /// Projenin hesabını değiştirir; `tabs` açık Claude sekmelerine ne olacağını söyler. Çalışan sekme turu bitince geçer.
+    case setAccount(project: UUID, account: UUID, tabs: RemoteAccountMove)
+    /// Sekmenin tur bitimini bekleyen hesap geçişinden vazgeçer.
+    case cancelAccountSwitch(session: UUID)
 }
 
 enum ServerMessage: Codable, Equatable, Sendable {

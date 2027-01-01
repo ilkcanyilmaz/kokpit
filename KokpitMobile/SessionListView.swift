@@ -9,6 +9,7 @@ struct SessionListView: View {
     @State private var confirmsSleep = false
     @State private var showsTailnet = false
     @State private var showsUsage = false
+    @State private var accountChange: AccountChange?
     @State private var query = ""
     @State private var searching = false
     @State private var filter: RemoteSession.Status?
@@ -22,7 +23,7 @@ struct SessionListView: View {
                 guard filter == nil || (session.isRunning && session.status == filter) else { return false }
                 return matches || session.title.localizedStandardContains(term)
                     || client.snapshot.account(session.accountID)?.name.localizedStandardContains(term) == true
-                    || session.model?.localizedStandardContains(term) == true
+                    || session.model.map(ModelName.label)?.localizedStandardContains(term) == true
             }
             return result.sessions.isEmpty && (!matches || filter != nil) ? nil : result
         }
@@ -39,6 +40,7 @@ struct SessionListView: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: UUID.self) { SessionView(client: client, sessionID: $0) }
             .toolbar { controls }
+            .accountChangeAlert($accountChange, client: client)
             .sheet(isPresented: $showsUsage) { UsageView(client: client) }
             .alert("Kokpit", isPresented: Binding { client.notice != nil } set: { if !$0 { client.notice = nil } }) {
                 Button("Tamam") { client.notice = nil }
@@ -161,7 +163,8 @@ struct SessionListView: View {
                     }
                     ForEach(project.sessions) { session in
                         NavigationLink(value: session.id) {
-                            SessionRow(session: session, account: client.snapshot.account(session.accountID))
+                            SessionRow(session: session, account: client.snapshot.account(session.accountID),
+                                       pendingAccount: client.snapshot.account(session.pendingAccountID))
                         }
                     }
                 } header: {
@@ -169,6 +172,21 @@ struct SessionListView: View {
                         Glyph("folder", 19).foregroundStyle(Surface.accent)
                         Text(project.name).font(.headline).foregroundStyle(Color.primary)
                         Spacer()
+                        if client.canSwitchAccounts, let account = client.snapshot.account(project.accountID) {
+                            Menu {
+                                AccountButtons(client: client, project: project, change: $accountChange)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(account.name).lineLimit(1)
+                                    Image(systemName: "chevron.down").font(.caption2.bold())
+                                }
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(Surface.accountColor(account.tint))
+                                .frame(minHeight: 44).contentShape(Rectangle())
+                            }
+                            .accessibilityLabel("\(project.name) projesinin hesabı: \(account.name)")
+                            .disabled(client.phase != .connected)
+                        }
                         Menu {
                             Button("Claude oturumu", image: .kpAgent) { client.send(.newSession(project: project.id, kind: "claude")) }
                             Button("Terminal", image: .kpTerminal) { client.send(.newSession(project: project.id, kind: "shell")) }
@@ -294,6 +312,8 @@ struct SessionListView: View {
 struct SessionRow: View {
     let session: RemoteSession
     let account: RemoteAccount?
+    /// Tur bitince geçilecek hesap.
+    var pendingAccount: RemoteAccount?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -307,18 +327,23 @@ struct SessionRow: View {
                 if session.status != .idle || !session.isRunning {
                     Text(session.statusLabel).font(.caption.weight(.semibold)).foregroundStyle(session.statusColor)
                 }
+                if let pendingAccount {
+                    Label("Tur bitince: \(pendingAccount.name)", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.caption).foregroundStyle(Surface.accountColor(pendingAccount.tint))
+                }
             }
         }
         .padding(.vertical, 5)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(session.title), \(session.isClaude ? "Claude" : "Terminal"), \(subtitle), \(session.statusLabel)")
+        .accessibilityValue(pendingAccount.map { Text("Tur bitince: \($0.name)") } ?? Text(verbatim: ""))
     }
 
     private var subtitle: String {
         if session.isRunning && session.status == .waiting,
            let message = session.prompt?.text ?? session.waitingText, !message.isEmpty { return message }
         guard session.isClaude else { return "Terminal" }
-        return [account?.name ?? "Claude", session.model].compactMap { $0 }.joined(separator: " · ")
+        return [account?.name ?? "Claude", session.model.map(ModelName.label)].compactMap { $0 }.joined(separator: " · ")
     }
 }
 

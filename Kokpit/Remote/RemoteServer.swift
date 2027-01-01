@@ -415,12 +415,40 @@ final class RemoteServer {
             let accepted = session?.kind == .claude && store.isRunning(sessionID) && store.status(of: sessionID) != .working
             if accepted { store.restart(sessionID) }
             send(.restarted(session: sessionID, accepted: accepted), to: client)
+        case .setAccount(let project, let account, let tabs):
+            setAccount(account, for: project, tabs: tabs, from: client)
+        case .cancelAccountSwitch(let session):
+            store.cancelPendingSwitch(session)
         case .listMacs:
             Task { [weak self, weak client, peers] in
                 let macs = await peers()
                 guard let self, let client, !self.isStopped, self.clients[ObjectIdentifier(client)] === client else { return }
                 self.send(.macs(macs), to: client)
             }
+        }
+    }
+
+    // MARK: Hesap
+
+    /// Mac'teki hesap menüsünün telefondaki karşılığı. Mac'te soru açılmaz: açık sekmelere ne olacağı telefonda seçilmiştir.
+    private func setAccount(_ accountID: UUID, for projectID: UUID, tabs: RemoteAccountMove, from client: Client) {
+        guard let project = store.projects.first(where: { $0.id == projectID }), store.accounts.contains(where: { $0.id == accountID }) else {
+            notify(client, "Proje ya da hesap Mac'te artık yok; hesap değiştirilmedi.")
+            return
+        }
+        // Zaten bu hesaptaki sekmenin başka hesaba sıradaki geçişi yeni seçimle çelişir.
+        for session in project.sessions where store.pendingSwitches[session.id] != nil && store.account(session.accountID).id == accountID {
+            store.cancelPendingSwitch(session.id)
+        }
+        guard tabs != .newTabsOnly else {
+            store.setAccount(accountID, for: projectID)
+            return
+        }
+        store.moveProject(projectID, to: accountID, fresh: tabs == .fresh, home: store.switchHome)
+        // Nedeni Mac'in ekranında yazar; telefondaki kullanıcı onu göremez.
+        let failed = store.sessionsToMove(in: projectID, to: accountID).filter { store.pendingSwitches[$0.id] != accountID }
+        if !failed.isEmpty {
+            notify(client, "Bazı sekmeler yeni hesaba geçirilemedi ve eski hesapta kaldı. Nedeni Mac'in ekranında yazıyor.")
         }
     }
 
@@ -676,6 +704,7 @@ final class RemoteServer {
                     remote.blocksPrompt = asking.contains(session.id) ? true : nil
                 }
                 remote.accountID = store.account(session.accountID).id
+                remote.pendingAccountID = store.pendingSwitches[session.id]
                 remote.model = choice?.model ?? stats?.model
                 remote.effort = choice?.effort ?? stats?.effort
                 remote.suggestion = store.suggestions[session.id]
@@ -687,7 +716,7 @@ final class RemoteServer {
         }
         return RemoteSnapshot(macName: macName, tailnetName: tailnetName, power: sleepLock.map { RemotePower(keepAwake: $0.isOn, isChanging: $0.isChanging) },
                               projects: projects, accounts: accounts,
-                              selectedProjectID: store.selectedProject?.id, models: ClaudeOption.models, efforts: ClaudeOption.efforts)
+                              selectedProjectID: store.selectedProject?.id, models: ClaudeOption.models, modelVersions: ClaudeOption.versions, efforts: ClaudeOption.efforts)
     }
 
     /// Depo ya da limitler değişince yeni durumu bağlı telefonlara gönderir.

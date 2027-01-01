@@ -641,7 +641,7 @@ final class WorkspaceStore {
     }
 
     func setModel(_ model: String, for sessionID: Session.ID) {
-        guard ClaudeOption.models.contains(model), canSendCommand(to: sessionID) else { return }
+        guard ClaudeOption.models.contains(model) || ClaudeOption.versions.contains(model), canSendCommand(to: sessionID) else { return }
         enqueue(InputRequest(text: "/model \(model)", submit: true, keepsDraft: true), for: sessionID)
         choices[sessionID, default: SessionChoice()].model = model
     }

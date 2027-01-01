@@ -189,7 +189,15 @@ struct SessionChoice: Equatable, Sendable {
 }
 
 enum ClaudeOption {
+    /// Takma adlar: Claude Code her birini o ailenin önerdiği güncel sürümüne çevirir.
     static let models = ["fable", "opus", "sonnet", "haiku"]
+    /// Seçilebilen sürümler, yeniden eskiye. Claude aboneliklerinde sunulan modeller; yenisi çıkınca buraya eklenir.
+    static let versions = [
+        "claude-fable-5-2", "claude-fable-5-1", "claude-fable-5",
+        "claude-opus-5-6", "claude-opus-5-5", "claude-opus-5", "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6",
+        "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-sonnet-5",
+        "claude-haiku-5-5", "claude-haiku-4-5",
+    ]
     static let efforts = ["low", "medium", "high", "xhigh", "max"]
 
     static func effortLabel(_ effort: String) -> String {
@@ -205,7 +213,7 @@ enum ClaudeOption {
 
     /// "opus" → "Opus"; tam model adı ise "Opus 5.5".
     static func modelLabel(_ model: String) -> String {
-        model.hasPrefix("claude-") ? UsageFormat.model(model) : model.capitalized
+        ModelName.label(model)
     }
 }
 

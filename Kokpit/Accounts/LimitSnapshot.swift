@@ -141,15 +141,7 @@ enum UsageFormat {
     static func resets(in interval: TimeInterval) -> String { String(localized: "\(duration(interval)) sonra sıfırlanır") }
 
     /// "claude-haiku-5-5" → "Haiku 5.5", "claude-opus-4-1-20250805" → "Opus 4.1". Tanınmayan ad olduğu gibi kalır.
-    static func model(_ id: String) -> String {
-        let base = id.split(separator: "[").first.map(String.init) ?? id
-        var parts = base.split(separator: "-").map(String.init)
-        guard parts.first == "claude", parts.count >= 2 else { return id }
-        parts.removeFirst()
-        let numbers = parts.dropFirst().filter { $0.allSatisfy(\.isNumber) && $0.count < 4 }
-        guard parts[0].allSatisfy(\.isLetter) else { return id }
-        return ([parts[0].capitalized] + (numbers.isEmpty ? [] : [numbers.joined(separator: ".")])).joined(separator: " ")
-    }
+    static func model(_ id: String) -> String { ModelName.versioned(id) }
 
     /// Hesabın limit katmanından plan adı; tanınmıyorsa `nil`.
     static func plan(tier: String?) -> String? {

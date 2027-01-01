@@ -375,6 +375,52 @@ struct RemoteTerminalRegressionTests {
         #expect(try await eventually(within: RemoteServer.departureGrace + .seconds(10)) { store.remoteFits[session] == nil })
     }
 
+    /// Telefondan hesap değişimi: boştaki sekme hemen geçer, çalışan sıraya alınır ve telefondan vazgeçilebilir.
+    @MainActor @Test func telefondanProjeninHesabiDegisir() async throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: "kokpit-home-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let store = WorkspaceStore(fileURL: home.appending(path: "workspace.json"))
+        store.switchDelay = .zero
+        store.switchHome = home
+        let project = store.addProject(at: URL(filePath: "/tmp/ornek"))
+        let personal = store.account(nil).id
+        let work = store.addAccount(name: "İş", configDir: home.appending(path: ".claude-is").path(percentEncoded: false), tint: .teal)
+        let idle = try #require(store.addSession(.claude)), busy = try #require(store.addSession(.claude))
+        let token = RemoteToken.generate()
+        let server = RemoteServer(store: store, usage: UsageMonitor(), token: token)
+        defer { server.stop() }
+        let (_, phone) = try await serve(server, token: token)
+        func send(_ message: ClientMessage) throws { phone.send(try #require(RemoteCoding.encode(message))) }
+        func account(_ id: UUID) -> UUID? { store.projects.first?.sessions.first { $0.id == id }.map { store.account($0.accountID).id } }
+        #expect(RemoteProtocol.macFeatures.contains(RemoteProtocol.accountFeature))
+
+        // Yalnızca yeni sekmeler: açık sekmeler eski hesapta kalır.
+        try send(.setAccount(project: project, account: work, tabs: .newTabsOnly))
+        #expect(try await eventually { store.projects.first?.accountID == work })
+        #expect(account(idle) == personal && account(busy) == personal && store.pendingSwitches.isEmpty)
+
+        store.apply(HookEvent(sessionID: busy, name: .userPromptSubmit))
+        try send(.setAccount(project: project, account: work, tabs: .fresh))
+        #expect(try await eventually { account(idle) == work })
+        #expect(account(busy) == personal && store.pendingSwitches == [busy: work])
+        #expect(server.snapshot().session(busy)?.pendingAccountID == work)
+
+        // Vazgeçilen geçiş tur bitince yapılmaz.
+        try send(.cancelAccountSwitch(session: busy))
+        #expect(try await eventually { store.pendingSwitches.isEmpty })
+
+        // Eski hesaba dönülünce sekmenin sıradaki geçişi de düşer.
+        try send(.setAccount(project: project, account: work, tabs: .fresh))
+        #expect(try await eventually { store.pendingSwitches == [busy: work] })
+        try send(.setAccount(project: project, account: personal, tabs: .newTabsOnly))
+        #expect(try await eventually { store.pendingSwitches.isEmpty && store.projects.first?.accountID == personal })
+
+        // Bilinmeyen hesap hiçbir şeyi değiştirmez, bağlantı da sürer.
+        try send(.setAccount(project: project, account: UUID(), tabs: .move))
+        #expect(await phone.ping(timeout: .seconds(2)))
+        #expect(store.projects.first?.accountID == personal && account(idle) == work)
+    }
+
     @MainActor @Test func yoklamaCanliBaglantidaYanitAlir() async throws {
         let store = WorkspaceStore(fileURL: FileManager.default.temporaryDirectory.appending(path: "kokpit-test-\(UUID().uuidString)/workspace.json"))
         let token = RemoteToken.generate()

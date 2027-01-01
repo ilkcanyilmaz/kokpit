@@ -9,6 +9,7 @@ struct SessionView: View {
     @State private var showsQuestion = false
     @State private var draft = ""
     @State private var confirmsClose = false
+    @State private var accountChange: AccountChange?
     @State private var terminal = TerminalHandle()
     @State private var reader: ReaderRequest?
     @FocusState private var draftFocused: Bool
@@ -18,6 +19,8 @@ struct SessionView: View {
     @Environment(\.dismiss) private var dismiss
 
     private var session: RemoteSession? { client.snapshot.session(sessionID) }
+    private var project: RemoteProject? { client.snapshot.projects.first { $0.sessions.contains { $0.id == sessionID } } }
+    private var versions: [String] { client.snapshot.modelVersions ?? [] }
     private var showsChat: Bool { session?.isClaude == true && claudeView == "chat" }
 
     private var connected: Bool { client.phase == .connected }
@@ -47,6 +50,19 @@ struct SessionView: View {
                 .padding(.horizontal, 16).padding(.vertical, 8).background(Surface.panel)
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if connected, let target = client.snapshot.account(session?.pendingAccountID) {
+                HStack {
+                    Label("Tur bitince \(target.name) hesabına geçecek", systemImage: "arrow.triangle.2.circlepath")
+                        .foregroundStyle(Surface.accountColor(target.tint))
+                    Spacer()
+                    Button("Vazgeç") { client.send(.cancelAccountSwitch(session: sessionID)) }
+                        .frame(minHeight: 44)
+                }
+                .font(.footnote).padding(.horizontal, 16).background(Surface.panel)
+            }
+        }
+        .accountChangeAlert($accountChange, client: client)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 if waiting && !(height == .compact && draftFocused) {
@@ -118,8 +134,17 @@ struct SessionView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     if let session, session.isClaude {
-                        Picker("Model", selection: Binding { session.model ?? "" } set: { client.send(.setModel(session: sessionID, model: $0)) }) {
-                            ForEach(client.snapshot.models, id: \.self) { Text($0.capitalized).tag($0) }
+                        Picker("Model", selection: Binding { ModelName.selection(session.model, aliases: client.snapshot.models, versions: versions) ?? "" } set: { client.send(.setModel(session: sessionID, model: $0)) }) {
+                            ForEach(ModelName.families(aliases: client.snapshot.models, versions: versions), id: \.alias) { family in
+                                Section {
+                                    if family.versions.isEmpty {
+                                        Text(ModelName.label(family.alias)).tag(family.alias)
+                                    } else {
+                                        Text("\(ModelName.label(family.alias)) (en yeni)").tag(family.alias)
+                                        ForEach(family.versions, id: \.self) { Text(ModelName.label($0)).tag($0) }
+                                    }
+                                }
+                            }
                         }
                         .pickerStyle(.menu)
                         .disabled(!connected || !session.acceptsCommands)
@@ -128,6 +153,15 @@ struct SessionView: View {
                         }
                         .pickerStyle(.menu)
                         .disabled(!connected || !session.acceptsCommands)
+                        if client.canSwitchAccounts, let project {
+                            Menu {
+                                AccountButtons(client: client, project: project, change: $accountChange)
+                            } label: {
+                                Text("Projenin hesabı")
+                                if let account = client.snapshot.account(project.accountID) { Text(account.name) }
+                            }
+                            .disabled(!connected)
+                        }
                         Divider()
                     }
                     if !showsChat {

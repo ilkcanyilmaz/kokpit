@@ -73,6 +73,7 @@ what it is doing and lets you answer when it asks.
 - **Send the next prompt.** Type a prompt or use the one Claude suggests. Switch the model or effort for the next turn.
 - **Use the terminal.** Shell tabs stream live. Arrow, Esc, Tab and Ctrl-C keys sit above the keyboard. The Mac tab can shrink to fit the phone.
 - **Check your limits.** Usage for each Claude account, read on the Mac.
+- **Switch accounts.** Tap the account next to a project to change it. Open Claude tabs can move along with their conversation, or start a new one.
 - **Share a screenshot.** Use **Share → Kokpit** to drop an image into a tab's prompt on the Mac. Open Claude tabs appear as suggestions in the share sheet.
 - **Pair several Macs.** Switch between them from the title. Macs on the same Wi-Fi or tailnet can be paired without the QR code, after you allow it on the Mac.
 

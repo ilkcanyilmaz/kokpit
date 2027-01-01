@@ -1476,6 +1476,30 @@ struct ModelEffortTests {
         #expect(store.choices[id] == nil)
     }
 
+    @Test func modelSurumuSecilirVeMenudeIsaretlenir() throws {
+        let store = makeStore()
+        let id = try #require(store.addSession(.claude))
+        store.apply(HookEvent(sessionID: id, name: .sessionStart))
+        store.setModel("claude-opus-5-5", for: id)
+        #expect(store.inputRequests[id] == InputRequest(text: "/model claude-opus-5-5", submit: true, keepsDraft: true))
+        #expect(store.choices[id]?.model == "claude-opus-5-5")
+        store.consumeInput(for: id)
+        store.setModel("claude-opus-9-9", for: id)
+        #expect(store.inputRequests.isEmpty)
+
+        // Her sürüm tam olarak bir ailenin altında durur.
+        let families = ModelName.families(aliases: ClaudeOption.models, versions: ClaudeOption.versions)
+        #expect(families.flatMap(\.versions) == ClaudeOption.versions)
+        func selection(_ model: String?) -> String? { ModelName.selection(model, aliases: ClaudeOption.models, versions: ClaudeOption.versions) }
+        #expect(selection("claude-opus-5-6[1m]") == "claude-opus-5-6")
+        #expect(selection("claude-haiku-4-5-20251001") == "claude-haiku-4-5")
+        #expect(selection("opus[1m]") == "opus")
+        // Listede olmayan sürüm başka bir satırı işaretlemez.
+        #expect(selection("claude-opus-4-1") == nil && selection(nil) == nil)
+        // Sürüm bildirmeyen eski Mac'te aile işaretlenir.
+        #expect(ModelName.selection("claude-opus-5-6", aliases: ["opus"], versions: []) == "opus")
+    }
+
     @Test func bilinmeyenDegerCalisanOturumVeTerminalSekmesiReddedilir() throws {
         let store = makeStore()
         let shell = try #require(store.addSession(.shell))
@@ -4460,6 +4484,7 @@ struct RemoteAccessTests {
         #expect(snapshot.projects.first?.sessions.map(\.id) == [sessionID])
         #expect(snapshot.projects.first?.sessions.first?.kind == "shell")
         #expect(snapshot.models == ClaudeOption.models)
+        #expect(snapshot.modelVersions == ClaudeOption.versions)
         #expect(server.clientCount == 1)
 
         // Telefondan açılan sekme depoya eklenir ve yeni durum yayınlanır.

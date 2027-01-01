@@ -73,6 +73,7 @@ gösterir ve bir şey sorduğunda yanıt vermeni sağlar.
 - **Sonraki istemi gönder.** İstemini yaz ya da Claude’un önerdiğini gönder. Sonraki tur için modeli veya eforu değiştir.
 - **Terminali kullan.** Kabuk sekmeleri canlı akar. Ok, Esc, Tab ve Ctrl-C tuşları klavyenin üstündedir. Mac’teki sekme telefona sığacak şekilde daralabilir.
 - **Limitlerine bak.** Her Claude hesabının kullanımı, Mac’te ölçüldüğü haliyle.
+- **Hesap değiştir.** Projenin yanındaki hesap adına dokunup başka hesaba geç. Açık Claude sekmeleri konuşmasıyla birlikte geçebilir ya da yeni konuşmayla başlayabilir.
 - **Ekran görüntüsü paylaş.** **Paylaş → Kokpit** ile bir görseli Mac’teki sekmenin istemine ekle. Açık Claude sekmeleri paylaşım menüsünde öneri olarak çıkar.
 - **Birden çok Mac eşleştir.** Başlıktan aralarında geçiş yap. Aynı Wi-Fi’deki ya da Tailscale ağındaki Mac’ler, Mac’te izin verdikten sonra QR kodu olmadan da eşleşir.
 
