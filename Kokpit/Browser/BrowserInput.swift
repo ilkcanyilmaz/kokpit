@@ -86,6 +86,8 @@ final class PageView: WKWebView {
     /// Süren basma bu sayfada başladı. Düğme basılıyken sayfa değişirse basma da bırakma da eski sayfanındır.
     private var isPressOnThisPage = false
     private var lastUserInput: ContinuousClock.Instant?
+    /// Son tuşa kullanıcı değil araç bastı.
+    private(set) var isLastKeyFromTool = false
 
     /// Kullanıcı bu sayfaya az önce tıkladı ya da yazdı; sayfanın o anki isteği onun isteği sayılır. Araçların girdisi sayılmaz.
     var wasJustUsedByUser: Bool { (isPressOnThisPage && isHeldByUser) || lastUserInput.map { ContinuousClock.now - $0 < .seconds(5) } ?? false }
@@ -103,6 +105,7 @@ final class PageView: WKWebView {
 
     override func keyDown(with event: NSEvent) {
         lastUserInput = .now
+        isLastKeyFromTool = false
         super.keyDown(with: event)
     }
 
@@ -121,7 +124,9 @@ final class PageView: WKWebView {
     /// Aracın tuşu, basması ya da bırakması; sayfa gerçek farenin o anki durumunu değil, tıklamanınkini görür.
     func send(_ event: NSEvent) {
         switch event.type {
-        case .keyDown: super.keyDown(with: event)
+        case .keyDown:
+            isLastKeyFromTool = true
+            super.keyDown(with: event)
         case .leftMouseDown: MouseButtons.report(1) { super.mouseDown(with: event) }
         default: MouseButtons.report(0) { super.mouseUp(with: event) }
         }

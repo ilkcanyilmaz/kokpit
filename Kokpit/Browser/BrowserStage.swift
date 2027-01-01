@@ -193,10 +193,24 @@ private final class ParkingWindow: NSWindow {
     override var canBecomeMain: Bool { false }
 }
 
+/// Sayfanın doğrudan üstündeki görünüm. Sayfa bir tuşu işlemezse WebKit tuşun komutunu yukarı iletir; Esc'in komutu
+/// (`cancelOperation`) pencereye varınca pencere tam ekrandan çıkar. Araçların bastığı tuşların komutu pencereye uğramaz,
+/// kullanıcınınki yoluna devam eder.
+private final class BrowserCanvas: NSView {
+    override func doCommand(by selector: Selector) {
+        guard subviews.contains(where: { ($0 as? PageView)?.isLastKeyFromTool == true }) else { return super.doCommand(by: selector) }
+        // Zincirin sonunda WebKit'in kendi alıcısı durur; komut ona ulaşmazsa tuş işlenmiş sayılır ve sayfa Tab'la ya da oklarla
+        // yapacağı işi yapmaz.
+        var last: NSResponder = self
+        while let next = last.nextResponder { last = next }
+        if !last.responds(to: selector) { last.doCommand(by: selector) }
+    }
+}
+
 /// Sayfanın panelde durduğu alan: görüntü alanını panele sığdırır, yatayda ortalar.
 final class BrowserHostView: NSView {
     private let stage: BrowserStage
-    private let canvas = NSView()
+    private let canvas = BrowserCanvas()
 
     init(stage: BrowserStage) {
         self.stage = stage

@@ -6,6 +6,12 @@ import WebKit
 
 private final class FixtureAnchor {}
 
+/// Sayfadan pencereye doğru çıkan komutları tutar. Tam ekrandan çıkışı AppKit `NSWindow.doCommand(by:)` içinde yapar.
+private final class CommandRecorder: NSView {
+    var commands: [Selector] = []
+    override func doCommand(by selector: Selector) { commands.append(selector) }
+}
+
 /// Büyük tek sayfalık uygulamalarda (reklam yöneticileri, mağaza konsolları) işi yarıda bırakan davranışlar. Sayfalar `Fixtures/`
 /// içindedir; araçlar gerçek WebKit'te, panel kapalıyken ve dar panelde sınanır.
 @MainActor
@@ -414,6 +420,35 @@ struct BrowserLargePageTests {
         let stopped = KeyGuard.shared.stopped
         NSApp.sendEvent(typed)
         #expect(KeyGuard.shared.stopped == stopped)
+    }
+
+    /// WebKit tuşun komutunu da yukarı iletir; Esc'inki pencereye varırsa pencere tam ekrandan çıkar.
+    @Test func sayfaninIslemedigiTusunKomutuPencereyeUlasmaz() async throws {
+        let window = showInPanel(), page = try #require(window.contentView), above = CommandRecorder()
+        defer { window.close(); tab.teardown() }
+        window.contentView = above
+        above.addSubview(page)
+        try await show(html: "<title>sayfa</title><button id=b>Boş</button><script>tus='';b.onkeydown=e=>{tus+=e.key+' '}</script>")
+        for key in ["Escape", "ArrowUp", "PageDown"] { #expect(await run("press_key", ["selector": "#b", "key": key]).ok) }
+        #expect(try await js("tus") == "Escape ArrowUp PageDown ")
+        #expect(above.commands.isEmpty)
+        // Komut yutulmaz: sayfa tuşun olağan işini yine yapar.
+        try await show(html: "<title>sayfa</title><input id=a><input id=c><div style='height:5000px'></div><dialog id=d><button>Tamam</button></dialog>")
+        #expect(await run("press_key", ["selector": "#a", "key": "Tab"]).ok)
+        #expect(try await js("document.activeElement.id") == "c")
+        #expect(try await js("document.activeElement.blur() || 1") == "1")
+        #expect(await run("press_key", ["key": "PageDown"]).ok)
+        #expect(await eventually { (try? await js("scrollY > 0")) == "true" })
+        #expect(try await js("d.showModal() || 1") == "1")
+        #expect(await run("press_key", ["key": "Escape"]).ok)
+        #expect(try await js("d.open") == "false")
+        #expect(above.commands.isEmpty)
+        // Kullanıcının kendi Esc'i macOS'teki gibi davranır.
+        let typed = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                  windowNumber: window.windowNumber, context: nil, characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}",
+                                                  isARepeat: false, keyCode: 53))
+        tab.webView.keyDown(with: typed)
+        #expect(await eventually { above.commands.contains(#selector(NSResponder.cancelOperation(_:))) })
     }
 
     /// Kullanıcının panosu değiştirilmez; içeriği de test çıktısına yazılmaz.
