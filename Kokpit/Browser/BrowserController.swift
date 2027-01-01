@@ -44,6 +44,10 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     @ObservationIgnored var allowsScripts = false
     /// Claude'un dosya yükleyebileceği klasörler.
     @ObservationIgnored var uploadRoots: [URL] = []
+    /// Bu klasörlerin dışındaki dosya için kullanıcıya sorar: dosya ve açık sayfanın sitesi.
+    @ObservationIgnored var askUpload: (URL, String) async -> UploadPermission.Answer = { _, _ in .unanswered }
+    /// Kullanıcının bu çağrı için onayladığı dosyalar ve onayladığı site.
+    @ObservationIgnored var approvedUploads: [URL: String] = [:]
     /// Claude'un yüklemek istediği dosya; sayfa dosya seçiciyi açınca bir kez verilir.
     @ObservationIgnored var pendingUpload: URL?
     /// Her yeni sayfada artar; öğe referansları önceki sayfayla karışmaz.
@@ -247,6 +251,9 @@ final class BrowserController: NSObject, Identifiable, WKNavigationDelegate, WKU
     }
 
     func runTool(_ name: String, arguments: [String: Any]) async -> ToolOutput {
+        guard allowsClaude else { return .failure(Self.takenOver) }
+        // Soru, öteki araç çağrılarını bekletmesin ve sayfanın kutularını kapatmasın diye araç başlamadan sorulur.
+        if name == "upload_file", let problem = await requestUpload(arguments) { return .failure(problem.message) }
         guard allowsClaude else { return .failure(Self.takenOver) }
         lastClaudeUse = Date()
         runningTools += 1
@@ -633,6 +640,7 @@ final class BrowserTabs {
     /// Claude'un araç çağrısından önce ayarlardan ve projeden alınır.
     @ObservationIgnored var allowsScripts = false
     @ObservationIgnored var uploadRoots: [URL] = []
+    @ObservationIgnored var askUpload: (URL, String) async -> UploadPermission.Answer = { _, _ in .unanswered }
     @ObservationIgnored let account: Account
     let downloads: BrowserDownloads
     /// Açık adresler ve seçili sekmenin adresi değişince çağrılır (kaldığı yerden açılış için).
@@ -753,6 +761,7 @@ final class BrowserTabs {
         let tab = selected
         tab.allowsScripts = allowsScripts
         tab.uploadRoots = uploadRoots
+        tab.askUpload = askUpload
         let output = await tab.runTool(name, arguments: arguments)
         // Sonraki araçlar seçili sekmede çalışır; açılan pencere sessizce hedef değiştirmesin.
         if case .text(let text) = output, tab !== selected { return .text(text + "\nNot: yeni sekme açıldı ve seçildi; araçlar artık orada çalışır.") }

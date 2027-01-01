@@ -57,7 +57,7 @@ struct BrowserSettingsView: View {
             } header: {
                 Text("Dosya yükleme klasörleri")
             } footer: {
-                Text("Claude proje klasöründeki dosyaları sayfalara yükleyebilir. Buraya eklediğin klasörlerdeki dosyaları da, sormadan, açık sayfaya yükleyebilir. Gizli dosya ve klasörler her zaman reddedilir.")
+                Text("Claude proje klasöründeki ve buraya eklediğin klasörlerdeki dosyaları açık sayfaya sormadan yükleyebilir. Başka bir klasördeki dosya için her seferinde sana sorar. Gizli dosya ve klasörler her zaman reddedilir.")
             }
             Section {
                 Picker("Tarayıcı", selection: $source) {

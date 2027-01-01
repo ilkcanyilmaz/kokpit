@@ -84,8 +84,10 @@ does not isolate commands that run in the shell.
 Claude's browser tools use the open page with your session: they read, click and
 type. The values of password, one-time code and card fields are hidden in the
 tool output; screenshots and page text are not filtered. The file upload tool
-accepts only files that are not hidden and are in the project folder or in
-folders you added under **Settings → Browser**. The `Meta+v` key pastes the text
+uploads files from the project folder and from folders you added under
+**Settings → Browser** without asking. For a file in any other folder it shows
+you the file and the site and asks first. It refuses hidden files and the app
+data in `~/Library` (files in iCloud Drive can be asked for). The `Meta+v` key pastes the text
 on the system clipboard into the page. The inspection tool can read the structure
 of the page on any site; it does not return cookies, data stored by the site or
 hidden fields. The JavaScript tool is off at first except on localhost. If you

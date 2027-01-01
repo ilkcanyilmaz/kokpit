@@ -100,6 +100,11 @@ final class AppServices {
                 let session = project.sessions.first { $0.id == sessionID }
                 tabs.uploadRoots = Set([project.path] + [session.map { store.directory(of: $0, in: project) }].compactMap(\.self) + store.preferences.uploadFolders)
                     .map { URL(filePath: $0) }
+                tabs.askUpload = { file, site in
+                    let answer = await UploadPermission.ask(file, site: site), folder = file.deletingLastPathComponent().path
+                    if answer == .folder, !store.preferences.uploadFolders.contains(folder) { store.preferences.uploadFolders.append(folder) }
+                    return answer
+                }
                 return await tabs.runTool(name, arguments: arguments)
             }
             mcp = server

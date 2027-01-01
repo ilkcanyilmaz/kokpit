@@ -100,7 +100,7 @@ enum MCPProtocol {
                                     "wheel": flag("Send a real mouse wheel event over the element instead, for pages that only react to the wheel")]) { $1 }),
             tool("select_option", "Choose an option of a native select, or open a custom dropdown and click its option. The option must match uniquely; otherwise the visible options are listed.",
                  target.merging(["option": text("Label of the option")]) { $1 }, required: ["option"]),
-            tool("upload_file", "Click a file input or an upload button and answer its file chooser with a file from the project folder or a folder the user allowed in Kokpit settings.",
+            tool("upload_file", "Click a file input or an upload button and answer its file chooser with a file. Files in the project folder or in folders allowed in Kokpit settings are uploaded right away; for other folders (Desktop, Downloads) Kokpit asks the user and waits up to a minute. Hidden files are refused.",
                  anyTarget.merging(["path": text("Absolute path of the file")]) { $1 }, required: ["path"]),
             tool("wait_for", "Wait until a text or CSS selector is visible, or no longer visible.",
                  ["text": text("Visible text"), "selector": text("CSS selector"), "gone": flag("Wait until it disappears"), "timeout": timeout]),

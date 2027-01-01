@@ -47,6 +47,31 @@ enum BrowserToolPolicy {
         guard (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { return .failure(ToolProblem("Dosya bulunamadı: \(path)")) }
         return .success(file)
     }
+
+    /// İzinli klasörlerin dışında olup kullanıcıya sorulabilecek dosya. Gizli dosyalar ve uygulamaların `~/Library` altındaki
+    /// verileri (çerezler, anahtarlar) sorulmadan reddedilir; iCloud Drive da oradadır, o sorulabilir.
+    static func askableFile(_ path: String, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Result<URL, ToolProblem> {
+        guard path.hasPrefix("/") else { return .failure(ToolProblem("Dosyanın tam yolu gerekli: \(path)")) }
+        let file = URL(filePath: path).resolvingSymlinksInPath().standardizedFileURL, parts = file.pathComponents
+        let library = home.resolvingSymlinksInPath().standardizedFileURL.pathComponents + ["Library"]
+        // Dosya sistemi büyük-küçük harf ayırmaz.
+        let isPrivate = parts.prefix(library.count).map { $0.lowercased() } == library.map { $0.lowercased() }
+            && !parts.dropFirst(library.count).starts(with: ["Mobile Documents"])
+        guard !isPrivate, !parts.contains(where: { $0.hasPrefix(".") }) else {
+            return .failure(ToolProblem("Gizli dosyalar ve ~/Library içindeki uygulama verileri yüklenemez: \(path)"))
+        }
+        guard (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { return .failure(ToolProblem("Dosya bulunamadı: \(path)")) }
+        return .success(file)
+    }
+
+    /// macOS, Masaüstü ve İndirilenler gibi klasörleri ilk okumada kullanıcıya sorar; yanıt beklenirken arayüz durmasın.
+    static func isReadable(_ file: URL) async -> Bool {
+        await Task.detached {
+            guard let handle = try? FileHandle(forReadingFrom: file) else { return false }
+            defer { try? handle.close() }
+            return (try? handle.read(upToCount: 1)) != nil || (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize == 0
+        }.value
+    }
 }
 
 extension BrowserViewport {
@@ -127,9 +152,13 @@ extension BrowserController {
             return await select(option, in: target)
         case "upload_file":
             guard let target = PageTarget(arguments), let path = arguments["path"] as? String else { return .failure("Hedef ve path gerekli.") }
-            switch BrowserToolPolicy.uploadFile(path, roots: uploadRoots) {
+            switch allowedUpload(path) {
             case .failure(let problem): return .failure(problem.message)
-            case .success(let file): return await upload(file, to: target)
+            case .success(let file):
+                guard await BrowserToolPolicy.isReadable(file) else {
+                    return .failure("macOS, Kokpit'in bu dosyayı okumasına izin vermedi: \(path)\nKullanıcı Sistem Ayarları › Gizlilik ve Güvenlik › Dosyalar ve Klasörler'den izin verebilir.")
+                }
+                return await upload(file, to: target)
             }
         case "wait_for":
             let text = arguments["text"] as? String ?? "", selector = arguments["selector"] as? String ?? ""
@@ -396,6 +425,38 @@ extension BrowserController {
     }
 
     /// Dosya seçicisini açan öğeye tıklar; seçiciyi kullanıcı yerine bu dosyayla yanıtlar.
+    /// Açık sayfanın sitesi; izin sorusunda gösterilir ve onay yalnızca onun için geçerlidir.
+    private var site: String { webView.url?.host() ?? webView.url?.scheme ?? "" }
+
+    /// Dosya izinli klasörlerde değilse kullanıcıya sorar. Yüklenebilecekse `nil` döner.
+    func requestUpload(_ arguments: [String: Any]) async -> ToolProblem? {
+        guard PageTarget(arguments) != nil, let path = arguments["path"] as? String else { return ToolProblem("Hedef ve path gerekli.") }
+        if case .success = BrowserToolPolicy.uploadFile(path, roots: uploadRoots) { return nil }
+        let file: URL, site = site
+        switch BrowserToolPolicy.askableFile(path) {
+        case .failure(let problem): return problem
+        case .success(let found): file = found
+        }
+        switch await askUpload(file, site) {
+        case .once, .folder:
+            approvedUploads[file] = site
+            return nil
+        case .refused:
+            return ToolProblem("Kullanıcı bu dosyanın yüklenmesine izin vermedi: \(path)\nYeniden denemeden önce kullanıcıya sor.")
+        case .unanswered:
+            return ToolProblem("Dosya proje klasörünün dışında ve kullanıcı Mac'teki izin sorusunu yanıtlamadı: \(path)\nKullanıcıya haber ver; hazır olunca yeniden dene. Kullanıcı Ayarlar › Tarayıcı'dan klasör de ekleyebilir.")
+        }
+    }
+
+    /// Onay tek kullanımlıktır ve soru sorulduğu andaki site için geçerlidir.
+    private func allowedUpload(_ path: String) -> Result<URL, ToolProblem> {
+        let allowed = BrowserToolPolicy.uploadFile(path, roots: uploadRoots)
+        if case .success = allowed { return allowed }
+        guard case .success(let file) = BrowserToolPolicy.askableFile(path), let approved = approvedUploads.removeValue(forKey: file) else { return allowed }
+        guard approved == site else { return .failure(ToolProblem("Kullanıcı \(approved) için izin verdi ama sayfa bu sırada değişti. Yeniden dene.")) }
+        return .success(file)
+    }
+
     private func upload(_ file: URL, to target: PageTarget) async -> ToolOutput {
         let address = webView.url, generation = pageGeneration
         pendingUpload = file

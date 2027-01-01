@@ -259,7 +259,67 @@ struct BrowserToolTests {
         #expect(await eventually { (try? await js("gelen")) == "gorsel.png3" })
         #expect(await run("upload_file", ["selector": "#f", "path": file.path]).ok)
         let outside = await run("upload_file", ["selector": "#f", "path": "/etc/hosts"])
-        #expect(!outside.ok && outside.text.contains("proje klasöründeki"))
+        #expect(!outside.ok && outside.text.contains("yanıtlamadı"))
+    }
+
+    @Test func projeDisindakiDosyaKullaniciyaSorulur() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "kokpit-sor-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { tab.teardown(); try? FileManager.default.removeItem(at: root) }
+        for name in ["masaustu.png", ".env"] { try Data([1, 2, 3]).write(to: root.appending(path: name)) }
+        let path = root.appending(path: "masaustu.png").path
+        try await show("<input type=file id=f><script>f.onchange=()=>gelen=f.files[0].name+f.files[0].size;gelen=''</script>")
+        var asked: [String] = [], answer = UploadPermission.Answer.refused
+        tab.askUpload = { file, site in asked.append("\(file.lastPathComponent) \(site)"); return answer }
+
+        let refused = await run("upload_file", ["selector": "#f", "path": path])
+        #expect(!refused.ok && refused.text.contains("izin vermedi"))
+        #expect(try await js("gelen") == "")
+        answer = .once
+        let allowed = await run("upload_file", ["selector": "#f", "path": path])
+        #expect(allowed.ok, "\(allowed.text)")
+        #expect(await eventually { (try? await js("gelen")) == "masaustu.png3" })
+        // Onay tek kullanımlık: sonraki yükleme yeniden sorar.
+        answer = .unanswered
+        #expect(await !run("upload_file", ["selector": "#f", "path": path]).ok)
+        #expect(asked == Array(repeating: "masaustu.png ornek.invalid", count: 3))
+        // Gizli dosya sorulmadan reddedilir; izinli klasördeki dosya sorulmadan yüklenir.
+        #expect(await !run("upload_file", ["selector": "#f", "path": root.appending(path: ".env").path]).ok)
+        tab.uploadRoots = [root]
+        #expect(await run("upload_file", ["selector": "#f", "path": path]).ok)
+        #expect(asked.count == 3)
+        // Soru açıkken sayfa başka siteye geçerse onay geçersizdir.
+        tab.uploadRoots = []
+        tab.askUpload = { [tab] _, _ in
+            tab.webView.loadHTMLString("<title>baska</title><input type=file id=f>", baseURL: URL(string: "https://baska.invalid/"))
+            _ = await eventually { tab.webView.title == "baska" && !tab.webView.isLoading }
+            return .once
+        }
+        let moved = await run("upload_file", ["selector": "#f", "path": path])
+        #expect(!moved.ok && moved.text.contains("sayfa bu sırada değişti"), "\(moved.text)")
+    }
+
+    @Test func sorulabilecekDosyalarVeSoruPenceresi() throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: "kokpit-ev-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let files = ["Desktop/a.png": true, "Library/Mobile Documents/com~apple~CloudDocs/b.pdf": true, "Library/Cookies/c": false, ".ssh/id": false, "Desktop/.gizli": false]
+        for name in files.keys {
+            let file = home.appending(path: name)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: file)
+        }
+        try FileManager.default.createSymbolicLink(at: home.appending(path: "Desktop/bag"), withDestinationURL: home.appending(path: ".ssh/id"))
+        func canAsk(_ name: String) -> Bool { if case .success = BrowserToolPolicy.askableFile(home.path + "/" + name, home: home) { true } else { false } }
+        for (name, expected) in files { #expect(canAsk(name) == expected, "\(name)") }
+        for name in ["Desktop/bag", "library/Cookies/c", "Desktop", "yok"] { #expect(!canAsk(name), "\(name)") }
+
+        #expect(UploadPermission.canRemember(URL(filePath: "/Users/deneme/Desktop")))
+        for folder in ["/", "/Users", "/Users/deneme", "/Volumes/Disk"] { #expect(!UploadPermission.canRemember(URL(filePath: folder)), "\(folder)") }
+        let alert = UploadPermission.alert(for: URL(filePath: "/Users/deneme/Desktop/a.png"), site: "ornek.com")
+        #expect(alert.messageText.contains("a.png") && alert.messageText.contains("ornek.com"))
+        // Enter onaylamaz.
+        #expect(alert.buttons.allSatisfy { $0.keyEquivalent != "\r" } && alert.showsSuppressionButton)
+        #expect(!UploadPermission.alert(for: URL(filePath: "/Users/deneme/a.png"), site: "ornek.com").showsSuppressionButton)
     }
 
     @Test func yuklemeYalnizcaProjedekiGizliOlmayanDosyayiKabulEder() throws {

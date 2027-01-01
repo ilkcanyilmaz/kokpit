@@ -240,6 +240,22 @@
         }
       }
     },
+    "“%@” klasöründeki dosyalar için bir daha sorma" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” klasöründeki dosyalar için bir daha sorma"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don’t ask again for files in “%@”"
+          }
+        }
+      }
+    },
     "(%@)" : {
       "localizations" : {
         "en" : {
@@ -7258,16 +7274,16 @@
     },
     "⌘, ile açılır. Bölümleri: Genel, Yan panel, Hesaplar, İstemler, Tarayıcı, Uzaktan erişim, Kısayollar, Eklentiler." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⌘, ile açılır. Bölümleri: Genel, Yan panel, Hesaplar, İstemler, Tarayıcı, Uzaktan erişim, Kısayollar, Eklentiler."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opens with ⌘,. Its sections are General, Side panel, Accounts, Prompts, Browser, Remote access, Shortcuts and Extensions."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘, ile açılır. Bölümleri: Genel, Yan panel, Hesaplar, İstemler, Tarayıcı, Uzaktan erişim, Kısayollar, Eklentiler."
           }
         }
       }
@@ -8614,16 +8630,16 @@
     },
     "Alt çubuktaki simgesine tıklayınca eklentinin paneli açılır. Aynı panel Ayarlar › Eklentiler'de de durur." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alt çubuktaki simgesine tıklayınca eklentinin paneli açılır. Aynı panel Ayarlar › Eklentiler'de de durur."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Click the extension's icon in the bottom bar to open its panel. The same panel is also in Settings › Extensions."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alt çubuktaki simgesine tıklayınca eklentinin paneli açılır. Aynı panel Ayarlar › Eklentiler'de de durur."
           }
         }
       }
@@ -14162,6 +14178,22 @@
         }
       }
     },
+    "Claude “%@” dosyasını %@ sitesine yüklesin mi?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude “%1$@” dosyasını %2$@ sitesine yüklesin mi?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let Claude upload “%1$@” to %2$@?"
+          }
+        }
+      }
+    },
     "Claude %@ cihazında deniyor: %@" : {
       "localizations" : {
         "en" : {
@@ -14978,18 +15010,18 @@
         }
       }
     },
-    "Claude proje klasöründeki dosyaları sayfalara yükleyebilir. Buraya eklediğin klasörlerdeki dosyaları da, sormadan, açık sayfaya yükleyebilir. Gizli dosya ve klasörler her zaman reddedilir." : {
+    "Claude proje klasöründeki ve buraya eklediğin klasörlerdeki dosyaları açık sayfaya sormadan yükleyebilir. Başka bir klasördeki dosya için her seferinde sana sorar. Gizli dosya ve klasörler her zaman reddedilir." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude can upload files from the project folder to pages. It can also upload files from the folders you add here to the open page, without asking. Hidden files and folders are always refused."
-          }
-        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude proje klasöründeki dosyaları sayfalara yükleyebilir. Buraya eklediğin klasörlerdeki dosyaları da, sormadan, açık sayfaya yükleyebilir. Gizli dosya ve klasörler her zaman reddedilir."
+            "value" : "Claude proje klasöründeki ve buraya eklediğin klasörlerdeki dosyaları açık sayfaya sormadan yükleyebilir. Başka bir klasördeki dosya için her seferinde sana sorar. Gizli dosya ve klasörler her zaman reddedilir."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude can upload files from the project folder and from the folders you add here to the open page without asking. For a file in any other folder it asks you each time. Hidden files and folders are always refused."
           }
         }
       }
@@ -17850,6 +17882,22 @@
         }
       }
     },
+    "Dosya proje klasörünün dışında:\n%@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dosya proje klasörünün dışında:\n%@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file is outside the project folder:\n%@"
+          }
+        }
+      }
+    },
     "Dosya salt okunur açıldı" : {
       "localizations" : {
         "en" : {
@@ -18986,32 +19034,32 @@
     },
     "Eklenti yazmak" : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eklenti yazmak"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Writing an extension"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklenti yazmak"
           }
         }
       }
     },
     "Eklenti, Kokpit'in başlattığı ayrı bir programdır. Alt çubukta durumunu, bir paneli ve ⌘K paletinde komutlarını gösterebilir, bildirim gönderebilir." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eklenti, Kokpit'in başlattığı ayrı bir programdır. Alt çubukta durumunu, bir paneli ve ⌘K paletinde komutlarını gösterebilir, bildirim gönderebilir."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "An extension is a separate program that Kokpit starts. It can show its status in the bottom bar, a panel and commands in the ⌘K palette, and send notifications."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklenti, Kokpit'in başlattığı ayrı bir programdır. Alt çubukta durumunu, bir paneli ve ⌘K paletinde komutlarını gösterebilir, bildirim gönderebilir."
           }
         }
       }
@@ -19034,48 +19082,48 @@
     },
     "Eklentinin komutları ⌘K paletinde eklentinin adıyla başlar." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eklentinin komutları ⌘K paletinde eklentinin adıyla başlar."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The extension's commands start with its name in the ⌘K palette."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklentinin komutları ⌘K paletinde eklentinin adıyla başlar."
           }
         }
       }
     },
     "Eklentinin programı senin kullanıcınla çalışır ve dosyalarına senin kadar erişebilir. Yalnızca güvendiğin eklentileri aç." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eklentinin programı senin kullanıcınla çalışır ve dosyalarına senin kadar erişebilir. Yalnızca güvendiğin eklentileri aç."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The extension's program runs as your user and has the same access to your files as you do. Only turn on extensions you trust."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklentinin programı senin kullanıcınla çalışır ve dosyalarına senin kadar erişebilir. Yalnızca güvendiğin eklentileri aç."
           }
         }
       }
     },
     "Eklentiyi istediğin dille yazabilirsin; Kokpit'le standart girdi ve çıktı üzerinden JSON satırlarıyla konuşur. Kuralları ve bir örneği Kokpit'in GitHub deposundaki `docs/EXTENSIONS.md` belgesi anlatır (İngilizce)." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eklentiyi istediğin dille yazabilirsin; Kokpit'le standart girdi ve çıktı üzerinden JSON satırlarıyla konuşur. Kuralları ve bir örneği Kokpit'in GitHub deposundaki `docs/EXTENSIONS.md` belgesi anlatır (İngilizce)."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "You can write an extension in any language; it talks to Kokpit in lines of JSON over standard input and output. The rules and an example are in `docs/EXTENSIONS.md` in Kokpit's GitHub repository."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklentiyi istediğin dille yazabilirsin; Kokpit'le standart girdi ve çıktı üzerinden JSON satırlarıyla konuşur. Kuralları ve bir örneği Kokpit'in GitHub deposundaki `docs/EXTENSIONS.md` belgesi anlatır (İngilizce)."
           }
         }
       }
@@ -22490,16 +22538,16 @@
     },
     "Her eklenti `~/.config/kokpit/extensions` içinde, `extension.json` dosyası olan bir klasördür. Ayarlar › Eklentiler'deki **Klasörü aç** bu yeri Finder'da gösterir." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Her eklenti `~/.config/kokpit/extensions` içinde, `extension.json` dosyası olan bir klasördür. Ayarlar › Eklentiler'deki **Klasörü aç** bu yeri Finder'da gösterir."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Each extension is a folder in `~/.config/kokpit/extensions` with an `extension.json` file. **Open Folder** in Settings › Extensions shows this place in Finder."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her eklenti `~/.config/kokpit/extensions` içinde, `extension.json` dosyası olan bir klasördür. Ayarlar › Eklentiler'deki **Klasörü aç** bu yeri Finder'da gösterir."
           }
         }
       }
@@ -26490,16 +26538,16 @@
     },
     "Kullanmak" : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kullanmak"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Using"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanmak"
           }
         }
       }
@@ -26522,32 +26570,32 @@
     },
     "Kurmak ve açmak" : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kurmak ve açmak"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Installing and turning on"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurmak ve açmak"
           }
         }
       }
     },
     "Kurulan eklenti sen açana kadar çalışmaz: Ayarlar › Eklentiler'de eklentinin **Çalıştır** anahtarını aç. Aynı yerden kapatırsın." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kurulan eklenti sen açana kadar çalışmaz: Ayarlar › Eklentiler'de eklentinin **Çalıştır** anahtarını aç. Aynı yerden kapatırsın."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "An installed extension does not run until you turn it on: turn on **Run** for it in Settings › Extensions. You turn it off in the same place."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurulan eklenti sen açana kadar çalışmaz: Ayarlar › Eklentiler'de eklentinin **Çalıştır** anahtarını aç. Aynı yerden kapatırsın."
           }
         }
       }
@@ -26570,16 +26618,16 @@
     },
     "Kurulu eklentileri açar, kapatır ve yeniden başlatır. Yeni kurulan eklenti kapalı gelir." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kurulu eklentileri açar, kapatır ve yeniden başlatır. Yeni kurulan eklenti kapalı gelir."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Turns installed extensions on or off and restarts them. A newly installed extension is off."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurulu eklentileri açar, kapatır ve yeniden başlatır. Yeni kurulan eklenti kapalı gelir."
           }
         }
       }
@@ -29590,16 +29638,16 @@
     },
     "Program kendiliğinden kapanırsa Kokpit onu yeniden başlatır. **Yeniden başlat** düğmesi ve programın **Hata çıktısı** Ayarlar › Eklentiler'dedir." : {
       "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Program kendiliğinden kapanırsa Kokpit onu yeniden başlatır. **Yeniden başlat** düğmesi ve programın **Hata çıktısı** Ayarlar › Eklentiler'dedir."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "If the program quits on its own, Kokpit starts it again. The **Restart** button and the program's **Error output** are in Settings › Extensions."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Program kendiliğinden kapanırsa Kokpit onu yeniden başlatır. **Yeniden başlat** düğmesi ve programın **Hata çıktısı** Ayarlar › Eklentiler'dedir."
           }
         }
       }
